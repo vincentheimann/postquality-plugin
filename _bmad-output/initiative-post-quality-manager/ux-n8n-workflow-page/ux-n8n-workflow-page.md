@@ -8,3 +8,4 @@ created: 2026-10-14
 - [EXPERIENCE.md](EXPERIENCE.md) — how it works: the page per site state, one primary action each.
 - [audit.md](audit.md) — the page as it shipped on 2026-10-14 (story 67 AC1).
 - [mockups/key-workflow-page.html](mockups/key-workflow-page.html) — every state, offline; the spines win on conflict.
+- [mockups/key-start-over-dialog.html](mockups/key-start-over-dialog.html) — the Start over dialog today and in each variant (story 167); the spines win on conflict.
