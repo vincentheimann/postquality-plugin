@@ -3,7 +3,7 @@ title: 'The Start over dialog reads at a glance, and nothing in n8n is removed u
 type: 'feature'
 ticket: 167
 created: '2026-12-14'
-status: 'built'
+status: done
 route: 'full'
 route_source: 'auto'
 review: 'quick'
