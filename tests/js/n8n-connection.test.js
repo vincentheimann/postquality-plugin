@@ -23,7 +23,12 @@ jest.mock(
 		// A forwardRef, as the real Button: the island focuses it (entry 8).
 		Button: require( '@wordpress/element' ).forwardRef(
 			( { children, isBusy, isDestructive, variant, ...props }, ref ) => (
-				<button ref={ ref } data-variant={ variant } { ...props }>
+				<button
+					ref={ ref }
+					data-variant={ variant }
+					data-destructive={ String( !! isDestructive ) }
+					{ ...props }
+				>
 					{ children }
 				</button>
 			)
@@ -32,8 +37,19 @@ jest.mock(
 			<div className={ 'mock-notice-' + status }>{ children }</div>
 		),
 		// Story 71: the Start over Modal and its removal checkbox.
-		Modal: ( { title, className, children, onRequestClose } ) => (
-			<div className={ 'mock-modal ' + ( className || '' ) }>
+		Modal: ( {
+			title,
+			className,
+			children,
+			onRequestClose,
+			size,
+			focusOnMount,
+		} ) => (
+			<div
+				className={ 'mock-modal ' + ( className || '' ) }
+				data-size={ size }
+				data-focus-on-mount={ focusOnMount }
+			>
 				<h1>{ title }</h1>
 				<button
 					type="button"
@@ -45,13 +61,16 @@ jest.mock(
 				{ children }
 			</div>
 		),
-		CheckboxControl: ( { label, checked, onChange } ) => (
-			<input
-				type="checkbox"
-				aria-label={ label }
-				checked={ checked }
-				onChange={ ( e ) => onChange( e.target.checked ) }
-			/>
+		CheckboxControl: ( { label, help, checked, onChange } ) => (
+			<>
+				<input
+					type="checkbox"
+					aria-label={ label }
+					checked={ checked }
+					onChange={ ( e ) => onChange( e.target.checked ) }
+				/>
+				{ help && <p className="mock-help">{ help }</p> }
+			</>
 		),
 		TextControl: ( {
 			label,
@@ -1166,8 +1185,9 @@ describe( 'Start over (story 71)', () => {
 	const modal = () => $( '.mock-modal' );
 	const checkbox = () =>
 		$(
-			'input[aria-label="Also remove the workflow and its credentials in n8n"]'
+			'input[aria-label="Also delete the workflow and its credentials on n8n.example.com"]'
 		);
+	const confirmButton = () => $( '.pqm-n8n-start-over-confirm' );
 
 	/**
 	 * Mount on the page (variant secondary, as src/index.js mounts it), with
@@ -1206,30 +1226,118 @@ describe( 'Start over (story 71)', () => {
 		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	test( 'wizard-created: the Modal with the checkbox ticked, no hand-made warning; Cancel closes it without a call', async () => {
+	test( 'wizard-created: the Modal with the checkbox unticked, the help line, no warning; Cancel closes it without a call and focus returns to Start over', async () => {
 		await mountOnPage( WIZARD );
 		await click( '.pqm-n8n-start-over' );
 		expect( modal() ).not.toBeNull();
-		expect( modal().querySelector( 'h1' ).textContent ).toBe(
-			'Start over?'
+		expect( modal().getAttribute( 'data-size' ) ).toBe( 'medium' );
+		expect( modal().getAttribute( 'data-focus-on-mount' ) ).toBe(
+			'firstContentElement'
 		);
-		expect( modal().textContent ).toContain( 'Your n8n API key stays.' );
-		expect( checkbox().checked ).toBe( true );
+		expect( modal().querySelector( 'h1' ).textContent ).toBe(
+			'Start the n8n setup over?'
+		);
+		const paragraphs = modal().querySelectorAll( 'p:not(.mock-help)' );
+		expect( paragraphs[ 0 ].textContent ).toBe(
+			"This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress."
+		);
+		expect( paragraphs[ 1 ].textContent ).toBe(
+			'Your n8n API key stays, so you can set n8n up again right away.'
+		);
+		expect( checkbox().checked ).toBe( false );
+		expect( modal().querySelector( '.mock-help' ).textContent ).toBe(
+			'n8n cannot restore them.'
+		);
 		expect( modal().querySelector( '.mock-notice-warning' ) ).toBeNull();
+		const buttons = modal().querySelectorAll(
+			'.pqm-n8n-connection-actions button'
+		);
+		expect( buttons[ 0 ].className ).toContain(
+			'pqm-n8n-start-over-cancel'
+		);
+		expect( buttons[ 0 ].getAttribute( 'data-variant' ) ).toBe(
+			'tertiary'
+		);
+		expect( buttons[ 1 ].className ).toContain(
+			'pqm-n8n-start-over-confirm'
+		);
+		expect( confirmButton().textContent ).toBe( 'Start over' );
+		expect( confirmButton().getAttribute( 'data-destructive' ) ).toBe(
+			'false'
+		);
 		await click( '.pqm-n8n-start-over-cancel' );
 		expect( modal() ).toBeNull();
+		expect( document.activeElement ).toBe( $( '.pqm-n8n-start-over' ) );
 		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	test( 'adopted: the checkbox unticked, the hand-made warning', async () => {
+	test( 'the close button also sends nothing and returns focus to Start over', async () => {
+		await mountOnPage( WIZARD );
+		await click( '.pqm-n8n-start-over' );
+		await click( '.mock-modal-close' );
+		expect( modal() ).toBeNull();
+		expect( document.activeElement ).toBe( $( '.pqm-n8n-start-over' ) );
+		expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( 'adopted: the checkbox unticked, the by-hand help line, no warning Notice', async () => {
 		await mountOnPage( ADOPTED );
 		await click( '.pqm-n8n-start-over' );
 		expect( checkbox().checked ).toBe( false );
-		expect(
-			modal().querySelector( '.mock-notice-warning' ).textContent
-		).toBe(
-			'This workflow and its credentials were made by hand in n8n. Leave the box unticked to keep them.'
+		expect( modal().querySelector( '.mock-help' ).textContent ).toBe(
+			'You made them by hand in n8n, and n8n cannot restore them.'
 		);
+		expect( modal().querySelector( '.mock-notice-warning' ) ).toBeNull();
+	} );
+
+	test( 'the confirm label and colour follow the box', async () => {
+		await mountOnPage( ADOPTED );
+		await click( '.pqm-n8n-start-over' );
+		await act( async () => {
+			checkbox().click();
+		} );
+		expect( confirmButton().textContent ).toBe(
+			'Start over and delete in n8n'
+		);
+		expect( confirmButton().getAttribute( 'data-destructive' ) ).toBe(
+			'true'
+		);
+		await act( async () => {
+			checkbox().click();
+		} );
+		expect( confirmButton().textContent ).toBe( 'Start over' );
+		expect( confirmButton().getAttribute( 'data-destructive' ) ).toBe(
+			'false'
+		);
+	} );
+
+	test( 'confirming without ticking sends remove_from_n8n false', async () => {
+		await mountOnPage( WIZARD );
+		await click( '.pqm-n8n-start-over' );
+		apiFetch.mockResolvedValueOnce( STARTED_OVER );
+		await click( '.pqm-n8n-start-over-confirm' );
+		expect( apiFetch ).toHaveBeenLastCalledWith( {
+			path: SETUP_PATH,
+			method: 'DELETE',
+			data: { remove_from_n8n: false },
+		} );
+	} );
+
+	test( 'while the request runs: Cancel and the confirm button are both disabled', async () => {
+		await mountOnPage( WIZARD );
+		await click( '.pqm-n8n-start-over' );
+		let finish;
+		apiFetch.mockReturnValueOnce(
+			new Promise( ( resolve ) => {
+				finish = resolve;
+			} )
+		);
+		await click( '.pqm-n8n-start-over-confirm' );
+		expect( confirmButton().disabled ).toBe( true );
+		expect( $( '.pqm-n8n-start-over-cancel' ).disabled ).toBe( true );
+		await act( async () => {
+			finish( STARTED_OVER );
+		} );
 	} );
 
 	test( 'another instance: the managed line names both hosts; the Modal offers no checkbox, says the objects stay there', async () => {
@@ -1240,7 +1348,7 @@ describe( 'Start over (story 71)', () => {
 		await click( '.pqm-n8n-start-over' );
 		expect( checkbox() ).toBeNull();
 		expect( $( '.pqm-n8n-start-over-stays' ).textContent ).toBe(
-			'Your workflow and credentials stay on old.example.com: the plugin does not touch an instance it is not connected to.'
+			'Your workflow and credentials stay on old.example.com. The plugin is not connected to it.'
 		);
 		apiFetch.mockResolvedValueOnce( STARTED_OVER );
 		await click( '.pqm-n8n-start-over-confirm' );
@@ -1266,6 +1374,14 @@ describe( 'Start over (story 71)', () => {
 		expect( $( '.pqm-n8n-start-over-stays' ).textContent ).toBe(
 			'Your workflow and credentials stay on n8n.example.com.'
 		);
+		expect( confirmButton().textContent ).toBe( 'Start over' );
+		apiFetch.mockResolvedValueOnce( STARTED_OVER );
+		await click( '.pqm-n8n-start-over-confirm' );
+		expect( apiFetch ).toHaveBeenLastCalledWith( {
+			path: SETUP_PATH,
+			method: 'DELETE',
+			data: { remove_from_n8n: false },
+		} );
 	} );
 
 	test( 'confirm: DELETE /n8n/setup with the checkbox value; one postquality:workflow-refresh focusing the n8n connection disclosure and carrying the reply (bug 143), no swap from the island; the managed line is gone', async () => {
@@ -1278,10 +1394,7 @@ describe( 'Start over (story 71)', () => {
 		await act( async () => {
 			checkbox().click();
 		} );
-		expect( checkbox().checked ).toBe( false );
-		await act( async () => {
-			checkbox().click();
-		} );
+		expect( checkbox().checked ).toBe( true );
 		apiFetch.mockResolvedValueOnce( STARTED_OVER );
 		await click( '.pqm-n8n-start-over-confirm' );
 		document.removeEventListener( 'postquality:workflow-status', swapped );

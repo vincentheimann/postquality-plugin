@@ -29,8 +29,9 @@
  * is cleared here (the map, the webhook URL, the last test and, since bug
  * 144, the setup guide's progress; the key stays)
  * and, when the map is the connected instance's and the key passes, offers
- * to remove the workflow and its credentials in n8n too — ticked for a
- * wizard-created setup, unticked with a warning for an adopted one. A map
+ * to delete the workflow and its credentials in n8n too — the box always
+ * starts unticked (story 167); for an adopted setup its help line adds that
+ * the objects were made by hand. A map
  * made on another instance (`setup.same_instance` false) names both hosts
  * instead and offers no removal. The confirm is DELETE /n8n/setup; its
  * reply carries the island's state and its `message` and `tone`: the page
@@ -132,6 +133,7 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 	// Story 71: the Start over Modal, and its removal checkbox.
 	const [ startingOver, setStartingOver ] = useState( false );
 	const [ removeToo, setRemoveToo ] = useState( false );
+	const startOverButtonRef = useRef( null );
 	// Story 76: the Update workflow Modal, and the page button that asked (focus returns there).
 	const [ confirmingUpdate, setConfirmingUpdate ] = useState( false );
 	const updateButtonRef = useRef( null );
@@ -427,10 +429,18 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 	// The removal is offered only where the map's ids mean something: the connected instance, a key that passes.
 	const canRemove = !! state.setup && ! otherInstance && connected;
 	const openStartOver = () => {
-		setRemoveToo( canRemove && !! state.setup.wizard_created );
+		// Owner, 2026-12-14 (story 167): unticked always, wizard-made or adopted.
+		setRemoveToo( false );
 		setStartingOver( true );
 	};
-	const cancelStartOver = () => setStartingOver( false );
+	// Cancel, the close button and Escape send nothing; focus back on Start over.
+	const cancelStartOver = () => {
+		setStartingOver( false );
+		const button = startOverButtonRef.current;
+		if ( button && button.isConnected ) {
+			button.focus();
+		}
+	};
 	// DELETE /n8n/setup: the reply is the island's state and its message; the
 	// page re-reads its body (state 2), writes the message as its outcome line
 	// and opens and focuses this disclosure — a swap from inside the island
@@ -693,6 +703,7 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 						isDestructive
 						type="button"
 						className="pqm-n8n-start-over"
+						ref={ startOverButtonRef }
 						disabled={ busy }
 						onClick={ openStartOver }
 					>
@@ -701,46 +712,59 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 				) }
 				{ variant === 'secondary' && startingOver && (
 					<Modal
-						title={ __( 'Start over?', 'postquality' ) }
+						title={ __(
+							'Start the n8n setup over?',
+							'postquality'
+						) }
 						className="pqm-n8n-start-over-modal"
+						size="medium"
+						focusOnMount="firstContentElement"
 						onRequestClose={ cancelStartOver }
 					>
 						<p>
 							{ __(
-								"Start over removes the setup from this site: the plugin forgets the workflow and credentials it manages, the n8n Webhook URL, the last test and the setup guide's progress. Your n8n API key stays. You can set n8n up again right after.",
+								"This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.",
+								'postquality'
+							) }
+						</p>
+						<p>
+							{ __(
+								'Your n8n API key stays, so you can set n8n up again right away.',
 								'postquality'
 							) }
 						</p>
 						{ canRemove ? (
-							<>
-								<CheckboxControl
-									label={ __(
-										'Also remove the workflow and its credentials in n8n',
+							<CheckboxControl
+								label={ sprintf(
+									/* translators: %s: the n8n host that holds the workflow and credentials */
+									__(
+										'Also delete the workflow and its credentials on %s',
 										'postquality'
-									) }
-									checked={ removeToo }
-									onChange={ setRemoveToo }
-									__nextHasNoMarginBottom
-								/>
-								{ ! state.setup.wizard_created && (
-									<Notice
-										status="warning"
-										isDismissible={ false }
-									>
-										{ __(
-											'This workflow and its credentials were made by hand in n8n. Leave the box unticked to keep them.',
-											'postquality'
-										) }
-									</Notice>
+									),
+									mapHost
 								) }
-							</>
+								help={
+									state.setup.wizard_created
+										? __(
+												'n8n cannot restore them.',
+												'postquality'
+											)
+										: __(
+												'You made them by hand in n8n, and n8n cannot restore them.',
+												'postquality'
+											)
+								}
+								checked={ removeToo }
+								onChange={ setRemoveToo }
+								__nextHasNoMarginBottom
+							/>
 						) : (
 							<p className="pqm-n8n-start-over-stays">
 								{ otherInstance
 									? sprintf(
 											/* translators: %s: the n8n host the setup was made on */
 											__(
-												'Your workflow and credentials stay on %s: the plugin does not touch an instance it is not connected to.',
+												'Your workflow and credentials stay on %s. The plugin is not connected to it.',
 												'postquality'
 											),
 											mapHost
@@ -757,24 +781,29 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 						) }
 						<div className="pqm-n8n-connection-actions">
 							<Button
-								variant="primary"
-								isDestructive
-								type="button"
-								className="pqm-n8n-start-over-confirm"
-								isBusy={ busy }
-								disabled={ busy }
-								onClick={ startOver }
-							>
-								{ __( 'Start over', 'postquality' ) }
-							</Button>
-							<Button
-								variant="secondary"
+								variant="tertiary"
 								type="button"
 								className="pqm-n8n-start-over-cancel"
 								disabled={ busy }
 								onClick={ cancelStartOver }
 							>
 								{ __( 'Cancel', 'postquality' ) }
+							</Button>
+							<Button
+								variant="primary"
+								isDestructive={ canRemove && removeToo }
+								type="button"
+								className="pqm-n8n-start-over-confirm"
+								isBusy={ busy }
+								disabled={ busy }
+								onClick={ startOver }
+							>
+								{ canRemove && removeToo
+									? __(
+											'Start over and delete in n8n',
+											'postquality'
+										)
+									: __( 'Start over', 'postquality' ) }
 							</Button>
 						</div>
 					</Modal>
