@@ -101,32 +101,32 @@ Microcopy, per `docs/brand.md` Copy Rules. The wording here is draft; each entry
 | Primary action | Every state | Per Information Architecture. Secondary actions are `.button` or links |
 | Disclosure | States 2–5 | Native `<details><summary>`, collapsed, no remembered state. A link that leads into a disclosure ("Set up by hand instead", "Re-import the workflow") opens it (focus: Accessibility Floor) |
 | Manual steps | Set up by hand | Entry 6.2's four steps, unchanged in content, including their copy rows and Free/Pro variants. Step 4 gains the webhook URL field and **Save and test** |
-| Start over dialog | The managed line's **Start over**, n8n connection disclosure | Per *Start over dialog* below: nothing in n8n is deleted unless the user ticks the box |
+| Start over dialog | The managed line's **Start over**, n8n connection disclosure | Per *Start over dialog* below: nothing in n8n is deleted unless the user ticks the checkbox |
 | Wizard | Opened by the primary action of states 1–2 and 4, and by state 3's "Use the guided setup instead" (story 106) | The one guided entry point (story 55). Opens at the step the state names (see Build notes). On close, the page re-renders its state |
 
-## Start over dialog
+### Start over dialog
 
-Story 167 (update run of 2026-12-14). **Start over** sits under the managed line in the n8n connection disclosure (states 4 and 5, a provisioned or adopted setup). It opens a `@wordpress/components` `Modal` that says what Start over clears on this site, what stays, and offers to delete the n8n objects too. What Start over does is story 71's and stays as built; this section changes only what the dialog says and how it is laid out. The mock [mockups/key-start-over-dialog.html](mockups/key-start-over-dialog.html) shows every variant; this spine wins on conflict.
+Story 167, 2026-12-14. **Start over** sits under the managed line (the n8n connection disclosure's line saying the plugin manages the workflow), in states 4 and 5, a provisioned or adopted setup. It opens a `@wordpress/components` `Modal` that says what Start over clears on this site and what stays, and offers to delete the workflow and credentials in n8n too. Story 71 built what Start over does, and that stays; this section changes only the dialog's copy, its layout and the checkbox's default. The mock [mockups/key-start-over-dialog.html](mockups/key-start-over-dialog.html) shows every variant; this spine wins on conflict.
 
-### Rules
+#### Rules
 
-- **Nothing in n8n goes by default.** The box starts unticked in every variant (owner, 2026-12-14). Deleting in n8n is the one part of Start over the plugin cannot undo, so the user opts in.
-- **Short lines, one idea each.** The body is two short sentences: what this site forgets, then what stays and what comes next. The lists of what is cleared stay in story 71's plan, not on screen.
-- **Specific where it is irreversible.** The checkbox names the n8n instance (`{host}`). It does not name the objects: the plugin stores their ids only, and the names may have changed in n8n.
-- **The button says the consequence.** `[ASSUMPTION]` The confirm button reads **Start over** while the box is unticked, and **Start over and delete in n8n** once it is ticked. It is a plain primary button while unticked and turns destructive (red) once ticked, since only the deletion cannot be undone.
+- **Nothing in n8n is deleted by default.** The checkbox starts unticked (owner, 2026-12-14). Deleting in n8n is the one part of Start over the plugin cannot undo, so the user opts in.
+- **Short lines, one idea each.** The body is two sentences: what this site forgets, then what stays and what comes next. The lists of what is cleared stay in story 71's plan, not on screen.
+- **Specific where it is irreversible.** The checkbox names the n8n instance (`{host}`) that holds the workflow and credentials. It does not name them: the plugin stores their ids only, and the names may have changed in n8n.
+- **The button says the consequence.** Its label follows the checkbox (Copy, Buttons). It is a plain primary button while the checkbox is unticked and turns destructive (red) once it is ticked, since only the deletion cannot be undone.
 
-### Variants
+#### Variants
 
-Resolved as story 71 resolves them today; only the copy and the default change.
+Resolved as story 71 resolves them today.
 
 | Variant | Resolved when | Under the body |
 |---------|---------------|----------------|
-| A. Made by the wizard | A passing key, the map on the connected instance, `wizard_created` | The checkbox, unticked, with its help line |
-| B. Adopted | As A, but the setup was adopted (made by hand in n8n) | The checkbox, unticked, with the adopted help line; no warning notice |
-| C. No passing key | The map is on the connected instance, but the key is forgotten or refused | One line: the objects stay on `{host}` |
-| D. Another instance | The connected instance is not the map's | One line: the objects stay on `{host}`, which the plugin is not connected to |
+| A. Made by the wizard | The key passes the connection check, the setup map is on the connected instance, and the map marks the setup `wizard_created` | Checkbox (A, B), unticked; Help line (A) |
+| B. Adopted | As A, but the setup was adopted (made by hand in n8n) | Checkbox (A, B), unticked; Help line (B); no warning notice |
+| C. No working key | The setup map is on the connected instance, but the n8n API key is forgotten or refused | Line (C); no checkbox |
+| D. Another instance | The connected instance is not the setup map's | Line (D); no checkbox |
 
-### Copy (draft; the build writes the final copy under `docs/brand.md`)
+#### Copy (draft)
 
 | Element | Text |
 |---------|------|
@@ -139,20 +139,19 @@ Resolved as story 71 resolves them today; only the copy and the default change.
 | Line (C) | Your workflow and credentials stay on {host}. |
 | Line (D) | Your workflow and credentials stay on {host}. The plugin is not connected to it. |
 | Buttons | **Cancel** · **Start over** (ticked: **Start over and delete in n8n**) |
-| Outcome lines | Unchanged: the page's outcome line after the dialog closes (bug 143). |
 
-### Layout
+#### Layout
 
 - `Modal` at `size="medium"`; the title is the dialog's heading.
 - Body sentences are paragraphs `{spacing.block-gap}` apart. The checkbox and its help line follow at `{spacing.block-gap}`, with WordPress's own `help` styling (no `Notice`).
 - The action row sits `{spacing.section-gap}` below the last line, aligned right: **Cancel** (tertiary) first, the confirm button last. This is the order of WordPress's own confirm dialog.
 
-### Behaviour
+#### Behaviour
 
 - **Open:** focus goes to the first element in the dialog's content: the checkbox in A and B, **Cancel** in C and D. Enter never confirms by itself.
 - **Cancel, the close button or Escape:** nothing is sent; the dialog closes and focus returns to **Start over**.
-- **Confirm:** the confirm button shows busy, and both buttons are disabled until the answer arrives. Success and refusal behave as today: the page's outcome line on success, the adoption block's error notice on a refusal.
-- **Toggling the box** changes the confirm button's label and colour only. The body does not move.
+- **Confirm:** the confirm button shows busy, and both buttons are disabled until the answer arrives. Success and refusal behave as today: the page's outcome line on success (bug 143), the adoption block's error notice (the adoption block is the n8n connection disclosure's area for adopting and managing the workflow) on a refusal.
+- **Toggling the checkbox** changes only the confirm button (Rules). The body does not move.
 
 ## State Patterns
 
@@ -169,7 +168,7 @@ Resolved as story 71 resolves them today; only the copy and the default change.
 - `<details>` disclosures.
 - One async test, from the status block.
 - The wizard Modal (existing).
-- The Start over confirmation Modal (story 71, laid out per *Start over dialog*, story 167).
+- The Start over dialog (story 71; see *Start over dialog*).
 - No new primitives.
 
 ## Accessibility Floor
@@ -178,7 +177,7 @@ Resolved as story 71 resolves them today; only the copy and the default change.
 - One H2 per disclosure summary; the H1 stays the page title.
 - Notices carry text, never colour alone (WordPress notice classes).
 - Disclosures are native `<details>`, keyboard- and screen-reader-operable without script.
-- Focus: opening a disclosure from a link moves focus to the disclosure's heading; closing the wizard returns focus to the primary action.
+- Focus: opening a disclosure from a link moves focus to the disclosure's heading; closing the wizard returns focus to the primary action; the Start over dialog: see its Behaviour.
 - Tab order: status block, primary action, body, disclosures.
 
 ## Key Flows
