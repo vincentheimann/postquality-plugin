@@ -131,7 +131,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "name": "Anthropic - Claude"
+          "name": "Anthropic - __PQM_SITE_HOST__"
         }
       },
       "onError": "continueRegularOutput"
@@ -199,7 +199,7 @@
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "name": "Anthropic - Claude"
+          "name": "Anthropic - __PQM_SITE_HOST__"
         }
       },
       "onError": "continueRegularOutput"

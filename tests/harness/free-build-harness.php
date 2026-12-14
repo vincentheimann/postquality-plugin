@@ -422,7 +422,7 @@ $free_wired = static function (array $ids): array {
     return $nodes;
 };
 $free_stored = static fn(array $nodes): array => $ok(['id' => 'wf-free', 'active' => true, 'nodes' => $nodes, 'activeVersion' => ['nodes' => $nodes]]);
-$free_clean  = $free_wired(['PostQuality webhook - example.com' => ['id' => 'c-webhook'], 'Anthropic - Claude' => ['id' => 'c-anthropic']]);
+$free_clean  = $free_wired(['PostQuality webhook - example.com' => ['id' => 'c-webhook'], 'Anthropic - example.com' => ['id' => 'c-anthropic']]);
 $GLOBALS['tw']['queue'] = [$ok(['data' => []]), $ok(['id' => 'c-webhook']), $ok(['id' => 'c-anthropic']), $ok(['id' => 'wf-free']), $ok(['id' => 'wf-free', 'active' => true]), $free_stored($free_clean)];
 $GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}';
 $reply = PostQuality_REST_API::provision_n8n_callback(new WP_REST_Request(['anthropic_key' => 'sk-ant-free-provider-key']));
@@ -438,13 +438,13 @@ check('calls: the models check, 2 credentials, the workflow, activate; then the 
     'GET https://n8n.example/api/v1/workflows/wf-free',
 ]);
 check('... the Free workflow reads clean: the ping message, nothing stored', str_starts_with($reply['message'] ?? '', 'Ping OK') && !isset(postquality_workflow_report()['miswired']));
-check('... the webhook and Anthropic credentials, no httpBasicAuth anywhere', array_column(array_slice($bodies, 1, 2), 'name') === ['PostQuality webhook - example.com', 'Anthropic - Claude']
+check('... the webhook and Anthropic credentials, no httpBasicAuth anywhere', array_column(array_slice($bodies, 1, 2), 'name') === ['PostQuality webhook - example.com', 'Anthropic - example.com']
     && !str_contains(json_encode($bodies), 'httpBasicAuth'));
 $linked = array_column(array_filter($bodies[3]['nodes'] ?? [], static fn($n) => isset($n['credentials'])), 'credentials', 'name');
 check('... the Free template, its 3 credentialed nodes linked by id', !in_array('Build Rewrite Body', array_column($bodies[3]['nodes'] ?? [], 'name'), true) && $linked === [
     'Webhook Trigger'          => ['httpHeaderAuth' => ['id' => 'c-webhook', 'name' => 'PostQuality webhook - example.com']],
-    'Claude - Review Agent'    => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']],
-    'Claude - Takeaways Agent' => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']],
+    'Claude - Review Agent'    => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - example.com']],
+    'Claude - Takeaways Agent' => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - example.com']],
 ]);
 check('... reply provisioned and pinged, no rewrite_ready; map without a WordPress credential', $reply !== null
     && $reply['provisioned'] === true && $reply['ping_ok'] === true && !array_key_exists('rewrite_ready', $reply)
@@ -456,7 +456,7 @@ check('... the provider key in no option and not in the reply', !str_contains(js
 echo "Row — Free build: the 2026-10-13 shape, reported in one sentence\n";
 $shared = ['id' => 'c-hdr', 'name' => 'Header Auth account'];
 $GLOBALS['tw']['calls'] = [];
-$GLOBALS['tw']['queue'] = [$free_stored($free_wired(['PostQuality webhook - example.com' => $shared, 'Anthropic - Claude' => $shared]))];
+$GLOBALS['tw']['queue'] = [$free_stored($free_wired(['PostQuality webhook - example.com' => $shared, 'Anthropic - example.com' => $shared]))];
 $ping = PostQuality_Admin::ping_webhook('https://n8n.example/webhook/pqm-execute-example-com'); // the saved URL
 postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired']);
 $status = PostQuality_Admin::render_workflow_body();
@@ -482,7 +482,7 @@ $before_adoption = $GLOBALS['tw']['options'];
 unset($GLOBALS['tw']['options']['postquality_n8n_setup']);
 $GLOBALS['tw']['options']['postquality_n8n_api']['probe'] = ['ok' => true, 'cause' => '', 'message' => 'Connected to n8n.', 'at' => 1];
 $GLOBALS['tw']['calls'] = [];
-$hand      = $free_wired(['PostQuality webhook - example.com' => ['id' => 'c-h1', 'name' => 'Header Auth account'], 'Anthropic - Claude' => ['id' => 'c-k1', 'name' => 'my claude key']]);
+$hand      = $free_wired(['PostQuality webhook - example.com' => ['id' => 'c-h1', 'name' => 'Header Auth account'], 'Anthropic - example.com' => ['id' => 'c-k1', 'name' => 'my claude key']]);
 $hand_list = $ok(['data' => [['id' => 'wf-hand', 'name' => 'My reviews', 'active' => true, 'nodes' => $hand, 'activeVersion' => ['nodes' => $hand]]], 'nextCursor' => null]);
 $GLOBALS['tw']['queue'] = [$hand_list, $hand_list];
 $offered  = PostQuality_N8n::public_state()['adoptable'];
@@ -546,8 +546,8 @@ check('the provisioned Free site: offered; GET then PUT /workflows/wf-free, then
     && array_keys($sent) === ['name', 'nodes', 'connections', 'settings'] && !str_contains(json_encode($sent), 'httpBasicAuth')
     && !in_array('Build Rewrite Body', array_column($sent['nodes'], 'name'), true) && $linked === [
         'Webhook Trigger'          => ['httpHeaderAuth' => ['id' => 'c-webhook', 'name' => 'PostQuality webhook - example.com']],
-        'Claude - Review Agent'    => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']],
-        'Claude - Takeaways Agent' => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']],
+        'Claude - Review Agent'    => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - example.com']],
+        'Claude - Takeaways Agent' => ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - example.com']],
     ] && array_column($sent['nodes'], null, 'name')['Webhook Trigger']['parameters']['path'] === 'pqm-execute-example-com');
 check('... bug 113: nothing created on the Free build — no POST /credentials (the calls above), no WordPress credential in the map, which the update does not write',
     !in_array('postquality_n8n_setup', array_slice($GLOBALS['tw']['writes'] ?? [], $free_writes_before), true)
@@ -617,11 +617,11 @@ check('Workflow File (entry 2): the four steps, two credentials, the two Claude 
     substr_count($workflow_file, '<li>') === 4 && substr_count($workflow_file, '<div class="pqm-workflow-credential">') === 2
     && str_contains($workflow_file, 'Type: Header Auth. Goes in the two Claude nodes.')
     && str_contains($workflow_file, 'Then double-click the Webhook Trigger and pick the webhook credential, even if one is already set. Last, open each node — the Webhook Trigger and the two Claude nodes — and check the credential name.')
-    && str_contains($workflow_file, 'Pick <strong>PostQuality webhook - example.com</strong> in the Webhook Trigger and <strong>Anthropic - Claude</strong> in the two Claude nodes.')
+    && str_contains($workflow_file, 'Pick <strong>PostQuality webhook - example.com</strong> in the Webhook Trigger and <strong>Anthropic - example.com</strong> in the two Claude nodes.')
     && !str_contains($workflow_file, 'WordPress - ') && !str_contains($workflow_file, 'profile.php') && !str_contains($workflow_file, 'six Claude'));
 check('... Copy rows: the webhook and Anthropic credentials\' values (story 111: no import URL row)',
     array_map(static fn($r) => $r[1], $rows) === ['Credential name', 'Name', 'Value', 'Credential name', 'Name']
-    && $rows[0][2] === 'PostQuality webhook - example.com' && $rows[3][2] === 'Anthropic - Claude' && $rows[4][2] === 'x-api-key');
+    && $rows[0][2] === 'PostQuality webhook - example.com' && $rows[3][2] === 'Anthropic - example.com' && $rows[4][2] === 'x-api-key');
 check('... the first-credential warning and the re-import note, as on Pro; the n8n link is the stored instance',
     str_contains($workflow_file, 'Before you import: n8n fills in credentials by itself. A node gets the credential of its type you saved most recently')
     && str_contains($workflow_file, 'n8n publishes the new one only once the old one is unpublished')

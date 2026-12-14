@@ -41,11 +41,11 @@ check('... the mis-wiring comes first among the fixes; the v5 workflow is also o
 // Row: a node that needs a credential has none (no setup map: every rule applies, D1).
 connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(['WordPress - example.com' => null] + WIRED))]])]);
 check('missing credential: the sentence names Update WP Post (Rewrite) and the fix', diagnosed() === MISSING_SENTENCE && calls() === [LIST_READ]);
-connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(['WordPress - example.com' => null, 'PostQuality webhook - example.com' => SHARED, 'Anthropic - Claude' => SHARED] + WIRED))]])]);
+connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(['WordPress - example.com' => null, 'PostQuality webhook - example.com' => SHARED, 'Anthropic - example.com' => SHARED] + WIRED))]])]);
 check('... shared and missing at once: the shared credential is reported first', diagnosed() === SHARED_SENTENCE);
 connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(WIRED, ['Claude - SEO Agent' => static function ($n) { unset($n['credentials']); return $n; }]))]])]);
 check('... a Claude node with no credential at all is missing too', diagnosed() === 'In n8n, no credential is set on Claude - SEO Agent: add one there, publish the workflow, then test again.');
-connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(['PostQuality webhook - example.com' => ['id' => 'c-webhook', 'name' => ''], 'Anthropic - Claude' => ['id' => 'c-webhook', 'name' => '']] + WIRED))]])]);
+connected([resp(200, ['data' => [stored_workflow('wf-prod', wired(['PostQuality webhook - example.com' => ['id' => 'c-webhook', 'name' => ''], 'Anthropic - example.com' => ['id' => 'c-webhook', 'name' => '']] + WIRED))]])]);
 check('... a shared credential n8n gives no name: the sentence without one', str_starts_with((string) diagnosed(), 'In n8n, the webhook credential is set on Claude - Review Agent, '));
 
 // Row: provisioned — GET /workflows/{id} only (the provisioning rows above run it end to end).
@@ -231,7 +231,7 @@ foreach ([
 
 echo "Adoption: mis-wired workflows are refused with the diagnosis sentence\n";
 $then_try = static fn(string $sentence) => str_replace('then test again.', 'then try again.', $sentence);
-hand_made([hand_list(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - Claude' => SHARED] + HAND_NAMES))]);
+hand_made([hand_list(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - example.com' => SHARED] + HAND_NAMES))]);
 $r = proposal();
 check('shared (the 2026-10-13 shape): 409 pqm_workflow_miswired, the 6.7 sentence ending "then try again."', refused($r, 'pqm_workflow_miswired', 409)
     && $r->message === $then_try(SHARED_SENTENCE));
@@ -297,7 +297,7 @@ hand_made([hand_list($hand_nodes)]);
 check('... an empty id: the same 409', refused(adopt_post(''), 'pqm_adoption_changed', 409));
 hand_made([timed_out()]);
 check('the fresh read fails: its own error (502 pqm_adoption_failed), nothing stored', refused(adopt_post('wf-hand'), 'pqm_adoption_failed', 502));
-hand_made([hand_list(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - Claude' => SHARED] + HAND_NAMES))]);
+hand_made([hand_list(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - example.com' => SHARED] + HAND_NAMES))]);
 check('... mis-wired since: its own error (409 pqm_workflow_miswired), nothing stored', refused(adopt_post('wf-hand'), 'pqm_workflow_miswired', 409));
 
 echo "Adoption: after\n";
