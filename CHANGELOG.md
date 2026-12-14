@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.1.0...v4.2.0) (2026-12-14)
+
+
+### Features
+
+* **n8n:** Start over dialog reads at a glance, n8n box starts unticked ([06be807](https://github.com/vincentheimann/postquality-plugin/commit/06be80727e53382df995edae4d9f1829f518327a))
+
 ## [4.1.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.0.9...v4.1.0) (2026-12-10)
 
 
