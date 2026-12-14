@@ -63,8 +63,11 @@ check('bug 112, cold creation: the POST /workflows request carries timeout 30, e
     $GLOBALS['tw']['calls'][4][1]['timeout'] === 30 && timeouts_ok($GLOBALS['tw']['calls']));
 check('webhook credential: httpHeaderAuth {X-PQM-Token, the site token}, under its deterministic name',
     body(1) === ['name' => 'PostQuality webhook - example.com', 'type' => 'httpHeaderAuth', 'data' => ['name' => 'X-PQM-Token', 'value' => TOKEN]]);
+check('two sites on one n8n (story 168): the Anthropic credential is named after the host, so two hosts give two names',
+    PostQuality_N8n::credential_names('a.example.com')['anthropic'] === 'Anthropic - a.example.com'
+    && PostQuality_N8n::credential_names('a.example.com')['anthropic'] !== PostQuality_N8n::credential_names('b.example.com')['anthropic']);
 check('Anthropic credential: httpHeaderAuth {x-api-key, the provider key}',
-    body(2) === ['name' => 'Anthropic - Claude', 'type' => 'httpHeaderAuth', 'data' => ['name' => 'x-api-key', 'value' => PROVIDER_KEY]]);
+    body(2) === ['name' => 'Anthropic - example.com', 'type' => 'httpHeaderAuth', 'data' => ['name' => 'x-api-key', 'value' => PROVIDER_KEY]]);
 check('WordPress credential: httpBasicAuth {the current user, a new Application Password}',
     body(3) === ['name' => 'WordPress - example.com', 'type' => 'httpBasicAuth', 'data' => ['user' => 'admin-anna', 'password' => APP_PASSWORD]]);
 check('... one Application Password, for the current user', count($GLOBALS['tw']['app_created']) === 1 && $GLOBALS['tw']['app_created'][0][0] === 7
@@ -74,7 +77,7 @@ check('workflow: {name, nodes, connections, settings}, no `active`, the build te
     array_keys($sent) === ['name', 'nodes', 'connections', 'settings'] && $sent['name'] === 'PostQuality — example.com'
     && $strip($sent['nodes']) === $strip($template['nodes']) && $sent['connections'] === $template['connections'] && $sent['settings'] === $template['settings']);
 $links = linked($sent);
-$claude = ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']];
+$claude = ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - example.com']];
 check('acceptance: all 8 credentialed nodes carry the created id, none left name-only', count($links) === 8
     && $links['Webhook Trigger'] === ['httpHeaderAuth' => ['id' => 'c-webhook', 'name' => 'PostQuality webhook - example.com']]
     && $links['Update WP Post (Rewrite)'] === ['httpBasicAuth' => ['id' => 'c-wp', 'name' => 'WordPress - example.com']]
@@ -515,7 +518,7 @@ check('not found (the same name on other credentials only, a copy): the fingerpr
     && !isset($GLOBALS['tw']['options'][PostQuality_N8n::LEFTOVERS_OPTION]) && $GLOBALS['tw']['queue'] === []);
 $late = listed('wf-old', WF_NAME, [
     'PostQuality webhook - example.com'  => ['id' => 'c-old1', 'name' => 'PostQuality webhook - example.com'],
-    'Anthropic - Claude'                 => ['id' => 'c-old2', 'name' => 'Anthropic - Claude'],
+    'Anthropic - example.com'            => ['id' => 'c-old2', 'name' => 'Anthropic - example.com'],
     'WordPress - example.com'            => ['id' => 'c-old3', 'name' => 'WordPress - example.com'],
 ]);
 connected(array_merge([MODELS_OK, name_list($late), INACTIVE], STAYS_UNPUBLISHING), $printed);
@@ -628,7 +631,7 @@ check('after every run (' . count($provision_runs) . '): the provider key and th
     !array_filter($provision_runs, static fn($run) => str_contains(json_encode([$run[0], $run[2]]), PROVIDER_KEY) || str_contains(json_encode([$run[0], $run[2]]), APP_PASSWORD)));
 check('... and in no outgoing call but the models request and the Anthropic credential body',
     !array_filter($provision_runs, static fn($run) => array_filter($run[1], static fn($c) => str_contains(json_encode($c), PROVIDER_KEY)
-        && $c[0] !== 'https://api.anthropic.com/v1/models?limit=1' && !str_starts_with($c[1]['body'] ?? '', '{"name":"Anthropic - Claude"'))));
+        && $c[0] !== 'https://api.anthropic.com/v1/models?limit=1' && !str_starts_with($c[1]['body'] ?? '', '{"name":"Anthropic - '))));
 check('... the Application Password\'s uuid (bug 73) is in no ping and no outgoing call (it lives in the setup map only)',
     !array_filter($provision_runs, static fn($run) => str_contains(json_encode([$run[1], $run[2]]), 'app-uuid')));
 

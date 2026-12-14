@@ -520,7 +520,7 @@ $download_at = strpos($section, '<a href="/wp-admin/admin-post.php?action=postqu
 $step2_at = strpos($section, 'Create the credentials');
 check('step 1 (story 111): download, then the workflow menu\'s file import, then the Download button; no credential is listed above them',
     $import_at !== false && $download_at !== false && $import_at < $download_at && $download_at < $step2_at
-    && !str_contains(substr($section, 0, $step2_at), 'PostQuality webhook - ') && !str_contains(substr($section, 0, $step2_at), 'Anthropic - Claude'));
+    && !str_contains(substr($section, 0, $step2_at), 'PostQuality webhook - ') && !str_contains(substr($section, 0, $step2_at), 'Anthropic - example.com'));
 /* AC4: the rendered steps name both menu entries and carry no import link; the script strings are checked where the page enqueues them */
 $no_link = static fn(string $s): bool => !preg_match('/from url|(?<!re-)import (url|link)/i', $s) && !str_contains($s, 'pqm-import-url')
     && !str_contains($s, '/workflow?token=') && !str_contains($s, 'keep it private');
@@ -566,14 +566,14 @@ $copied = array_map(static fn($r) => [$r[1], $r[2]], $rows);
 check('Copy rows (Pro): each credential\'s name and fields, the WordPress one with the current user (story 111: no import URL row)',
     $copied === [
         ['Credential name', 'PostQuality webhook - example.com'], ['Name', 'X-PQM-Token'], ['Value', 'tok-35'],
-        ['Credential name', 'Anthropic - Claude'], ['Name', 'x-api-key'],
+        ['Credential name', 'Anthropic - example.com'], ['Name', 'x-api-key'],
         ['Credential name', 'WordPress - example.com'], ['User', 'editor-jo'],
     ]);
 check('... each row: the field\'s aria-label = the Copy button\'s object, naming the credential inside a credential block; aria-live feedback, no id on a row',
     count($rows) === substr_count($section, 'pqm-copy-row') && !array_filter($rows, static fn($r) => $r[3] !== $r[4])
     && array_column($rows, 3) === [
         'PostQuality webhook - example.com: Credential name', 'PostQuality webhook - example.com: Name', 'PostQuality webhook - example.com: Value',
-        'Anthropic - Claude: Credential name', 'Anthropic - Claude: Name',
+        'Anthropic - example.com: Credential name', 'Anthropic - example.com: Name',
         'WordPress - example.com: Credential name', 'WordPress - example.com: User',
     ]
     && !preg_match('/pqm-copy-(field|button)[^>]* id="/', $section));
@@ -621,7 +621,7 @@ check('every link text names its destination (no "click here", no bare "here")',
 check('step 3: Claude nodes first (a pick spreads to the empty ones), then the Webhook Trigger and Update WP Post (Rewrite) even if set, then check every node',
     str_contains($section, 'Do the Claude nodes first: double-click one, pick the Anthropic credential in its credential field and close it; n8n adds it to the other Claude nodes that have none. Then double-click the Webhook Trigger and pick the webhook credential, and Update WP Post (Rewrite) and pick the WordPress one, even if one is already set. Last, open each node — the Webhook Trigger, the six Claude nodes and Update WP Post (Rewrite) — and check the credential name.'));
 check('step 3 says which credential goes in which node',
-    str_contains($section, 'Pick <strong>PostQuality webhook - example.com</strong> in the Webhook Trigger, <strong>Anthropic - Claude</strong> in the six Claude nodes and <strong>WordPress - example.com</strong> in Update WP Post (Rewrite).'));
+    str_contains($section, 'Pick <strong>PostQuality webhook - example.com</strong> in the Webhook Trigger, <strong>Anthropic - example.com</strong> in the six Claude nodes and <strong>WordPress - example.com</strong> in Update WP Post (Rewrite).'));
 check('step 2 (Pro): three credential blocks, each with its type and node', substr_count($section, '<div class="pqm-workflow-credential">') === 3
     && str_contains($section, 'Type: Header Auth. Goes in the Webhook Trigger only, so only this site can start the workflow.')
     && str_contains($section, 'Type: Header Auth. Goes in the six Claude nodes.') && str_contains($section, 'Type: Basic Auth. Goes in Update WP Post (Rewrite).'));
@@ -638,7 +638,7 @@ foreach ($tpl['nodes'] as $n) { foreach ($n['credentials'] ?? [] as $c) { $cred_
 $cred_names = array_values(array_unique($cred_names));
 sort($cred_names);
 check('the section names the template\'s three credentials, so a rename in one place fails here',
-    $cred_names === ['Anthropic - Claude', 'PostQuality webhook - example.com', 'WordPress - example.com']
+    $cred_names === ['Anthropic - example.com', 'PostQuality webhook - example.com', 'WordPress - example.com']
     && !array_filter($cred_names, static fn($cn) => !str_contains($section, 'value="' . $cn . '"')));
 
 /* Story 40 AC4 / story 67: the intro names the manual steps and points to the key path (the n8n connection disclosure) */

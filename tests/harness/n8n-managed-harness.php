@@ -247,6 +247,9 @@ $sent_json = json_encode($sent, JSON_UNESCAPED_UNICODE);
 check('... a pre-rename setup (story 163): n8n holds "Post Quality — example.com" and "Post Quality webhook - example.com"; both kept, the trigger linked by the map\'s id, the template\'s new names in no node',
     $sent['name'] === OLD_WF_NAME && $links['Webhook Trigger'] === ['httpHeaderAuth' => ['id' => 'c-webhook', 'name' => 'Post Quality webhook - example.com']]
     && !str_contains($sent_json, 'PostQuality webhook - ') && !str_contains($sent_json, WF_NAME));
+check('... a pre-168 setup (story 168): n8n holds "Anthropic - Claude"; the six Claude nodes linked by the stored id, the old name kept, the template\'s new name in no node',
+    count(array_filter($links, static fn($c) => $c === ['httpHeaderAuth' => ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude']])) === 6
+    && !str_contains($sent_json, 'Anthropic - example.com'));
 check('... then one ping of the saved URL, with the token', count($GLOBALS['tw']['pings']) === 1 && $GLOBALS['tw']['pings'][0][0] === HOOK
     && $GLOBALS['tw']['pings'][0][1]['headers']['X-PQM-Token'] === TOKEN);
 check('... reply {updated, ping_ok, outdated, message, rewrite_ready, status_html}: "Workflow updated." + the ping\'s message', is_array($r)
