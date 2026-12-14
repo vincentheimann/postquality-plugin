@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock — Start over dialog (story 167)</title>
+<style>
+/* Governed by EXPERIENCE.md (Start over dialog: Rules, Variants, Copy, Layout, Behaviour)
+   and DESIGN.md (Colors, Typography, Spacing). Spines win on conflict. Offline, no JS. Copy is draft. */
+:root{--primary:#2271b1;--primary-h:#135e96;--ink:#1d2327;--muted:#50575e;--help:#757575;--surface:#fff;--canvas:#f0f0f1;--line:#c3c4c7;
+  --warn:#dba617;--err:#d63638;--block-gap:12px;--section-gap:24px}
+*{box-sizing:border-box}
+body{margin:0;background:#e5e5e5;color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif}
+.intro{max-width:1000px;margin:20px auto;background:#fff8e5;border:1px solid var(--warn);padding:10px 14px}
+.panel{max-width:1000px;margin:24px auto;border:1px solid var(--line);background:var(--canvas)}
+.panel>header{background:#1d2327;color:#fff;padding:8px 14px;font-weight:600}
+.panel>header small{font-weight:400;opacity:.8;margin-left:8px}
+.caption{margin:0;padding:8px 14px;background:#fff;border-top:1px solid var(--line);color:var(--muted)}
+/* the screen behind the dialog */
+.screen{position:relative;min-height:420px;padding:10px 20px}
+.screen h1{font-size:23px;font-weight:400;margin:10px 0 14px}
+.screen .bg{background:#fff;border:1px solid var(--line);padding:8px 12px;margin-bottom:8px;color:var(--muted)}
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+/* WordPress Modal, 6.6 look */
+.modal{background:#fff;border-radius:8px;box-shadow:0 5px 15px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.1);width:512px;max-width:100%;color:#1e1e1e}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:24px 32px 0;min-height:72px}
+.modal-head h2{margin:0;font-size:20px;line-height:28px;font-weight:600}
+.x{width:36px;height:36px;margin-right:-8px;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;color:#1e1e1e}
+.modal-body{padding:0 32px 32px}
+.modal-body p{margin:0 0 var(--block-gap);font-size:13px;line-height:1.5}
+/* checkbox */
+.check{display:flex;align-items:flex-start;gap:8px}
+.box{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid #1e1e1e;border-radius:2px;background:#fff;position:relative}
+.box.on{background:var(--primary);border-color:var(--primary)}
+.box.on::after{content:"";position:absolute;left:4px;top:0;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.check label{font-size:13px;line-height:20px}
+.help{margin:4px 0 0 24px;font-size:12px;color:var(--help);line-height:1.4}
+.check-wrap{margin-top:var(--block-gap)}
+/* buttons */
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:var(--section-gap)}
+.btn{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:2px;border:0;font:inherit;font-size:13px;white-space:nowrap}
+.btn.tertiary{background:transparent;color:var(--primary)}
+.btn.primary{background:var(--primary);color:#fff}
+.btn.danger{background:var(--err);color:#fff}
+.btn.secondary{background:transparent;color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+/* today's cramped modal */
+.modal.today{width:auto;min-width:350px;max-width:420px}
+.today .modal-head{padding:24px 24px 0}
+.today .modal-body{padding:0 24px 24px}
+.today .check{margin:0}
+.today .actions{justify-content:flex-start;margin-top:0}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <strong>Mock, not the build.</strong> The Start over dialog (story 167, EXPERIENCE.md → Start over dialog), shown over a dimmed fragment of the n8n Workflow page: today's dialog for comparison, then variants A, A with the box ticked, B, C and D. The copy is draft. Static: toggling, focus and Escape are described under each panel, not shown.
+</div>
+
+<section class="panel" id="p0">
+  <header>Panel 0 — Today (main, for comparison) <small>as it ships; box ticked by default, no gap above the buttons</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal today">
+        <div class="modal-head"><h2>Start over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>Start over removes the setup from this site: the plugin forgets the workflow and credentials it manages, the n8n Webhook URL, the last test and the setup guide's progress. Your n8n API key stays. You can set n8n up again right after.</p>
+          <div class="check"><span class="box on"></span><label>Also remove the workflow and its credentials in n8n</label></div>
+          <div class="actions"><span class="btn danger">Start over</span><span class="btn secondary">Cancel</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="pa">
+  <header>A. Made by the wizard <small>passing key, map on the connected instance, wizard_created; box unticked</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal">
+        <div class="modal-head"><h2>Start the n8n setup over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.</p>
+          <p>Your n8n API key stays, so you can set n8n up again right away.</p>
+          <div class="check-wrap"><div class="check"><span class="box"></span><label>Also delete the workflow and its credentials on n8n.example.com</label></div>
+          <p class="help">n8n cannot restore them.</p></div>
+          <div class="actions"><span class="btn tertiary">Cancel</span><span class="btn primary">Start over</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Not shown: initial focus on the checkbox; Enter never confirms by itself; Cancel, the close button or Escape send nothing, close the dialog and return focus to Start over.</p>
+</section>
+
+<section class="panel" id="pa2">
+  <header>A2. A, box ticked <small>confirm turns destructive; the body does not move</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal">
+        <div class="modal-head"><h2>Start the n8n setup over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.</p>
+          <p>Your n8n API key stays, so you can set n8n up again right away.</p>
+          <div class="check-wrap"><div class="check"><span class="box on"></span><label>Also delete the workflow and its credentials on n8n.example.com</label></div>
+          <p class="help">n8n cannot restore them.</p></div>
+          <div class="actions"><span class="btn tertiary">Cancel</span><span class="btn danger">Start over and delete in n8n</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Not shown: toggling changes only the confirm label and colour; initial focus on the checkbox; Cancel, the close button or Escape send nothing and return focus to Start over; confirm shows busy and disables both buttons until the answer arrives.</p>
+</section>
+
+<section class="panel" id="pb">
+  <header>B. Adopted <small>as A, but the setup was adopted (made by hand in n8n); box unticked, no warning notice</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal">
+        <div class="modal-head"><h2>Start the n8n setup over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.</p>
+          <p>Your n8n API key stays, so you can set n8n up again right away.</p>
+          <div class="check-wrap"><div class="check"><span class="box"></span><label>Also delete the workflow and its credentials on n8n.example.com</label></div>
+          <p class="help">You made them by hand in n8n, and n8n cannot restore them.</p></div>
+          <div class="actions"><span class="btn tertiary">Cancel</span><span class="btn primary">Start over</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Not shown: initial focus on the checkbox; Cancel, the close button or Escape send nothing and return focus to Start over; ticking it gives the A2 button.</p>
+</section>
+
+<section class="panel" id="pc">
+  <header>C. No passing key <small>map on the connected instance, key forgotten or refused; no checkbox</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal">
+        <div class="modal-head"><h2>Start the n8n setup over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.</p>
+          <p>Your n8n API key stays, so you can set n8n up again right away.</p>
+          <p>Your workflow and credentials stay on n8n.example.com.</p>
+          <div class="actions"><span class="btn tertiary">Cancel</span><span class="btn primary">Start over</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Not shown: initial focus on Cancel (no checkbox); Enter never confirms by itself; Cancel, the close button or Escape send nothing and return focus to Start over.</p>
+</section>
+
+<section class="panel" id="pd">
+  <header>D. Another instance <small>the connected instance is not the map's; no checkbox</small></header>
+  <div class="screen">
+    <h1>n8n Workflow</h1>
+    <div class="bg">n8n connection (collapsed)</div><div class="bg">Setup guide (collapsed)</div>
+    <div class="overlay">
+      <div class="modal">
+        <div class="modal-head"><h2>Start the n8n setup over?</h2><span class="x" aria-hidden="true">×</span></div>
+        <div class="modal-body">
+          <p>This site forgets its n8n setup: the workflow, the webhook URL and the setup guide's progress.</p>
+          <p>Your n8n API key stays, so you can set n8n up again right away.</p>
+          <p>Your workflow and credentials stay on n8n.example.com. The plugin is not connected to it.</p>
+          <div class="actions"><span class="btn tertiary">Cancel</span><span class="btn primary">Start over</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Not shown: initial focus on Cancel (no checkbox); Enter never confirms by itself; Cancel, the close button or Escape send nothing and return focus to Start over.</p>
+</section>
+
+</body>
+</html>
