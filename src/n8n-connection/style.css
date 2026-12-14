@@ -21,3 +21,16 @@
 	flex-wrap: wrap;
 	gap: 8px;
 }
+
+.pqm-n8n-start-over-modal p:not(.components-base-control__help) {
+	margin: 0 0 12px;
+}
+
+.pqm-n8n-start-over-modal .components-base-control {
+	margin-bottom: 12px;
+}
+
+.pqm-n8n-start-over-modal .pqm-n8n-connection-actions {
+	justify-content: flex-end;
+	margin-top: 24px;
+}
