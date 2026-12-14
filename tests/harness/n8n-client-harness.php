@@ -381,8 +381,8 @@ check('story 77: is_2xx() = 200, 204, 299 pass; 300 and 199 fail; origin_of() = 
     PostQuality_N8n::is_2xx(200) && PostQuality_N8n::is_2xx(204) && PostQuality_N8n::is_2xx(299) && !PostQuality_N8n::is_2xx(300) && !PostQuality_N8n::is_2xx(199)
     && PostQuality_N8n::origin_of('HTTP://Host.Example:5678/webhook/x') === 'http://host.example:5678' && PostQuality_N8n::origin_of('host.example/webhook/x') === '' && PostQuality_N8n::origin_of('ftp://host.example') === '');
 check('story 77: the token header, the Anthropic credential name and the 2xx test are spelled once each, in the client; the REST class, functions and admin read them',
-    substr_count($src_n8n, "'X-PQM-Token'") === 1 && substr_count($src_n8n, "'Anthropic - Claude'") === 1 && substr_count($src_n8n, '>= 200 &&') === 1
-    && !array_filter($sources, static fn($f) => preg_match("/'X-PQM-Token'|'Anthropic - Claude'|>= 200 &&/", file_get_contents(dirname(__DIR__, 2) . '/postquality/' . $f))));
+    substr_count($src_n8n, "'X-PQM-Token'") === 1 && substr_count($src_n8n, '\'Anthropic - \' . $host') === 1 && substr_count($src_n8n, '>= 200 &&') === 1
+    && !array_filter($sources, static fn($f) => preg_match("/'X-PQM-Token'|'Anthropic - '|>= 200 &&/", file_get_contents(dirname(__DIR__, 2) . '/postquality/' . $f))));
 
 key_leak_scan($replies);
 /* The two source pins of the old file's last section, once: the client is the one place that calls n8n. */

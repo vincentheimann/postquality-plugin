@@ -1070,7 +1070,7 @@ class PostQuality_N8n {
      * @return array{webhook: string, anthropic: string, wordpress: string}
      */
     public static function credential_names( string $host ): array {
-        return [ 'webhook' => 'PostQuality webhook - ' . $host, 'anthropic' => 'Anthropic - Claude', 'wordpress' => 'WordPress - ' . $host ];
+        return [ 'webhook' => 'PostQuality webhook - ' . $host, 'anthropic' => 'Anthropic - ' . $host, 'wordpress' => 'WordPress - ' . $host ];
     }
 
     /**

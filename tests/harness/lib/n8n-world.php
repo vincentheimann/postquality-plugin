@@ -314,7 +314,7 @@ function created(string $id): array { return resp(200, ['id' => $id, 'name' => '
 const WEBHOOK_CRED   = ['id' => 'c-webhook', 'name' => 'Post Quality webhook - example.com'];
 const ANTHROPIC_CRED = ['id' => 'c-anthropic', 'name' => 'Anthropic - Claude'];
 const WP_CRED        = ['id' => 'c-wp', 'name' => 'WordPress - example.com'];
-const WIRED          = ['PostQuality webhook - example.com' => WEBHOOK_CRED, 'Anthropic - Claude' => ANTHROPIC_CRED, 'WordPress - example.com' => WP_CRED];
+const WIRED          = ['PostQuality webhook - example.com' => WEBHOOK_CRED, 'Anthropic - example.com' => ANTHROPIC_CRED, 'WordPress - example.com' => WP_CRED];
 
 /**
  * The build's template nodes (postquality_workflow_json()) with the ids rewired:
@@ -580,14 +580,14 @@ function without_body(string $json): string {
     return is_array($reply) ? json_encode(array_diff_key($reply, ['status_html' => 1])) : $json;
 }
 // The 2026-10-13 shape (the first diagnosis row; Update reads it again): the v5 path, the trigger's Header Auth credential spread to every Claude node.
-$oct13 = with_path(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - Claude' => SHARED] + WIRED), 'pqm-execute');
+$oct13 = with_path(wired(['PostQuality webhook - example.com' => SHARED, 'Anthropic - example.com' => SHARED] + WIRED), 'pqm-execute');
 
 /* ─── Adoption (entry 8): the hand-made setup and its helpers ────────── */
 // A hand-made setup: credential names chosen freely in n8n, never matched.
 const HAND_HOOK   = ['id' => 'c-h1', 'name' => 'Header Auth account'];
 const HAND_CLAUDE = ['id' => 'c-k1', 'name' => 'my claude key'];
 const HAND_WP     = ['id' => 'c-b1', 'name' => 'wp basic'];
-const HAND_NAMES  = ['PostQuality webhook - example.com' => HAND_HOOK, 'Anthropic - Claude' => HAND_CLAUDE, 'WordPress - example.com' => HAND_WP];
+const HAND_NAMES  = ['PostQuality webhook - example.com' => HAND_HOOK, 'Anthropic - example.com' => HAND_CLAUDE, 'WordPress - example.com' => HAND_WP];
 const READ_HAND   = 'GET ' . BASE . '/api/v1/workflows/wf-hand';
 const HAND_MAP_AT = 1700000500;
 $adoption_calls = []; // every call the adoption rows made, for the GET-only check
