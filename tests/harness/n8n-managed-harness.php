@@ -778,7 +778,7 @@ $r = start_over(false);
 check('other instance, keep: the clears done, zero calls (the map\'s ids never reach the connected instance), the password revoked', calls() === [] && started_over()
     && $r['message'] === REMOVED_HERE && $GLOBALS['tw']['app_revoked'] === [[7, 'app-uuid']]);
 // Bug 144: Start over clears the setup guide's progress, the completion, the ticks and the Set up by hand choice with it.
-$progress = [POSTQUALITY_SETUP_OPTION => ['steps' => ['connect' => true, 'profile' => true], 'complete' => true, 'manual' => true]];
+$progress = [POSTQUALITY_SETUP_OPTION => ['steps' => ['connect' => true, 'profile' => true], 'complete' => true, 'manual' => true, 'review_skipped' => true]];
 foreach ([true => 'remove', false => 'keep'] as $remove => $label) {
     managed($remove ? [INACTIVE, DELETED, DELETED, DELETED, DELETED] : [], [PostQuality_N8n::SETUP_OPTION => pro_map(1)] + $report + $progress);
     $r = start_over((bool) $remove);

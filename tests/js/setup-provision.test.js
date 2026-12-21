@@ -64,6 +64,8 @@ jest.mock(
 			<div className={ 'mock-notice-' + status }>{ children }</div>
 		),
 		SelectControl: () => null,
+		RadioControl: () => null,
+		TextareaControl: () => null,
 		Spinner: () => null,
 		TextControl: ( {
 			label,
@@ -1211,5 +1213,231 @@ describe( 'The dialog and the page (story 67): opened from the status block, eve
 		);
 		expect( refreshed ).toHaveBeenCalledTimes( 1 );
 		expect( setupReads() ).toBe( 3 ); // the mount's, the open's (bug 144) and the connection's
+	} );
+} );
+
+describe( 'Story 172: the first review can be skipped', () => {
+	const SKIP_HINT =
+		'This step ticks itself when the first result arrives. Not now? Skip it: the setup is complete, and you can run the first review any time from this step or the n8n Workflow page.';
+	const SKIPPED_LINE =
+		'Skipped — run the first review any time, here or from the n8n Workflow page.';
+	const doneConfig = { profile: true, standards: true, schedule: true };
+	const skippedState = ( base, values = {} ) => ( {
+		...base,
+		complete: true,
+		review_skipped: true,
+		steps: { ...base.steps, review: false },
+		blog_profile: 'general',
+		website_context: '',
+		brand_voice_preset: 'custom',
+		brand_voice: '',
+		profiles: [ { value: 'general', label: 'General', text: '' } ],
+		voice_presets: [ { value: 'custom', label: 'Custom', text: '' } ],
+		...values,
+	} );
+	const skipPosts = () =>
+		posts().filter( ( p ) => p.data && p.data.review_skipped );
+
+	test( 'A: key path, URL saved: hint and Skip; click posts the flag and lands on step 4 with the skipped text, no Done mark', async () => {
+		const site = provisionedSite();
+		await openDialog( site, {
+			[ `POST ${ SETUP }` ]: () => skippedState( site ),
+		} );
+		expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
+		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
+			SKIP_HINT
+		);
+		expect( button( 'Skip' ).dataset.variant ).toBe( 'secondary' );
+		await act( async () => {
+			button( 'Skip' ).click();
+		} );
+		expect( skipPosts() ).toEqual( [
+			{
+				path: SETUP,
+				method: 'POST',
+				data: { review_skipped: true },
+			},
+		] );
+		expect( heading() ).toBe( 'Step 4 of 6: Choose your Blog Profile' );
+		expect( nav() ).toContain( 'Run your first review (skipped)' );
+		expect( nav() ).not.toContain( 'Done: Run your first review' );
+	} );
+
+	test.each( [
+		[ 'Free', 'free', 2, 4 ],
+		[ 'Pro', 'pro', 2, 5 ],
+	] )(
+		'B: by hand on the %s build: Step %i of %i, the flag posted, then the next step with the skipped text and no Done mark',
+		async ( label, build, at, total ) => {
+			const site = handMadeSite( { build } );
+			await openDialog( site, {
+				[ `POST ${ SETUP }` ]: () => skippedState( site ),
+			} );
+			expect( heading() ).toBe(
+				`Step ${ at } of ${ total }: Run your first review`
+			);
+			await act( async () => {
+				button( 'Skip' ).click();
+			} );
+			expect( skipPosts() ).toEqual( [
+				{
+					path: SETUP,
+					method: 'POST',
+					data: { review_skipped: true },
+				},
+			] );
+			expect( heading() ).toBe(
+				`Step ${ at + 1 } of ${ total }: Choose your Blog Profile`
+			);
+			expect( nav() ).toContain( 'Run your first review (skipped)' );
+			expect( nav() ).not.toContain( 'Done: Run your first review' );
+		}
+	);
+
+	test( 'C: no saved URL: no Skip, the warning as today', async () => {
+		await openDialog( siteState(), {}, 'review' );
+		expect( heading() ).toContain( 'Run your first review' );
+		expect( button( 'Skip' ) ).toBeUndefined();
+	} );
+
+	test.each( [
+		[
+			'the REST message',
+			{ message: 'Save the production URL first.' },
+			'Save the production URL first.',
+		],
+		[
+			'the fallback',
+			{ message: '' },
+			'Could not save your progress. Try again.',
+		],
+	] )(
+		'D: a skip that cannot be saved (%s): the step stays, the error shows, Skip is still offered, the setup not complete',
+		async ( label, reject, shown ) => {
+			await openDialog( provisionedSite(), {
+				[ `POST ${ SETUP }` ]: { reject },
+			} );
+			await act( async () => {
+				button( 'Skip' ).click();
+			} );
+			expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
+			expect(
+				document.querySelector( '.pqm-setup-step > .mock-notice-error' )
+					.textContent
+			).toBe( shown );
+			expect( button( 'Skip' ) ).toBeDefined();
+			expect( button( 'Next' ) ).toBeUndefined();
+			expect( document.querySelector( '.pqm-setup-next' ) ).toBeNull();
+			expect( nav() ).not.toContain( '(skipped)' );
+		}
+	);
+
+	test( 'E: reopened after a skip: resumes at the first open configuration step', async () => {
+		await openDialog( skippedState( provisionedSite() ) );
+		expect( heading() ).toBe( 'Step 4 of 6: Choose your Blog Profile' );
+	} );
+
+	test( 'E: reopened after a skip with the configuration steps done: the closing panel', async () => {
+		const site = provisionedSite();
+		await openDialog(
+			skippedState( site, { steps: { ...site.steps, ...doneConfig } } )
+		);
+		expect( heading() ).toBe( "You're set up" );
+	} );
+
+	test( 'F: the last screen: skipped text, primary Run your first review before the secondary Open Post Reviews; the click lands on the review step', async () => {
+		const site = provisionedSite();
+		await openDialog(
+			skippedState( site, { steps: { ...site.steps, ...doneConfig } } )
+		);
+		expect(
+			document.querySelector( '.pqm-setup-step' ).textContent
+		).toContain(
+			'Setup complete. Your first review has not run yet: run it now, or later from Post Reviews or the n8n Workflow page.'
+		);
+		const buttons = [
+			...document.querySelectorAll(
+				'.pqm-setup-step .pqm-confirm-actions button, .pqm-setup-step .pqm-confirm-actions a'
+			),
+		].filter( ( el ) =>
+			[ 'Run your first review', 'Open Post Reviews' ].includes(
+				el.textContent
+			)
+		);
+		expect( buttons.map( ( el ) => el.textContent ) ).toEqual( [
+			'Run your first review',
+			'Open Post Reviews',
+		] );
+		expect( buttons[ 0 ].dataset.variant ).toBe( 'primary' );
+		expect( buttons[ 1 ].dataset.variant ).toBe( 'secondary' );
+		await act( async () => {
+			buttons[ 0 ].click();
+		} );
+		expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
+	} );
+
+	test( 'G: the skipped step reopened: the skipped line, Next, no Skip', async () => {
+		await openDialog(
+			skippedState( provisionedSite() ),
+			{
+				'GET /post-quality/v1/posts': {
+					items: [
+						{
+							post_id: 5,
+							title: 'A published post',
+							wp_post_status: 'publish',
+							edit_link: 'post.php?post=5&action=edit',
+						},
+					],
+				},
+			},
+			'review'
+		);
+		expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
+		expect( button( 'Run Review' ) ).toBeDefined();
+		expect( button( 'Run Review' ).disabled ).toBe( false );
+		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
+			SKIPPED_LINE
+		);
+		expect( button( 'Skip' ) ).toBeUndefined();
+		expect( button( 'Next' ) ).toBeDefined();
+	} );
+
+	test( 'H: a scored review exists: done mark and the done line, the closing panel as today', async () => {
+		const site = provisionedSite();
+		await openDialog(
+			skippedState( site, {
+				review_skipped: false,
+				first_result: true,
+				steps: { ...site.steps, review: true, ...doneConfig },
+			} )
+		);
+		expect( heading() ).toBe( "You're set up" );
+		expect( nav() ).not.toContain( '(skipped)' );
+		expect(
+			document.querySelector( '.pqm-setup-step' ).textContent
+		).toContain(
+			'Setup complete. Reviews now run from Post Reviews and the Dashboard.'
+		);
+		await act( async () => {
+			navButton( 'Run your first review' ).click();
+		} );
+		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
+			'Done — the first result is in.'
+		);
+	} );
+
+	test( 'I: a setup already complete without the flag: no Skip, done as today', async () => {
+		const site = provisionedSite();
+		await openDialog(
+			{ ...site, complete: true, steps: { ...site.steps, review: true } },
+			{},
+			'review'
+		);
+		expect( button( 'Skip' ) ).toBeUndefined();
+		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
+			'Done — the first result is in.'
+		);
+		expect( nav() ).not.toContain( '(skipped)' );
 	} );
 } );

@@ -1420,6 +1420,10 @@ check('result stored but URL emptied since (Post Reviews): notice shows again (t
 $GLOBALS['tw_screen'] = 'toplevel_page_postquality-dashboard';
 $wpdb->has_result = null;
 check('progress complete (the dialog\'s first review): no notice', $notice_for($manager, ['n8n_webhook_url' => ''], [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true]]) === '');
+$GLOBALS['tw_screen'] = 'postquality_page_postquality-posts';
+check('story 172: progress {complete, review_skipped}, URL saved, no result (Post Reviews): no notice',
+    $notice_for($manager, [], [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true, 'review_skipped' => true]]) === '');
+$GLOBALS['tw_screen'] = 'toplevel_page_postquality-dashboard';
 check('non-manager: no notice', $notice_for(['postquality_manage_agents', 'postquality_view_reviews'], ['n8n_webhook_url' => ''], []) === '');
 $GLOBALS['tw_screen'] = 'postquality_page_postquality-posts';
 check('bug 129: non-manager, URL saved, set up and no result (Post Reviews, where a manager gets the first-review notice): no notice',

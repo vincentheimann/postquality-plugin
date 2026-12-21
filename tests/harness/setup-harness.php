@@ -405,6 +405,51 @@ check('completing again changes nothing else', $GLOBALS['tw']['writes'] === [POS
 $r = post_setup(['complete' => false]);
 check('complete:false is no reset (refused: no step given)', $r instanceof WP_Error && setup_state()['complete'] === true);
 
+/* Story 172: the first review can be skipped — POST /setup { review_skipped: true } */
+echo "POST /setup { review_skipped: true } (story 172)\n";
+site($fresh);
+$r = post_setup(['review_skipped' => true]);
+check('row C: no saved URL: 400 pqm_setup_not_connected, nothing written',
+    $r instanceof WP_Error && $r->get_error_code() === 'pqm_setup_not_connected' && ($r->get_error_data()['status'] ?? null) === 400
+    && $GLOBALS['tw']['writes'] === [] && !isset($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]));
+site($connected);
+$r = post_setup(['review_skipped' => true]);
+$s = $r->get_data();
+check('URL saved, no result: stored {complete, review_skipped}, only the progress option written, autoload off',
+    $GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION] === ['steps' => [], 'complete' => true, 'review_skipped' => true]
+    && $GLOBALS['tw']['writes'] === [POSTQUALITY_SETUP_OPTION] && $GLOBALS['tw']['autoload'][POSTQUALITY_SETUP_OPTION] === false);
+check('row E: GET: complete, review_skipped, the review step not done, no first result; postquality_setup_complete() true after a skip',
+    $s['complete'] === true && $s['review_skipped'] === true && $s['steps']['review'] === false && $s['first_result'] === false
+    && postquality_setup_complete() === true);
+$GLOBALS['wpdb']->statuses = ['complete'];
+$s = setup_state();
+check('row H: a scored review anywhere: review_skipped false, the review step done, the flag still stored',
+    $s['review_skipped'] === false && $s['steps']['review'] === true && $s['complete'] === true
+    && ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['review_skipped'] ?? null) === true);
+site($connected + [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true]]);
+$s = setup_state();
+check('row I: complete without the flag: review_skipped false, the review step done, as today',
+    $s['review_skipped'] === false && $s['steps']['review'] === true && $s['complete'] === true);
+$GLOBALS['wpdb']->statuses = [];
+site($connected + [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true]]);
+$r = post_setup(['review_skipped' => true]);
+check('an already complete setup (no flag): a skip is a plain 200, the stored option unchanged, no write',
+    !($r instanceof WP_Error) && $GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION] === ['steps' => [], 'complete' => true]
+    && $GLOBALS['tw']['writes'] === [] && $r->get_data()['review_skipped'] === false);
+$skipped = $connected + [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true, 'review_skipped' => true]];
+site($skipped);
+post_setup(['step' => 'profile', 'done' => true]);
+check('row K: a step tick keeps review_skipped', $GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION] === ['steps' => ['profile' => true], 'complete' => true, 'review_skipped' => true]);
+post_setup(['manual' => true]);
+check('row K: a manual write keeps review_skipped', ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['review_skipped'] ?? null) === true
+    && ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['manual'] ?? null) === true);
+post_setup(['manual' => false]);
+check('row K: removing manual keeps review_skipped', ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['review_skipped'] ?? null) === true
+    && !isset($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['manual']));
+site($skipped);
+connect('https://acme.app.n8n.cloud/webhook/pqm-execute');
+check('row K: the connect route keeps review_skipped', ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['review_skipped'] ?? null) === true);
+
 /* Row: connect — test URL refused, production stored + pinged, ping failure stored */
 echo "POST /setup/connect\n";
 /* Story 67: every reply carries status_html, the page's whole body with the message as its first line. */

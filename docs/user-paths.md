@@ -29,7 +29,7 @@ They read the README and weigh the requirements: an n8n instance **and** a Claud
 ### A3. Install & activate
 Download the zip from the latest GitHub Release, upload it (Plugins → Add New Plugin → Upload Plugin), activate. Since 4.0.0 (2026-11-11) that zip is the Free build, downloadable without signing in.
 
-- **CV:** standard WP install, clean activation; a welcome notice offers "Set up the workflow" and opens the setup guide directly until a webhook URL is saved, and every other signpost (dashboard setup CTA, error notices) routes to it (2026-07-24 and story 36, owner-verified 2026-10-07); once a URL is saved and until setup is complete, the notice names the first review and opens the Dashboard, or, while the n8n workflow needs attention, opens the n8n Workflow page (bug 129, 4.0.2, 2026-11-16). No activation redirect by choice — the notice greets.
+- **CV:** standard WP install, clean activation; a welcome notice offers "Set up the workflow" and opens the setup guide directly until a webhook URL is saved, and every other signpost (dashboard setup CTA, error notices) routes to it (2026-07-24 and story 36, owner-verified 2026-10-07); once a URL is saved and until setup is complete, the notice names the first review and opens the Dashboard, or, while the n8n workflow needs attention, opens the n8n Workflow page (bug 129, 4.0.2, 2026-11-16); skipping the guide's first-review step completes the setup too, so the notice stops (story 172). No activation redirect by choice — the notice greets.
 - **UV:** no update channel (GitHub releases don't surface in WP's updater).
 - **Signal:** activation → n8n Workflow page visit rate.
 
@@ -44,15 +44,16 @@ Type three values into the plugin (the n8n URL, an n8n API key, the Anthropic ke
 Run a review on one post from the Post Reviews page; see the score on four pillars plus top edits.
 
 - **CV:** async trigger (UI never blocks), stored result, score + issues + suggested edits visible.
-- **CV (story 36, owner-verified 2026-10-07):** the setup guide's last step runs the first review on a published post from the dialog, waits for the score, then marks the setup complete and offers the Blog Profile and scheduled reviews; the dashboard shows a "Run your first review" CTA until the first result lands.
+- **CV (story 36, owner-verified 2026-10-07):** the setup guide's last step runs the first review on a published post from the dialog, waits for the score, then marks the setup complete and offers the Blog Profile and scheduled reviews (the step can be skipped since story 172, which also completes the setup); the dashboard shows a "Run your first review" CTA until the first result lands.
+- **CV (story 172):** the first-review step can be skipped once a production URL is saved: Skip completes the setup (the step shows "skipped", not done), the guide's last screen offers "Run your first review" until a scored review exists, and the n8n Workflow page's button stays; a scored review anywhere marks the step done.
 - **UV:** time to first review is not measured (UV1 telemetry).
-- **Signal:** time from activation to first stored review.
+- **Signal:** time from activation to first stored review. A skipped setup is complete without a first result (story 172), so activations that reach a first result are counted from stored results, not from setup completion.
 
 ### A6. Habit formation
 Pick a Blog Profile and an Editorial Standards preset (or Custom), enable scheduled reviews.
 
 - **CV:** a Blog Profile and an Editorial Standards preset are one click each, Custom opens the text field (progressive disclosure — story 26, 2026-10-07); cron with batch size, minimum score, and post-age knobs turns the plugin from a tool into a system.
-- **CV (story 55, 2026-10-12, owner test on production, no bugs found):** the setup guide offers all three right after the first review, inside the same dialog — Blog Profile, Editorial Standards (preset read-only, Custom from the stored text) and a one-click switch for scheduled reviews with the stored knobs (Pro + "Manage agents"; a free site is told it is Pro). Each step is skippable and writes only its own keys.
+- **CV (story 55, 2026-10-12, owner test on production, no bugs found):** the setup guide offers all three right after the first review, or after skipping it (story 172), inside the same dialog — Blog Profile, Editorial Standards (preset read-only, Custom from the stored text) and a one-click switch for scheduled reviews with the stored knobs (Pro + "Manage agents"; a free site is told it is Pro). Each step is skippable and writes only its own keys.
 - **UV:** nothing pulls the blogger back — no digest, no notification, no "3 posts dropped below 60 this week". Results wait silently in wp-admin. This is where new users silently churn. *(2026-07-24: small step — after the first review the dashboard nudges enabling scheduled reviews; the actual pull-back mechanism (digest/notifications) remains open.)* *(2026-10-29: the Notification URL posts each command's report, scheduled runs included, to a chat webhook since workflow version 8 (bug 97); a digest and trend alerts are still missing.)*
 - **Signal:** % of installs with cron enabled; dashboard visits per week after week 2.
 

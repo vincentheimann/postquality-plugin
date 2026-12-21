@@ -590,14 +590,17 @@ function postquality_webhook_url_warning(string $url): string
  * site task one administrator may finish for another):
  * `['steps' => [step => bool], 'complete' => bool]`, plus `'manual' => true`
  * once the owner chose the manual path (n8n provisioning entry 6.6 writes
- * it, postquality_manual_reason() reads it), autoload off, deleted
+ * it, postquality_manual_reason() reads it), and `'review_skipped' => true`
+ * once the owner skipped the first review (story 172; GET /setup shows it
+ * as skipped until any scored review exists), autoload off, deleted
  * on uninstall (PostQuality_Activator::uninstall() names it literally: the harnesses
  * load that class without this file).
  */
 define('POSTQUALITY_SETUP_OPTION', 'postquality_setup_progress');
 
 /**
- * Whether the site is set up: the dialog's first review marked it, or —
+ * Whether the site is set up: the dialog's first review or a skip of it
+ * (story 172) set the flag, or —
  * for sites connected before the dialog existed — n8n is connected and a
  * Review result is stored (PostQuality_DB::has_result(): failed runs and
  * other commands' results do not count, imports older than the version
