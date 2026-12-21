@@ -310,17 +310,48 @@ check('every other Pro node is kept', array_values(array_diff(array_column($pro[
 $nodes = array_column($free['nodes'], null, 'name');
 $route = $nodes['Route Command']['parameters'];
 $rules = array_column($route['rules']['rules'], 'value2');
-check('Route Command knows score, review, takeaways, ping only', $rules === ['score', 'review', 'takeaways', 'ping']);
-check('its fallback is the output after the rules, wired to Error Fallback', $route['fallbackOutput'] === count($rules)
-    && count($free['connections']['Route Command']['main']) === count($rules) + 1
-    && $free['connections']['Route Command']['main'][count($rules)][0]['node'] === 'Error Fallback'
-    && $free['connections']['Route Command']['main'][3][0]['node'] === 'Ping OK');
+check('Route Command knows score, review, takeaways, ping, then the FALLBACK rule (bug 178)', $rules === ['score', 'review', 'takeaways', 'ping', 'FALLBACK']);
+check('Ping OK is the output of the ping rule', $free['connections']['Route Command']['main'][3][0]['node'] === 'Ping OK');
 check('Ping OK keeps its way to POST Result to WordPress through Result Ready (story 2: the Free ping proves the round trip too; bug 97)',
     ($free['connections']['Ping OK']['main'][0][0]['node'] ?? null) === 'Result Ready'
     && ($free['connections']['Result Ready']['main'][0][0]['node'] ?? null) === 'POST Result to WordPress');
 preg_match('/const validCommands = \[([^\]]*)\]/', $nodes['Parse Input']['parameters']['jsCode'], $m);
 preg_match_all("/'([a-z_]+)'/", $m[1] ?? '', $valid);
 check('Parse Input accepts score, review, takeaways, apply only', $valid[1] === ['score', 'review', 'takeaways', 'apply']);
+/** Bug 178: Route Command's rule values that Parse Input would reject: a rejected item keeps its real command, so any such rule would send it to an agent. */
+function rules_outside_parse_input(array $t, ?array $extra_rules = null): array {
+    $n = array_column($t['nodes'], null, 'name');
+    preg_match('/const validCommands = \[([^\]]*)\]/', $n['Parse Input']['parameters']['jsCode'], $vm);
+    preg_match_all("/'([a-z_]+)'/", $vm[1] ?? '', $vc);
+    // the FALLBACK rule (bug 178) leads to Error Fallback, not to an agent
+    $rule_values = array_diff(array_column($n['Route Command']['parameters']['rules']['rules'], 'value2'), ['FALLBACK']);
+    return array_values(array_diff([...$rule_values, ...($extra_rules ?? [])], [...$vc[1], 'ping']));
+}
+foreach (['Pro' => $pro, 'Free' => $free] as $variant => $t) {
+    check("$variant: every Route Command rule is a command Parse Input accepts, or ping (a rejected item never reaches an agent)", rules_outside_parse_input($t) === []);
+}
+/** Bug 178: why Error Fallback never ran. n8n's Switch v2 refuses a fallbackOutput past its rules ("The ouput 4 is not allowed. It has to be between 0 and 3!", n8n 2.50.17): the fallback is the output of an existing rule, here the last one, FALLBACK, wired to Error Fallback. Returns the faults. */
+function route_fallback_faults(array $t): array {
+    $n     = array_column($t['nodes'], null, 'name')['Route Command']['parameters'];
+    $rules = array_column($n['rules']['rules'], 'value2');
+    $fb    = $n['fallbackOutput'] ?? null;
+    $out   = $t['connections']['Route Command']['main'][$fb] ?? null;
+    $faults = [];
+    if (!is_int($fb) || $fb < 0 || $fb > count($rules) - 1) { $faults[] = 'fallbackOutput outside 0..' . (count($rules) - 1); }
+    elseif ($rules[$fb] !== 'FALLBACK') { $faults[] = 'fallbackOutput is not the FALLBACK rule'; }
+    if (!is_array($out) || count($out) !== 1 || ($out[0]['node'] ?? null) !== 'Error Fallback') { $faults[] = 'the fallback output does not lead only to Error Fallback'; }
+    return $faults;
+}
+foreach (['Pro' => $pro, 'Free' => $free] as $variant => $t) {
+    check("$variant: Route Command's fallbackOutput is an existing rule's output (n8n's range check), the FALLBACK rule, wired only to Error Fallback", route_fallback_faults($t) === []);
+}
+$v11 = $pro;
+foreach ($v11['nodes'] as &$vn) {
+    if ($vn['name'] === 'Route Command') { array_pop($vn['parameters']['rules']['rules']); $vn['parameters']['fallbackOutput'] = count($vn['parameters']['rules']['rules']); }
+}
+unset($vn);
+check('a copy with the v11 shape (fallbackOutput = count(rules), no FALLBACK rule) fails the range check', route_fallback_faults($v11) !== []);
+check('the rule check fails on a rule Parse Input does not list (extra rule "foo")', rules_outside_parse_input($pro, ['foo']) === ['foo'] && rules_outside_parse_input($free, ['sources']) === ['sources']);
 $quoted = [];
 array_walk_recursive($free, static function ($v) use (&$quoted) {
     if (is_string($v) && (in_array($v, PAID_COMMANDS, true) || preg_match('/[\'"](' . implode('|', PAID_COMMANDS) . ')[\'"]/', $v))) { $quoted[] = $v; }

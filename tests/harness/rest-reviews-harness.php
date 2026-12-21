@@ -219,6 +219,22 @@ $seen = $GLOBALS['tw']['options']['postquality_workflow_version_seen'] ?? null;
 check('workflow version recorded as {3, via command, at now}', is_array($seen) && $seen['version'] === 3 && $seen['via'] === 'command'
     && abs($seen['at'] - time()) <= 5 && postquality_workflow_report() === $seen);
 
+/* Row: a paid command sent to the Free workflow (bug 178) — the body Error Fallback sends is stored as an error, and the report says free */
+echo "Save paid command rejected by the Free workflow\n";
+$GLOBALS['tw']['options'] = site_options();
+[$res, $row] = save_body([
+    'post_id' => 7, 'command' => 'sources', 'overall_score' => 0, 'status' => '', 'result' => [],
+    'workflow_version' => 11, 'workflow_variant' => 'free',
+    'error_message' => 'This workflow has no step for the "sources" command.',
+]);
+check('201, stored as an error with the sentence', $res instanceof WP_REST_Response && $res->get_status() === 201 && $row['status'] === 'error'
+    && $row['command'] === 'sources' && $row['result_data'] === json_encode(['error' => 'This workflow has no step for the "sources" command.']));
+check('the stored report says version 11, variant free', postquality_workflow_report()['version'] === 11 && (postquality_workflow_report()['variant'] ?? null) === 'free');
+$save_args = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/save-review']['args'] ?? [];
+check('save-review on the Pro build: the command enum holds sources and not foo, the workflow_variant enum holds free',
+    in_array('sources', $save_args['command']['enum'] ?? [], true) && !in_array('foo', $save_args['command']['enum'] ?? [], true)
+    && in_array('free', $save_args['workflow_variant']['enum'] ?? [], true));
+
 /* Rows: the reason in plain words (bug 141) — the provider's own message, never n8n's JSON body */
 echo "Save failed run: plain reason\n";
 $reasons = [
@@ -334,7 +350,9 @@ check('POST body forwards error_message only for failure items',
 $missing = [];
 foreach ($nodes as $name => $n) {
     foreach (explode("\n", $n['parameters']['jsCode'] ?? '') as $line) {
-        if (strpos($line, 'error: true') !== false && strpos($line, 'message') === false) { $missing[] = $name; }
+        // Only Parse Input's rejection (bug 178, `{ ...item, error: true }`) may lack a message: it is the command item, and Error Fallback adds the sentence
+        $is_rejection = $name === 'Parse Input' && trim($line) === 'return [{ json: { ...item, error: true } }];';
+        if (strpos($line, 'error: true') !== false && strpos($line, 'message') === false && !$is_rejection) { $missing[] = $name; }
     }
 }
 check('every Code node line containing "error: true" also mentions message', $missing === []);

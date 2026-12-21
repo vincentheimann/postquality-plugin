@@ -513,4 +513,29 @@ foreach ($variants as $variant => $t) {
     }
 }
 
+/* ─── Bug 178: a command the workflow holds no step for reaches the site with its callback, so the row ends as an error ── */
+$free_t     = $variants['Free'];
+$free_nodes = array_column($free_t['nodes'], null, 'name');
+foreach (['sources', 'seo', 'audit', 'rewrite'] as $paid) {
+    echo "Paid command on the Free template ($paid)\n";
+    $in = parsed_input($paid, ['notification_url' => $hook], $free_nodes);
+    check("$paid: the rejected item keeps callback, token and post, error true, version 11, variant free",
+        $in['error'] === true && $in['command'] === $paid && $in['post_id'] === 7 && $in['auth_token'] === 'token'
+        && $in['callback_url'] === 'https://example.test/wp-json/post-quality/v1/save-review' && $in['workflow_version'] === 11 && ($in['workflow_variant'] ?? null) === 'free');
+    $out  = run_code('Error Fallback', $in, [], $free_nodes);
+    $body = post_body($out, $free_nodes);
+    check("$paid: the POST body carries post, command, variant free and the sentence as error_message",
+        $out['error'] === true && $body['post_id'] === 7 && $body['command'] === $paid && ($body['workflow_variant'] ?? null) === 'free'
+        && $body['error_message'] === 'This workflow has no step for the "' . $paid . '" command.');
+    check("$paid: the notification gets Error Fallback's chat_message",
+        notification($free_t, $out, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $out['chat_message']]);
+}
+echo "Unknown command on the Pro template\n";
+$foo = parsed_input('foo', []);
+check('Pro, foo: the item keeps the callback fields, error true, no variant',
+    $foo['error'] === true && $foo['post_id'] === 7 && $foo['auth_token'] === 'token' && $foo['callback_url'] !== '' && !array_key_exists('workflow_variant', $foo));
+$out = run_code('Error Fallback', $foo);
+check('Pro, foo: Error Fallback names the command', $out['message'] === 'This workflow has no step for the "foo" command.');
+check('Free: a held command stays an item with error false', parsed_input('review', [], $free_nodes)['error'] === false);
+
 harness_exit();
