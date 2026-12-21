@@ -1052,6 +1052,9 @@ class PostQuality_REST_API {
      * costs one batch per 100 matching rows. Every item gains `published_display`
      * (the site's date format), `author` (display name, '' when gone), and its
      * `title` is the stored title decoded once.
+     * Story 176: `orderby=modified` sorts the whole list by the later of the
+     * last edit and publication (`p.ID` breaks ties), and every item gains
+     * `modified_display` (that date, date only, '' when none).
      * A search made only of `& < > " '` has no SQL prefilter and reads every
      * listable post until the page is full.
      */
@@ -1062,7 +1065,7 @@ class PostQuality_REST_API {
         $page = max( 1, absint( $request->get_param( 'page' ) ) );
 
         $orderby = sanitize_key( (string) $request->get_param( 'orderby' ) );
-        if ( ! in_array( $orderby, [ 'score', 'reviewed_at', 'title', 'status', 'priority', 'date' ], true ) ) {
+        if ( ! in_array( $orderby, [ 'score', 'reviewed_at', 'title', 'status', 'priority', 'date', 'modified' ], true ) ) {
             $orderby = 'reviewed_at';
         }
 
@@ -1186,6 +1189,8 @@ class PostQuality_REST_API {
                 // Story 171: the picker's second line.
                 'published_display'       => self::display_date( (string) ( $row['post_date_gmt'] ?? '' ), false ),
                 'author'                  => self::author_name( (int) ( $row['post_author'] ?? 0 ) ),
+                // Story 176: the later of last edit and publication, date only.
+                'modified_display'        => self::display_date( (string) ( $row['modified_gmt'] ?? '' ), false ),
             ];
         }
 

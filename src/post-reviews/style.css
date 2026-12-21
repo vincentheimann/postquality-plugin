@@ -87,21 +87,35 @@
 	margin-bottom: 0;
 }
 
+/* Updated (story 176): a date only ("September 30, 2026"). */
+.pqm-posts-table .pqm-col-updated {
+	width: 9em;
+}
+
 /* Column priority: as the room shrinks, the columns other places already
    cover leave first, so Post never drops under its ~16em. Agents run
-   (the detail panel has a tab per agent), then Yoast SEO, then Last
-   reviewed (the History tab). Breakpoints assume the bulk and Yoast
-   columns are both on; without them, a column leaves a little early. */
-@container (max-width: 93em) {
+   (the detail panel has a tab per agent), then Yoast SEO, then Updated,
+   then Last reviewed (the History tab). Breakpoints (story 176) are the
+   visible widths + 20px padding per column + the 16em Post floor, with
+   the bulk and Yoast columns both on; without them, a column leaves a
+   little early. */
+@container (max-width: 103em) {
 	.pqm-posts-table .pqm-col-progress,
 	.pqm-posts-table .pqm-cell-progress {
 		display: none;
 	}
 }
 
-@container (max-width: 75.5em) {
+@container (max-width: 86em) {
 	.pqm-posts-table .pqm-col-yoast,
 	.pqm-posts-table .pqm-cell-yoast {
+		display: none;
+	}
+}
+
+@container (max-width: 75em) {
+	.pqm-posts-table .pqm-col-updated,
+	.pqm-posts-table .pqm-cell-updated {
 		display: none;
 	}
 }
@@ -115,6 +129,16 @@
 
 .pqm-cell-title {
 	overflow-wrap: anywhere;
+}
+
+/* The author line under the title (story 176): one line, cut with an
+   ellipsis so a long name never widens the table. */
+.pqm-cell-author {
+	display: block;
+	overflow: hidden;
+	font-size: 12px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .pqm-cell-yoast .pqm-score-badge {
