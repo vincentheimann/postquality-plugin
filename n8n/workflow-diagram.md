@@ -26,9 +26,10 @@ Contract details, by the workflow version that introduced them:
   `error_message: $json.error ? ($json.message || 'The workflow could not complete this command. Check the execution log in n8n.') : ''`;
   the plugin stores a non-empty one as a review with status `error` and the kit shows
   "Could not complete". Boundary: only failures with a post and a command the plugin
-  accepts reach `/save-review`. Parse Input rejections (missing `command`/`post_id`,
-  or a command outside the `save-review` `command` enum) cannot be stored by contract
-  and show only in the n8n execution log. `Rewrite Parsed?` keeps a failed rewrite
+  accepts reach `/save-review`. A Parse Input rejection of a missing `command`/`post_id`
+  cannot be stored and shows only in the n8n execution log; a command the workflow has
+  no step for (a paid one on the Free template) goes on with its callback fields to
+  Error Fallback, so the site stores the error. `Rewrite Parsed?` keeps a failed rewrite
   away from `Update WP Post (Rewrite)`, so the post is never PATCHed (or unpublished
   to `pending`) when the agent's output could not be parsed.
 - **Authenticated trigger, host-agnostic rewrite (v4).** One token, both directions:
