@@ -653,7 +653,7 @@ function postquality_setup_steps_done(): array
  * site's date format]`), else the owner's own choice
  * (`['kind' => 'choice']`, `manual` in the setup progress), else null. A
  * passing check hides both (PostQuality_N8n::connected(), story 74). The one reader
- * for the Workflow File section and the wizard (entry 6.6).
+ * for the Set up by hand section and the wizard (entry 6.6).
  */
 function postquality_manual_reason(): ?array
 {

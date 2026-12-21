@@ -153,7 +153,7 @@ class PostQuality_N8n {
      * stored; connected() reads it. `failed` is
      * the last failed probe that offers the manual path ({cause, message
      * without the manual-path sentence, at}), null when none (entry 2): the
-     * Workflow File section says why its reader is on the manual path.
+     * Set up by hand section says why its reader is on the manual path.
      *
      * @return array{base_url: string, api_key: string, probe: ?array, failed: ?array}
      */
@@ -216,7 +216,7 @@ class PostQuality_N8n {
     }
 
     /**
-     * Keep a failed probe's cause for the Workflow File section (entry 2,
+     * Keep a failed probe's cause for the Set up by hand section (entry 2,
      * D1): only the causes that offer the manual path — the results
      * failure() builds through manual(), the one place that sets `reason` —
      * and only `failed` changes, so the stored URL, key and probe stay as
@@ -558,7 +558,7 @@ class PostQuality_N8n {
 
     /** A failed result whose message offers the manual path; `reason` is the bare cause sentence. */
     private static function manual( string $cause, string $sentence ): array {
-        $message = $sentence . ' ' . __( 'Or set up the workflow by hand with the Workflow File section.', 'postquality' );
+        $message = $sentence . ' ' . __( 'Or set up the workflow by hand: the steps are under Set up by hand on this page.', 'postquality' );
 
         return self::result( $cause, $message ) + [ 'reason' => $sentence ];
     }
@@ -1164,7 +1164,7 @@ class PostQuality_N8n {
     /**
      * The deterministic credential names, by role: what the template's
      * nodes carry once __PQM_SITE_HOST__ is filled, what provision()
-     * creates, and what the Workflow File section shows.
+     * creates, and what the Set up by hand section shows.
      *
      * @return array{webhook: string, anthropic: string, wordpress: string}
      */

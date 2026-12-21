@@ -93,7 +93,7 @@ echo "Endpoint probe shapes\n";
 site([], probe_until(4, ROUTER_404));
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('the router\'s generic 404 "not found" on activate = missing endpoint; only its cause stored (entry 2), no URL, no key', $r['probe']['cause'] === 'missing_endpoint'
-    && $r['probe']['message'] === 'Your n8n lacks an API endpoint the setup needs. Update n8n to 2.42.3 or later. Or set up the workflow by hand with the Workflow File section.'
+    && $r['probe']['message'] === 'Your n8n lacks an API endpoint the setup needs. Update n8n to 2.42.3 or later. ' . MANUAL_SENTENCE
     && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] === ['failed' => ['cause' => 'missing_endpoint', 'message' => 'Your n8n lacks an API endpoint the setup needs. Update n8n to 2.42.3 or later.', 'at' => $r['probe']['at']]]
     && PostQuality_N8n::public_state() === ['base_url' => '', 'key_set' => false, 'key_hint' => '', 'probe' => null, 'connected' => false, 'setup' => null, 'adoptable' => false, 'rotatable' => false]);
 site([], probe_until(8, resp(404, ['message' => 'NOT FOUND '])));
@@ -304,7 +304,7 @@ check('route 403 with JSON (on PATCH /credentials): cause scoped, the sentence n
     $r['probe']['cause'] === 'scoped' && $r['probe']['message'] === scoped_sentence(['credential:update']) . ' ' . MANUAL_SENTENCE && $r['probe']['reason'] === scoped_sentence(['credential:update'])
     && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] === ['cause' => 'scoped', 'message' => scoped_sentence(['credential:update']), 'at' => $r['probe']['at']]
     && refusal_stored('scoped') && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe']['message'] === $r['probe']['message']);
-check('... the Workflow File section says so after a reload: the manual reason is the scoped sentence, the page on the manual path', postquality_manual_reason() === ['kind' => 'probe', 'message' => scoped_sentence(['credential:update']), 'at' => gmdate('F j, Y', $r['probe']['at'])]
+check('... the Set up by hand section says so after a reload: the manual reason is the scoped sentence, the page on the manual path', postquality_manual_reason() === ['kind' => 'probe', 'message' => scoped_sentence(['credential:update']), 'at' => gmdate('F j, Y', $r['probe']['at'])]
     && state_of($block = PostQuality_Admin::render_workflow_body()) === 'manual' && str_contains($block, scoped_sentence(['credential:update'])));
 site($passing_conn + ['postquality_settings' => ['webhook_token' => TOKEN]], [UNAUTHORIZED]);
 $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] = ['cause' => 'proxy', 'message' => 'n8n did not answer as expected.', 'at' => 1700000100];
@@ -436,9 +436,9 @@ check('the router\'s lower-case "not found" on activate is still missing_endpoin
 [$p, $n] = $missing_of(probes([2 => resp(201, ['id' => 'x'])]));
 $accepted = static fn(int $code) => 'n8n accepted a test request it should refuse (HTTP ' . $code . '), so the check stopped. Do not check again: set up by hand for now, and remove any empty workflow or credential the test left in n8n.';
 check('workflow:create answers 2xx (the refused body was accepted): unexpected with the "do not check again" sentence, the probe stops at call 3',
-    $p['ok'] === false && $p['cause'] === 'unexpected' && $p['reason'] === $accepted(201) && $n === 3);
+    $p['ok'] === false && $p['cause'] === 'unexpected' && $p['reason'] === $accepted(201) && $p['message'] === $p['reason'] . ' ' . MANUAL_SENTENCE && $n === 3);
 [$p, $n] = $missing_of(probes([7 => resp(200, ['id' => 'x'])]));
-check('credential:create answers 2xx: the same, the probe stops at call 8', $p['cause'] === 'unexpected' && $p['reason'] === $accepted(200) && $n === 8);
+check('credential:create answers 2xx: the same, the probe stops at call 8', $p['cause'] === 'unexpected' && $p['reason'] === $accepted(200) && $p['message'] === $p['reason'] . ' ' . MANUAL_SENTENCE && $n === 8);
 site($passing_conn, probes([2 => FORBIDDEN, 3 => FORBIDDEN, 4 => FORBIDDEN, 5 => FORBIDDEN, 6 => FORBIDDEN, 7 => FORBIDDEN, 8 => FORBIDDEN, 9 => FORBIDDEN]));
 post([]);
 check('Read only key on the stored key: the passing probe replaced by the refusal and `failed` recorded as scoped (D1)', refusal_stored('scoped')
