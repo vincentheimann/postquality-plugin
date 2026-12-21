@@ -272,6 +272,54 @@ $result = ['overall_score' => 72, 'structure' => ['score' => 80], 'top_edits' =>
 check('stored status and result as posted', $with['status'] === 'ship' && $with['overall_score'] === 72 && $with['result_data'] === json_encode($result));
 check('stored row identical to a body without error_message', $with === $without);
 
+/* Rows: save without a result (bug 155) — a call reporting no error needs an array result */
+echo "Save without a result (bug 155)\n";
+$fixed_report = ['version' => 11, 'via' => 'test', 'at' => 1700000000];
+$base = ['post_id' => 7, 'command' => 'review', 'overall_score' => 0, 'status' => '', 'workflow_version' => 11];
+$refused = [
+    'no result' => $base,
+    'null result' => $base + ['result' => null],
+    'string result' => $base + ['result' => 'done'],
+    'empty string result' => $base + ['result' => ''],
+    'int result' => $base + ['result' => 42],
+    'false result' => $base + ['result' => false],
+];
+foreach ($refused as $label => $body) {
+    $GLOBALS['tw']['options'] = site_options(['postquality_workflow_version_seen' => $fixed_report]);
+    try {
+        [$res, $row] = save_body($body);
+        check("$label: 400 pqm_invalid_result", $res instanceof WP_Error && $res->get_error_code() === 'pqm_invalid_result' && ($res->get_error_data()['status'] ?? null) === 400);
+        check("$label: no row, version report unchanged", $row === null && $GLOBALS['tw']['options']['postquality_workflow_version_seen'] === $fixed_report);
+    } catch (TypeError $e) {
+        check("$label: 400 pqm_invalid_result (TypeError: " . $e->getMessage() . ')', false);
+    }
+}
+$accepted = [
+    'object result' => [$base + ['result' => ['overall_score' => 72]], json_encode(['overall_score' => 72])],
+    'empty object result' => [$base + ['result' => []], '[]'],
+    'list result' => [$base + ['result' => [1, 2]], '[1,2]'],
+    'error, no result' => [['status' => 'error', 'error_message' => 'Boom'] + $base, json_encode(['error' => 'Boom'])],
+    'error, scalar result' => [['error_message' => 'Boom', 'result' => 'done'] + $base, json_encode(['error' => 'Boom'])],
+];
+foreach ($accepted as $label => [$body, $stored]) {
+    $GLOBALS['tw']['options'] = site_options(['postquality_workflow_version_seen' => $fixed_report]);
+    try {
+        [$res, $row] = save_body($body);
+        check("$label: 201, stored $stored", $res instanceof WP_REST_Response && $res->get_status() === 201 && ($row['result_data'] ?? null) === $stored);
+    } catch (TypeError $e) {
+        check("$label: 201 (TypeError: " . $e->getMessage() . ')', false);
+    }
+}
+$GLOBALS['tw']['options'] = site_options(['postquality_workflow_version_seen' => $fixed_report]);
+try {
+    $wpdb = fresh_wpdb([]);
+    $res = PostQuality_REST_API::save_review_callback(new WP_REST_Request(['post_id' => 9, 'command' => 'review']));
+    check('missing post, no result: 404 pqm_invalid_post, no row', $res instanceof WP_Error && $res->get_error_code() === 'pqm_invalid_post' && $wpdb->inserted === []);
+} catch (TypeError $e) {
+    check('missing post, no result: 404 (TypeError: ' . $e->getMessage() . ')', false);
+}
+$GLOBALS['tw']['options'] = site_options();
+
 /* Rows: the workflow version report — callback writer, legacy read, forget on serve */
 echo "Workflow version report\n";
 $ping_report = ['version' => 5, 'via' => 'test', 'at' => 1700000000];
