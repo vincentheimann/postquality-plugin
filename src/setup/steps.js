@@ -499,7 +499,8 @@ const MANUAL_PATH = [ 'manual' ];
 
 /**
  * Every step, in order. The n8n steps and `review` are ticked by the plugin
- * (a passing check, a saved URL, the first result); `config` steps are
+ * (a passing check, a saved URL, the first result; `review` can also be
+ * skipped, story 172); `config` steps are
  * ticked when saved or skipped.
  */
 export const STEPS = [
@@ -549,8 +550,40 @@ export function stepsFor( state ) {
 	} );
 }
 
-/** Closing panel once the setup is complete. */
-export function NextSteps() {
+/**
+ * Closing panel once the setup is complete. A setup completed by skipping
+ * the first review (story 172) offers the review: primary button, with Open
+ * Post Reviews beside it.
+ *
+ * @param {Object}      props
+ * @param {boolean}     props.reviewSkipped Whether the first review is skipped.
+ * @param {() => void=} props.onRunReview   Opens the first-review step.
+ * @return {Element} Panel body.
+ */
+export function NextSteps( { reviewSkipped, onRunReview } ) {
+	if ( reviewSkipped ) {
+		return (
+			<>
+				<p>
+					{ __(
+						'Setup complete. Your first review has not run yet: run it now, or later from Post Reviews or the n8n Workflow page.',
+						'postquality'
+					) }
+				</p>
+				<div className="pqm-confirm-actions">
+					<Button variant="primary" onClick={ onRunReview }>
+						{ __( 'Run your first review', 'postquality' ) }
+					</Button>
+					<Button
+						variant="secondary"
+						href="admin.php?page=postquality-posts"
+					>
+						{ __( 'Open Post Reviews', 'postquality' ) }
+					</Button>
+				</div>
+			</>
+		);
+	}
 	return (
 		<>
 			<p>

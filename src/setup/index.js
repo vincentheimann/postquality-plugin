@@ -28,6 +28,13 @@
  * open until they are saved or skipped, or set in Settings (bug 144: GET
  * /setup reads the settings too). "Next steps" sits below the step list,
  * never one of the steps "Step n of m" counts.
+ *
+ * The first-review step can be skipped (story 172) once a production URL is
+ * saved: Skip posts `{ review_skipped: true }`, which completes the setup.
+ * GET /setup's `review_skipped` (the flag with no scored review anywhere)
+ * shows the step as skipped, in text, not done and not open: resumeAt()
+ * passes over it, the closing panel offers the first review, and a scored
+ * review anywhere marks the step done.
  */
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -87,6 +94,9 @@ function sameConnection( n8n, known ) {
  * @return {boolean} Done.
  */
 function stepDone( state, step ) {
+	if ( skipped( state, step ) ) {
+		return false;
+	}
 	if ( ! step.config && state.complete ) {
 		return true;
 	}
@@ -99,15 +109,26 @@ function stepDone( state, step ) {
 }
 
 /**
+ * Whether the step is the skipped first review (story 172).
+ *
+ * @param {Object} state GET /setup state.
+ * @param {Object} step  Step entry from STEPS.
+ * @return {boolean} Skipped.
+ */
+function skipped( state, step ) {
+	return step.key === 'review' && !! state.review_skipped;
+}
+
+/**
  * Where the dialog opens: the first unfinished step, or the closing panel
- * once every step is done.
+ * once every step is done or skipped.
  *
  * @param {Object} state GET /setup state.
  * @return {string} Step key or FINISH.
  */
 function resumeAt( state ) {
 	const open = stepsFor( state ).find(
-		( step ) => ! stepDone( state, step )
+		( step ) => ! stepDone( state, step ) && ! skipped( state, step )
 	);
 	return open ? open.key : FINISH;
 }
@@ -332,6 +353,9 @@ export default function SetupIsland() {
 	const index = steps.findIndex( ( step ) => step.key === current );
 	const step = steps[ index ];
 	const isDone = ( item ) => stepDone( state, item );
+	// Story 172: Skip on the first review once a URL is saved and the setup is open.
+	const canSkipReview =
+		!! step && step.key === 'review' && !! state.connected && ! complete;
 
 	const goTo = ( key ) => {
 		setSaveError( '' );
@@ -449,6 +473,15 @@ export default function SetupIsland() {
 												</>
 											) }
 											{ item.title }
+											{ skipped( state, item ) && (
+												<span className="pqm-muted">
+													{ ' ' }
+													{ __(
+														'(skipped)',
+														'postquality'
+													) }
+												</span>
+											) }
 										</Button>
 									</li>
 								) ) }
@@ -526,6 +559,7 @@ export default function SetupIsland() {
 										step={ step }
 										state={ state }
 										done={ isDone( step ) }
+										canSkip={ canSkipReview }
 									/>
 								</>
 							) : (
@@ -533,7 +567,12 @@ export default function SetupIsland() {
 									<h2>
 										{ __( "You're set up", 'postquality' ) }
 									</h2>
-									<NextSteps />
+									<NextSteps
+										reviewSkipped={
+											!! state.review_skipped
+										}
+										onRunReview={ () => goTo( 'review' ) }
+									/>
 								</>
 							) }
 
@@ -558,6 +597,19 @@ export default function SetupIsland() {
 									<Button
 										variant="secondary"
 										onClick={ () => finishStep() }
+										disabled={ saving }
+									>
+										{ __( 'Skip', 'postquality' ) }
+									</Button>
+								) }
+								{ canSkipReview && (
+									<Button
+										variant="secondary"
+										onClick={ () =>
+											save( {
+												review_skipped: true,
+											} ).then( ( ok ) => ok && next() )
+										}
 										disabled={ saving }
 									>
 										{ __( 'Skip', 'postquality' ) }
@@ -595,12 +647,13 @@ export default function SetupIsland() {
  * and, once saved or skipped, for a configuration step.
  *
  * @param {Object}  props
- * @param {Object}  props.step  Step entry from STEPS.
- * @param {Object}  props.state GET /setup state.
- * @param {boolean} props.done  Whether the step is done.
+ * @param {Object}  props.step    Step entry from STEPS.
+ * @param {Object}  props.state   GET /setup state.
+ * @param {boolean} props.done    Whether the step is done.
+ * @param {boolean} props.canSkip Whether Skip is offered on the first review.
  * @return {Element} Status line.
  */
-function StepStatus( { step, state, done } ) {
+function StepStatus( { step, state, done, canSkip } ) {
 	if ( step.config ) {
 		// The schedule lives on the Automation tab, hidden without
 		// postquality_manage_agents and locked on a free site: no Settings promise there.
@@ -634,6 +687,16 @@ function StepStatus( { step, state, done } ) {
 					'This step ticks itself once a test ping gets through.',
 					'postquality'
 				);
+	} else if ( skipped( state, step ) ) {
+		text = __(
+			'Skipped — run the first review any time, here or from the n8n Workflow page.',
+			'postquality'
+		);
+	} else if ( canSkip ) {
+		text = __(
+			'This step ticks itself when the first result arrives. Not now? Skip it: the setup is complete, and you can run the first review any time from this step or the n8n Workflow page.',
+			'postquality'
+		);
 	} else {
 		text = done
 			? __( 'Done — the first result is in.', 'postquality' )

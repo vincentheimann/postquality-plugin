@@ -98,6 +98,12 @@ check('pinged that URL once, with the token', count($GLOBALS['tw']['pings']) ===
 check('replied version recorded', ($GLOBALS['tw']['options']['postquality_workflow_version_seen']['version'] ?? null) === POSTQUALITY_WORKFLOW_VERSION);
 check('the ping recorded as the connect route does (autoload off): Set up the workflow reads done', ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['steps']['connect'] ?? null) === true
     && $GLOBALS['tw']['autoload'][POSTQUALITY_SETUP_OPTION] === false);
+connected(PRO_OK, [POSTQUALITY_SETUP_OPTION => ['steps' => [], 'complete' => true, 'review_skipped' => true]]);
+provision();
+check('story 172, row K: provisioning keeps review_skipped (and complete) while it records the ping',
+    ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['review_skipped'] ?? null) === true
+    && ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['complete'] ?? null) === true
+    && ($GLOBALS['tw']['options'][POSTQUALITY_SETUP_OPTION]['steps']['connect'] ?? null) === true);
 check('reply: {provisioned, ping_ok, workflow_id, webhook_url, message, rewrite_ready, status_html}; neither the uuid nor the password in it', array_keys($r) === ['provisioned', 'ping_ok', 'workflow_id', 'webhook_url', 'message', 'rewrite_ready', 'status_html']
     && $r['provisioned'] === true && $r['ping_ok'] === true && $r['workflow_id'] === 'wf1' && $r['rewrite_ready'] === true
     && str_starts_with($r['message'], 'Ping OK') && !str_contains(json_encode($r), 'app-uuid') && !str_contains(json_encode($r), APP_PASSWORD));

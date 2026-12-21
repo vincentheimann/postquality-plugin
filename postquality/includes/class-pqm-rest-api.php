@@ -158,6 +158,7 @@ class PostQuality_REST_API {
                     'done'     => [ 'required' => false, 'type' => 'boolean' ],
                     'complete' => [ 'required' => false, 'type' => 'boolean' ],
                     'manual'   => [ 'required' => false, 'type' => 'boolean' ],
+                    'review_skipped' => [ 'required' => false, 'type' => 'boolean' ],
                 ],
             ],
         ] );
@@ -1276,7 +1277,9 @@ class PostQuality_REST_API {
      * Stored progress, normalized: `['steps' => [step => bool], 'complete' => bool]`,
      * plus `'manual' => true` once the owner chose the manual path (POST
      * /setup `{ manual: true }` writes it, `{ manual: false }` removes it,
-     * postquality_manual_reason() reads it), so a step tick keeps it.
+     * postquality_manual_reason() reads it), so a step tick keeps it. The same
+     * for `'review_skipped' => true` (story 172): the owner skipped the first
+     * review; it is never cleared here, GET /setup derives the state.
      */
     private static function setup_progress(): array {
         $stored   = get_option( POSTQUALITY_SETUP_OPTION, [] );
@@ -1286,6 +1289,9 @@ class PostQuality_REST_API {
         ];
         if ( ! empty( $stored['manual'] ) ) {
             $progress['manual'] = true;
+        }
+        if ( ! empty( $stored['review_skipped'] ) ) {
+            $progress['review_skipped'] = true;
         }
 
         return $progress;
@@ -1314,11 +1320,14 @@ class PostQuality_REST_API {
         // Only what the plugin did ticks a step: a saved URL ticks neither
         // Connect your n8n nor, without the setup map, Set up the workflow.
         // Bug 144: the configuration steps also count from the settings, wherever saved.
-        $derived = [
+        $first_result   = PostQuality_DB::has_result();
+        // Story 172: skipped = the stored flag with no scored review anywhere.
+        $review_skipped = ! empty( $progress['review_skipped'] ) && ! $first_result;
+        $derived        = [
             'n8n'       => $key_ok,
             'provision' => $provisioned && $url_done,
             'manual'    => $url_done,
-            'review'    => $complete,
+            'review'    => $complete && ! $review_skipped,
         ] + postquality_setup_steps_done();
         $steps = [];
         foreach ( self::SETUP_STEPS as $step ) {
@@ -1347,7 +1356,8 @@ class PostQuality_REST_API {
             'steps'         => $steps,
             'complete'      => $complete,
             'connected'     => $connected,
-            'first_result'  => PostQuality_DB::has_result(),
+            'first_result'  => $first_result,
+            'review_skipped' => $review_skipped,
             'webhook_url'   => (string) $settings['n8n_webhook_url'],
             // Where n8n sends results, for the first review's give-up line.
             'rest_url'      => rest_url(),
@@ -1415,6 +1425,8 @@ class PostQuality_REST_API {
     /**
      * `{ step, done }` ticks or unticks a configuration step;
      * `{ complete: true }` closes the setup (the dialog's first result);
+     * `{ review_skipped: true }` skips the first review (story 172): it needs a
+     * saved production URL (else 400), stores the flag and closes the setup;
      * `{ manual: true }` stores the owner's choice to set up n8n by hand
      * ("Set up by hand instead"; a passing key outranks the choice),
      * `{ manual: false }` removes it ("Use the guided setup instead", story
@@ -1426,6 +1438,22 @@ class PostQuality_REST_API {
 
         if ( true === $request->get_param( 'complete' ) ) {
             $progress['complete'] = true;
+        } elseif ( true === $request->get_param( 'review_skipped' ) ) {
+            $settings = postquality_get_settings();
+            if ( empty( $settings['n8n_webhook_url'] ) ) {
+                return new WP_Error(
+                    'pqm_setup_not_connected',
+                    __( 'Save the production URL before you skip the first review.', 'postquality' ),
+                    [ 'status' => 400 ]
+                );
+            }
+            // A setup already complete (a first result, or an earlier site): nothing to skip, nothing written.
+            if ( empty( $progress['complete'] ) ) {
+                $progress['complete']       = true;
+                $progress['review_skipped'] = true;
+            } else {
+                return new WP_REST_Response( self::setup_state(), 200 );
+            }
         } elseif ( null !== $request->get_param( 'manual' ) ) {
             if ( ! is_bool( $request->get_param( 'manual' ) ) ) {
                 return new WP_Error(
