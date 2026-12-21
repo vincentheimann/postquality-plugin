@@ -274,6 +274,7 @@ class PostQuality_DB {
      *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing`. '' = none.
      *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
      *     `orderby` also takes 'date' (story 171): `p.post_date {order}, p.ID {order}`.
+     *     `orderby` also takes 'modified' (story 176): `modified_gmt {order}, p.ID {order}`, where `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry.
      * }
      * @return array { items: array, total: int, pages: int }
      */
@@ -363,6 +364,10 @@ class PostQuality_DB {
             // Story 171: newest first; the ID breaks ties so paging is stable.
             $order_sql = "p.post_date {$order_dir}, p.ID {$order_dir}";
         }
+        if ( 'modified' === $args['orderby'] ) {
+            // Story 176: the same expression as the shown date (modified_gmt); the ID keeps paging stable.
+            $order_sql = "modified_gmt {$order_dir}, p.ID {$order_dir}";
+        }
 
         // Count total.
         $count_sql = "
@@ -389,6 +394,7 @@ class PostQuality_DB {
                    p.post_name AS slug,
                    p.post_author,
                    p.post_date_gmt,
+                   GREATEST(p.post_modified_gmt, p.post_date_gmt) AS modified_gmt,
                    p.post_type,
                    p.post_status AS wp_post_status,
                    lr.overall_score AS latest_score,

@@ -68,6 +68,7 @@ jest.mock(
 			variant,
 			size,
 			__next40pxDefaultSize,
+			showTooltip,
 			...props
 		} ) => <button { ...props }>{ children }</button>,
 		Dashicon: () => null,
@@ -157,6 +158,7 @@ const item = ( id, title, values = {} ) => ( {
 	latest_status: 'needs_revision',
 	latest_reviewed: '2026-11-01 10:00:00',
 	latest_reviewed_display: '2026-11-01 10:00',
+	modified_display: '2026-10-01',
 	commands: [ 'review' ],
 	in_flight: [],
 	wp_post_status: 'publish',
@@ -926,4 +928,99 @@ test( 'Yoast inactive: no column, no help button', async () => {
 
 	expect( document.querySelector( '.pqm-col-yoast' ) ).toBeNull();
 	expect( document.querySelector( '.pqm-yoast-help' ) ).toBeNull();
+} );
+
+const headerOf = ( label ) =>
+	[ ...document.querySelectorAll( 'th' ) ].find(
+		( th ) => th.textContent === label
+	);
+
+test( 'Updated (story 176): the date shows, a post with no date shows a dash read as "No date"', async () => {
+	await open( PAGE, {
+		items: [
+			item( 3, 'Edited', { modified_display: '2026-09-30' } ),
+			item( 9, 'Undated', { modified_display: '' } ),
+		],
+	} );
+
+	const cells = [ ...document.querySelectorAll( '.pqm-cell-updated' ) ];
+	expect( cells ).toHaveLength( 2 );
+	expect( cells[ 0 ].textContent ).toBe( '2026-09-30' );
+	expect(
+		cells[ 1 ].querySelector( '[aria-hidden="true"]' ).textContent
+	).toBe( '—' );
+	expect( cells[ 1 ].textContent ).toBe( '—No date' );
+} );
+
+test( 'Updated: the header sorts ascending first, from page 2 back to page 1, then flips; aria-sort follows', async () => {
+	await open( `${ PAGE }&orderby=score&order=desc&paged=2` );
+	const click = async () => {
+		await act( async () => {
+			headerOf( 'Updated' ).querySelector( 'button' ).click();
+		} );
+		await settle();
+	};
+
+	expect( lastListArgs().page ).toBe( '2' );
+	expect( headerOf( 'Updated' ).getAttribute( 'aria-sort' ) ).toBe( 'none' );
+	await click();
+	expect( lastListArgs() ).toMatchObject( {
+		orderby: 'modified',
+		order: 'asc',
+		page: '1',
+	} );
+	expect( headerOf( 'Updated' ).getAttribute( 'aria-sort' ) ).toBe(
+		'ascending'
+	);
+	await click();
+	// desc is the default direction, so the request drops it.
+	expect( lastListArgs() ).toMatchObject( { orderby: 'modified' } );
+	expect( lastListArgs() ).not.toHaveProperty( 'order' );
+	expect( headerOf( 'Updated' ).getAttribute( 'aria-sort' ) ).toBe(
+		'descending'
+	);
+} );
+
+test( 'Updated: a shared link ?orderby=modified&order=asc&status=needs_revision asks for that list after mount', async () => {
+	await open( `${ PAGE }&orderby=modified&order=asc&status=needs_revision` );
+
+	expect( lastListArgs() ).toMatchObject( {
+		orderby: 'modified',
+		order: 'asc',
+		status: 'needs_revision',
+	} );
+	expect( headerOf( 'Updated' ).getAttribute( 'aria-sort' ) ).toBe(
+		'ascending'
+	);
+} );
+
+test( 'an unknown ?orderby=bogus falls back to the default sort and sends no orderby', async () => {
+	await open( `${ PAGE }&orderby=bogus` );
+
+	expect( lastListArgs() ).not.toHaveProperty( 'orderby' );
+} );
+
+test( 'author line (story 176): the name sits under the title, outside the link; no line when the author is gone', async () => {
+	await open( PAGE, {
+		items: [
+			item( 3, 'With author', { author: 'Jane Doe' } ),
+			item( 9, 'Author gone', { author: '' } ),
+		],
+	} );
+
+	const cells = [ ...document.querySelectorAll( '.pqm-cell-title' ) ];
+	const line = cells[ 0 ].querySelector( '.pqm-cell-author' );
+	expect( line.textContent ).toBe( 'Jane Doe' );
+	expect( cells[ 0 ].querySelector( 'a' ).contains( line ) ).toBe( false );
+	expect( cells[ 1 ].querySelector( '.pqm-cell-author' ) ).toBeNull();
+	expect( titles() ).toEqual( [ 'With author', 'Author gone' ] );
+} );
+
+test( 'the open detail row spans every column, the new one included (7 + the bulk checkbox)', async () => {
+	await open( `${ PAGE }&postquality_post=9` );
+
+	const cell = document.querySelector( '.pqm-expanded-row td' );
+	const headers = document.querySelectorAll( 'thead th' ).length;
+	expect( Number( cell.getAttribute( 'colspan' ) ) ).toBe( headers );
+	expect( headers ).toBe( 8 );
 } );

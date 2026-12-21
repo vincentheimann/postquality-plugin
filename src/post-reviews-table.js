@@ -48,9 +48,19 @@
  * POST /trigger-review requires) has no selection checkbox and no run
  * button in its panel; a row the viewer cannot read (`can_read` false,
  * the rule of GET /reviews/{id}) has no Details and never opens.
+ *
+ * Story 176: a sortable "Updated" column (`modified_display`, the later of
+ * last edit and publication; `orderby=modified`) and the author's name in a
+ * muted line under the title.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Dropdown, Notice, Spinner } from '@wordpress/components';
+import {
+	Button,
+	Dropdown,
+	Notice,
+	Spinner,
+	VisuallyHidden,
+} from '@wordpress/components';
 import { Fragment, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs, getQueryArgs, removeQueryArgs } from '@wordpress/url';
@@ -80,7 +90,7 @@ const STATUSES = [
 	'error',
 	STATUS_NONE,
 ];
-const ORDERBYS = [ 'title', 'score', 'status', 'reviewed_at' ];
+const ORDERBYS = [ 'title', 'score', 'status', 'reviewed_at', 'modified' ];
 
 /** URL ⇄ state defaults; a param at its default is dropped from the URL. */
 const DEFAULT_QUERY = {
@@ -281,6 +291,11 @@ function PostRow( {
 						</>
 					) }
 				</strong>
+				{ item.author && (
+					<span className="pqm-cell-author pqm-muted">
+						{ item.author }
+					</span>
+				) }
 			</td>
 			<td className="pqm-cell-score">
 				<ScoreBadge score={ item.latest_score } />
@@ -301,6 +316,16 @@ function PostRow( {
 			</td>
 			<td className="pqm-cell-progress">
 				<ProgressPills commands={ item.commands || [] } />
+			</td>
+			<td className="pqm-cell-updated">
+				{ item.modified_display || (
+					<>
+						<span aria-hidden="true">—</span>
+						<VisuallyHidden>
+							{ __( 'No date', 'postquality' ) }
+						</VisuallyHidden>
+					</>
+				) }
 			</td>
 			<td className="pqm-cell-date">
 				{ item.latest_reviewed_display || (
@@ -483,7 +508,7 @@ export default function PostReviewsTable() {
 
 	// Bulk Review (5.5): same rule as the panel's Review button.
 	const canBulk = canRender( viewer, 'review' );
-	const columns = 6 + ( canBulk ? 1 : 0 ) + ( yoastActive ? 1 : 0 );
+	const columns = 7 + ( canBulk ? 1 : 0 ) + ( yoastActive ? 1 : 0 );
 	const selectable = items.filter(
 		( item ) => item.edit_link && ! inFlight( item )
 	);
@@ -656,6 +681,12 @@ export default function PostReviewsTable() {
 							<th scope="col" className="pqm-col-progress">
 								{ __( 'Agents run', 'postquality' ) }
 							</th>
+							<SortableHeader
+								column="modified"
+								label={ __( 'Updated', 'postquality' ) }
+								className="pqm-col-updated"
+								{ ...sortProps }
+							/>
 							<SortableHeader
 								column="reviewed_at"
 								label={ __( 'Last reviewed', 'postquality' ) }

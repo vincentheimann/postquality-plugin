@@ -266,8 +266,8 @@ check('total 2, pages 1', $data['total'] === 2 && $data['pages'] === 1);
 check('counts reach the response after the in_flight query (ship 1, none 1)',
     $data['counts']['ship'] === 1 && $data['counts']['none'] === 1 && $data['counts']['all'] === 2);
 $item = $data['items'][0];
-check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153), published_display + author appended (story 171)',
-    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read', 'published_display', 'author']);
+check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153), published_display + author appended (story 171), modified_display appended (story 176)',
+    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read', 'published_display', 'author', 'modified_display']);
 check('can_read: a published, unprotected post reads for a viewer holding read (bug 153)', $item['can_read'] === true && $data['items'][1]['can_read'] === true);
 check('item carries post_id/title/edit_link/latest_* /commands',
     $item['post_id'] === 7
@@ -1027,6 +1027,33 @@ echo "Picker F: items\n";
 [$data] = pick_request([], [[pick_row('1', ''), pick_row('2', '<b>x</b>', '99'), pick_row('3', 'Zed', '0')]]);
 check('F: an empty title stays empty (the picker words the fallback); markup stays as text', $data['items'][0]['title'] === '' && $data['items'][1]['title'] === '<b>x</b>');
 check('F: a deleted or absent author reads "" ', $data['items'][1]['author'] === '' && $data['items'][2]['author'] === '');
+
+/* ─── The Updated date and its sort (story 176) ──────────────────────── */
+
+echo "Updated: modified_display and orderby=modified\n";
+$modrow = fn(string $id, string $gmt) => pick_row($id, "Post $id") + ['modified_gmt' => $gmt];
+[$data, $wpdb] = pick_request([], [[
+    $modrow('1', '2026-09-30 10:00:00'),   // edited after publication: its modified date
+    $modrow('2', '2026-12-01 08:30:00'),   // never edited: modified = published
+    $modrow('3', '0000-00-00 00:00:00'),   // no usable date
+    pick_row('4', 'Post 4'),               // no modified_gmt key at all
+]]);
+check('Updated: an edited post shows its modified date, date only, site format', $data['items'][0]['modified_display'] === '2026-09-30');
+check('Updated: a never-edited post shows the publication date', $data['items'][1]['modified_display'] === '2026-12-01');
+check('Updated: no usable date → ""', $data['items'][2]['modified_display'] === '');
+check('Updated: a row with no modified_gmt key → ""', $data['items'][3]['modified_display'] === '');
+check('Updated: the items query selects GREATEST(modified, published) as modified_gmt (scheduled posts show the later publication date)',
+    strpos(limit_args($wpdb)['sql'], 'GREATEST(p.post_modified_gmt, p.post_date_gmt) AS modified_gmt') !== false);
+[, $wpdb] = pick_request(['orderby' => 'modified', 'order' => 'asc'], [[]]);
+check('Updated: orderby=modified asc → ORDER BY modified_gmt ASC, p.ID ASC', strpos(limit_args($wpdb)['sql'], 'ORDER BY modified_gmt ASC, p.ID ASC') !== false);
+[, $wpdb] = pick_request(['orderby' => 'modified', 'order' => 'desc'], [[]]);
+check('Updated: orderby=modified desc → ORDER BY modified_gmt DESC, p.ID DESC', strpos(limit_args($wpdb)['sql'], 'ORDER BY modified_gmt DESC, p.ID DESC') !== false);
+$default = list_with([]);
+$by_mod  = list_with(['orderby' => 'modified']);
+check('Updated: the default request keeps its order (no p.ID tie-break)',
+    strpos(limit_args($default)['sql'], 'ORDER BY latest_reviewed DESC') !== false && strpos(limit_args($default)['sql'], 'ORDER BY latest_reviewed DESC, p.ID') === false);
+check('Updated: the count query of orderby=modified is byte-identical to the default request\'s',
+    $default->last_var_sql !== '' && $default->last_var_sql === $by_mod->last_var_sql);
 
 /* ─── Yoast column and Pending marker (story 5.10) ───────────────────── */
 
