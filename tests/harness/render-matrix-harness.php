@@ -1401,11 +1401,35 @@ foreach ($problems as $problem => $report) {
 // Bug 144: the Free variant on Pro runs Review and Takeaways — it reads as set up for the welcome notice (the n8n Workflow page still flags it).
 $free_variant = ['postquality_workflow_version_seen' => $passing['postquality_workflow_version_seen'] + ['variant' => 'free']];
 $GLOBALS['tw_screen'] = 'postquality_page_postquality-posts';
-check('bug 144: URL saved, the Free variant on Pro, no result (Post Reviews): the info notice, "run your first review next" — the first review is not blocked',
-    $notice_for($manager, [], $free_variant) === $first_review);
+/* Bug 177: on a licensed site the stored Free report also prints the held-workflow warning (a manager, Dashboard and Post Reviews), before the welcome line. */
+$held_notice = static fn(string $link_text): string => '<div class="notice notice-warning"><p>Your n8n workflow is still the Free one: update it before Sources, SEO, Audit and Rewrite can run. Review and Takeaways keep working. <a href="/wp-admin/admin.php?page=postquality-workflow">' . $link_text . '</a></p></div>';
+check('bug 144 + bug 177: URL saved, the Free variant on Pro, no result (Post Reviews): the held-workflow warning, then the info notice, "run your first review next" — the first review is not blocked',
+    $notice_for($manager, [], $free_variant) === $held_notice('Re-import the workflow') . $first_review);
 $GLOBALS['tw_screen'] = 'toplevel_page_postquality-dashboard';
-check('bug 144: the same (Dashboard): no notice, setup_attention false — the Dashboard\'s own first-review prompt is the one message',
-    $notice_for($manager, [], $free_variant) === '' && $attention_for($manager, [], $free_variant) === false);
+check('bug 144 + bug 177: the same (Dashboard): only the held-workflow warning, no first-run notice, setup_attention false — the Dashboard\'s own first-review prompt is the one first-run message',
+    $notice_for($manager, [], $free_variant) === $held_notice('Re-import the workflow') && $attention_for($manager, [], $free_variant) === false);
+/* Bug 177: the link follows the n8n Workflow page's own fix (update, key, reimport, test); nothing elsewhere or for a non-manager. */
+$free_report = $passing['postquality_workflow_version_seen'] + ['variant' => 'free'];
+foreach (['postquality_page_postquality-posts', 'toplevel_page_postquality-dashboard'] as $screen_id) {
+    $GLOBALS['tw_screen'] = $screen_id;
+    check("bug 177: Free report, a failed check keeps the hold and reads 'See what to fix' ($screen_id)",
+        str_contains($notice_for($manager, [], ['postquality_workflow_version_seen' => $free_report + ['failed' => ['message' => 'n8n responded with 404.', 'at' => time()]]]), $held_notice('See what to fix')));
+    check("bug 177: Free report, a site set up by hand: 'Re-import the workflow' ($screen_id)",
+        str_contains($notice_for($manager, [], ['postquality_workflow_version_seen' => $free_report]), $held_notice('Re-import the workflow')));
+    check("bug 177: Free report on a site the plugin manages: 'Update workflow' ($screen_id)",
+        str_contains($notice_for($manager, $managed_url, $managed_site + ['postquality_workflow_version_seen' => $free_report]), $held_notice('Update workflow')));
+    check("bug 177: Free report, a setup map and no working key: 'Enter your n8n API key' ($screen_id)",
+        str_contains($notice_for($manager, $managed_url, array_replace_recursive($managed_site, [PostQuality_N8n::OPTION => ['probe' => null]]) + ['postquality_workflow_version_seen' => $free_report]), $held_notice('Enter your n8n API key')));
+    check("bug 177: Free report, a non-manager sees no held-workflow notice ($screen_id)",
+        !str_contains($notice_for(['postquality_manage_agents', 'postquality_view_reviews'], [], ['postquality_workflow_version_seen' => $free_report]), 'still the Free one'));
+    check("bug 177: a passing Pro report or none: no held-workflow notice ($screen_id)",
+        !str_contains($notice_for($manager, [], $passing), 'still the Free one') && !str_contains($notice_for($manager, [], []), 'still the Free one'));
+}
+foreach (['postquality_page_postquality-workflow', 'postquality_page_postquality-settings'] as $screen_id) {
+    $GLOBALS['tw_screen'] = $screen_id;
+    check("bug 177: Free report on $screen_id: no held-workflow notice", !str_contains($notice_for($manager, [], ['postquality_workflow_version_seen' => $free_report]), 'still the Free one'));
+}
+$GLOBALS['tw_screen'] = 'toplevel_page_postquality-dashboard';
 check('bug 144: the first-review state (passing, not checked yet): setup_attention false',
     $attention_for($manager, [], $passing) === false && $attention_for($manager, [], []) === false);
 $GLOBALS['tw_screen'] = 'toplevel_page_postquality-dashboard';

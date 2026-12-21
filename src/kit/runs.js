@@ -55,6 +55,19 @@ export function isGated( viewer, command ) {
 }
 
 /**
+ * Whether `command` is held for the n8n workflow (Pro build, bug 177): the
+ * site is licensed but its workflow is still the Free one. Shown, not
+ * runnable; Insert into Post still works.
+ *
+ * @param {Object|null} viewer  The list's `viewer` block.
+ * @param {string}      command Command key.
+ * @return {boolean} Whether the command is held for its workflow.
+ */
+export function isHeld( viewer, command ) {
+	return !! viewer && ( viewer.held_commands || [] ).includes( command );
+}
+
+/**
  * Whether n8n is connected (a webhook URL is set). An older response
  * without the `connected` key reads as connected, so nothing changes.
  *

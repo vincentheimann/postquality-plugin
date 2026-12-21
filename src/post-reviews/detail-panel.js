@@ -35,6 +35,11 @@ import { __, sprintf } from '@wordpress/i18n';
 import {
 	COMMAND_ORDER,
 	FREE_COMMANDS,
+	HELD_NOTE_MANAGER,
+	HELD_NOTE_OTHER,
+	HELD_SUFFIX,
+	HELD_TITLE_MANAGER,
+	HELD_TITLE_OTHER,
 	LOCKED_SUFFIX,
 	LOCKED_TITLE,
 	OPEN_IN_EDITOR,
@@ -54,6 +59,7 @@ import {
 	isConnected,
 	isFailedRow,
 	isGated,
+	isHeld,
 	reviewsPath,
 } from '../kit/runs';
 import ScoreBadge from '../kit/score-badge';
@@ -71,6 +77,8 @@ function NotRunNote( { command, viewer, editLink } ) {
 	// No invitation or upsell where no run can start (bug 153).
 	if ( editLink && isGated( viewer, command ) ) {
 		copy = __( 'Available with Pro.', 'postquality' );
+	} else if ( editLink && isHeld( viewer, command ) ) {
+		copy = viewer.can_manage_settings ? HELD_NOTE_MANAGER : HELD_NOTE_OTHER;
 	} else if ( editLink && FREE_COMMANDS.includes( command ) ) {
 		copy = sprintf(
 			/* translators: %s: agent command label, e.g. "Takeaways" */
@@ -141,6 +149,26 @@ function CommandButton( {
 				<Dashicon icon="lock" aria-hidden="true" />
 				{ commandLabel( command ) }
 				<VisuallyHidden>{ ' ' + LOCKED_SUFFIX }</VisuallyHidden>
+			</Button>
+		);
+	}
+
+	if ( isHeld( viewer, command ) ) {
+		return (
+			<Button
+				variant="secondary"
+				className="pqm-locked"
+				aria-disabled="true"
+				title={
+					viewer.can_manage_settings
+						? HELD_TITLE_MANAGER
+						: HELD_TITLE_OTHER
+				}
+				onClick={ ( event ) => event.preventDefault() }
+			>
+				<Dashicon icon="lock" aria-hidden="true" />
+				{ commandLabel( command ) }
+				<VisuallyHidden>{ ' ' + HELD_SUFFIX }</VisuallyHidden>
 			</Button>
 		);
 	}

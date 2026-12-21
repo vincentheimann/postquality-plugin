@@ -164,10 +164,14 @@ class PostQuality_Features {
     /**
      * Why the current user cannot run $command right now:
      * 'role' (lacks the capability — hidden in the UI), 'plan' (paid tier
-     * on a free site — visible but locked), or null when allowed.
-     * Role is checked first: there is nothing to upsell to a user whose
-     * role cannot run the agent at all. An unknown command is 'role' for
-     * everyone (fail closed) — no role can run what the registry lacks.
+     * on a free site — visible but locked), 'workflow' (Pro build only: a
+     * paid command on a licensed site whose stored report says the n8n
+     * workflow is still the Free one — visible but held, bug 177), or null
+     * when allowed. Order: role, plan, workflow; a free-tier command is
+     * never held. Role is checked first: there is nothing to upsell to a
+     * user whose role cannot run the agent at all. An unknown command is
+     * 'role' for everyone (fail closed) — no role can run what the registry
+     * lacks.
      */
     public static function why_not( string $command ): ?string {
         $entry = self::registry()[ $command ] ?? null;
@@ -180,7 +184,24 @@ class PostQuality_Features {
             return 'plan';
         }
 
+        if ( postquality_fs()->is__premium_only() ) {
+            if ( $entry['tier'] === 'paid' && self::workflow_is_free__premium_only() ) {
+                return 'workflow';
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * Pro build: is this a licensed site whose stored workflow report says
+     * the n8n workflow is the Free one? Reads only the stored report, so
+     * Update workflow, a download, GET /workflow or a URL change (which
+     * delete it) release the hold at once; an unknown workflow holds
+     * nothing (bug 177).
+     */
+    public static function workflow_is_free__premium_only(): bool {
+        return self::is_pro() && ( postquality_workflow_report()['variant'] ?? '' ) === 'free';
     }
 
     /**
@@ -299,6 +320,15 @@ class PostQuality_Features {
      */
     public static function hidden_commands(): array {
         return self::commands_refused_for( 'role' );
+    }
+
+    /**
+     * Registry commands held for the n8n workflow (Pro build, bug 177) —
+     * shipped to the admin JS so their buttons show held, with the reason.
+     * Always [] on the Free build.
+     */
+    public static function held_commands(): array {
+        return self::commands_refused_for( 'workflow' );
     }
 
     private static function commands_refused_for( string $reason ): array {

@@ -23,6 +23,13 @@ class PostQuality_License {
      */
     const LAPSED_OPTION = 'postquality_license_lapsed';
 
+    /**
+     * The time the Pro build first ran licensed on this site (bug 177): written
+     * once, so the one workflow check at the move to Pro is never repeated.
+     * Autoloaded (read on every admin load); uninstall deletes it.
+     */
+    const PRO_CHECK_OPTION = 'postquality_pro_check';
+
     /** The SDK released this site's license earlier in this request (its expiry path, bug 93). */
     private static $license_deactivated = false;
 

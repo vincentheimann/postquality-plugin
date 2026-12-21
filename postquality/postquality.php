@@ -145,6 +145,8 @@ if ( postquality_fs()->is__premium_only() ) {
     postquality_fs()->add_action('after_license_deactivation', ['PostQuality_License', 'note_license_deactivation__premium_only']);
     postquality_fs()->add_action('after_license_change', ['PostQuality_License', 'record_lapse__premium_only']);
     postquality_fs()->add_action('after_license_activation', ['PostQuality_License', 'forget_lapse__premium_only']);
+    // Bug 177: the first licensed admin load notes the move to Pro and schedules the one workflow check.
+    add_action('admin_init', ['PostQuality_Admin', 'note_pro__premium_only']);
     postquality_fs()->add_filter('sticky_message_license_expired', static fn($message) => sprintf(
         '%s <a href="%s">%s</a>',
         $message,
@@ -196,6 +198,8 @@ if (is_admin()) {
 if ( postquality_fs()->is__premium_only() ) {
     require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-cron.php';
     register_deactivation_hook(__FILE__, ['PostQuality_Cron', 'clear_scheduled_events']);
+    register_deactivation_hook(__FILE__, ['PostQuality_Cron', 'clear_check_event']); // Bug 177: the one check goes at deactivation, never on a settings save.
     add_action('postquality_cron_review_posts', ['PostQuality_Cron', 'run_scheduled_review']);
+    add_action('postquality_check_workflow', ['PostQuality_Cron', 'check_workflow']); // Bug 177: the one check at the move to Pro.
     add_filter('cron_schedules', ['PostQuality_Cron', 'add_custom_schedules']);
 }

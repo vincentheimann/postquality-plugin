@@ -34,6 +34,8 @@ function apply_filters($tag, $value) {
 }
 function current_user_can($cap) { return !empty($GLOBALS['tw']['user_caps'][$cap]); }
 function get_role($r) { return null; }
+/* Bug 177: the stored workflow report the Pro gate reads (the real reader is in pqm-functions.php, not loaded here). */
+function postquality_workflow_report() { return null; }
 
 require __DIR__ . '/lib/wp-stubs.php'; // runner, WP classes, the common stubs, fs-stub.php
 

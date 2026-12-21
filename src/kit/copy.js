@@ -121,5 +121,31 @@ export const LOCKED_TITLE = __(
  */
 export const LOCKED_SUFFIX = __( '(available with Pro)', 'postquality' );
 
+/**
+ * Held commands (bug 177): a licensed site whose n8n workflow is still the
+ * Free one. Title, hidden suffix and not-run note per viewer: a manager is
+ * told to update the workflow, anyone else to ask an administrator.
+ */
+export const HELD_TITLE_MANAGER = __(
+	'Update the n8n workflow first: it is still the Free one.',
+	'postquality'
+);
+export const HELD_TITLE_OTHER = __(
+	'Ask an administrator to update the n8n workflow first.',
+	'postquality'
+);
+export const HELD_SUFFIX = __(
+	'(update the n8n workflow first)',
+	'postquality'
+);
+export const HELD_NOTE_MANAGER = __(
+	'Not run yet — update the n8n workflow first.',
+	'postquality'
+);
+export const HELD_NOTE_OTHER = __(
+	'Not run yet — ask an administrator to update the n8n workflow.',
+	'postquality'
+);
+
 /** Link to the post's editor — the detail panel and the Fix-next queue. */
 export const OPEN_IN_EDITOR = __( 'Open in Editor', 'postquality' );

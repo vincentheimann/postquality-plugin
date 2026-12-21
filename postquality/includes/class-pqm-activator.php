@@ -113,6 +113,8 @@ class PostQuality_Activator {
         }
         delete_option( self::NAMES_OPTION );
         delete_option( PostQuality_License::LAPSED_OPTION ); // The lapse record (bug 93): written by the Pro build only, deleted by both; it has no legacy name.
+        delete_option( PostQuality_License::PRO_CHECK_OPTION ); // The move to Pro's one workflow check (bug 177): the same, no legacy name.
+        wp_clear_scheduled_hook( 'postquality_check_workflow' ); // Its one-time event, if still waiting.
 
         // Per-user meta — all users: the monthly usage counters (author quota, CAP-4), the Dashboard
         // feedback card hidden per user (story 79), the leftover of the retired View as (story 42).
