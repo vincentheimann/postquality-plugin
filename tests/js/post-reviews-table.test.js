@@ -71,6 +71,34 @@ jest.mock(
 			...props
 		} ) => <button { ...props }>{ children }</button>,
 		Dashicon: () => null,
+		// Keeps its open state; popoverProps as data-* (story 173).
+		Dropdown: ( {
+			renderToggle,
+			renderContent,
+			className,
+			contentClassName,
+			popoverProps,
+		} ) => {
+			const [ isOpen, setOpen ] = require( 'react' ).useState( false );
+			return (
+				<span className={ className }>
+					{ renderToggle( {
+						isOpen,
+						onToggle: () => setOpen( ! isOpen ),
+					} ) }
+					{ isOpen && (
+						<div
+							className={ contentClassName }
+							data-popover-focus={ String(
+								popoverProps?.focusOnMount
+							) }
+						>
+							{ renderContent() }
+						</div>
+					) }
+				</span>
+			);
+		},
 		Modal: () => null,
 		Notice: ( { status, children } ) => (
 			<div className={ 'mock-notice-' + status }>{ children }</div>
@@ -163,12 +191,13 @@ let mockOpenTab = null; // the detail panel's open tab in the TabPanel mock; nul
  * `post_id` names when it is sent; GET /reviews/{id} answers one done Review,
  * or `reviews` when given.
  *
- * @param {string}              address      The page's address.
- * @param {Object}              list         What the routes answer.
- * @param {Array|(() => Array)} list.items   GET /posts items (ITEMS by default), or a function returning them per request.
- * @param {Object}              list.viewer  Its viewer block, VIEWER by default.
- * @param {Array}               list.reviews GET /reviews/{id} rows instead of the one done Review.
- * @param {Object}              list.counts  The counts block (COUNTS by default).
+ * @param {string}              address          The page's address.
+ * @param {Object}              list             What the routes answer.
+ * @param {Array|(() => Array)} list.items       GET /posts items (ITEMS by default), or a function returning them per request.
+ * @param {Object}              list.viewer      Its viewer block, VIEWER by default.
+ * @param {Array}               list.reviews     GET /reviews/{id} rows instead of the one done Review.
+ * @param {Object}              list.counts      The counts block (COUNTS by default).
+ * @param {boolean}             list.yoastActive Whether Yoast is active (the Yoast SEO column shows).
  */
 async function open(
 	address,
@@ -177,6 +206,7 @@ async function open(
 		viewer = VIEWER,
 		reviews = null,
 		counts = COUNTS,
+		yoastActive = false,
 	} = {}
 ) {
 	window.history.replaceState( null, '', address );
@@ -195,7 +225,7 @@ async function open(
 				pages: items.length ? 1 : 0,
 				counts,
 				viewer,
-				yoast_active: false,
+				yoast_active: yoastActive,
 			} );
 		}
 		const reviewed = path.match( /\/reviews\/(\d+)$/ );
@@ -637,3 +667,176 @@ test.each( [
 		expect( toast.content ).not.toContain( 'execution log' );
 	}
 );
+
+// Story 173: a missing Yoast score says why.
+const yoastCell = () => document.querySelector( '.pqm-cell-yoast' );
+const badges = ( cell ) =>
+	[ ...cell.querySelectorAll( '.pqm-score-badge' ) ].map( ( badge ) => ( {
+		text:
+			badge.querySelector( '[aria-hidden]' )?.textContent ??
+			badge.textContent,
+		title: badge.getAttribute( 'title' ),
+		sr: badge.querySelector( '[aria-hidden] + span' )?.textContent ?? null,
+		hidden: badge.querySelector( '[aria-hidden="true"]' ) !== null,
+	} ) );
+
+test.each( [
+	[
+		'both missing',
+		{ seo: null, readability: null },
+		[
+			{
+				text: '—',
+				title: 'No Yoast scores',
+				sr: 'No Yoast scores',
+				hidden: true,
+			},
+		],
+	],
+	[
+		'stored zeros',
+		{ seo: 0, readability: 0 },
+		[
+			{
+				text: '—',
+				title: 'No Yoast scores',
+				sr: 'No Yoast scores',
+				hidden: true,
+			},
+		],
+	],
+	[
+		'SEO missing',
+		{ seo: null, readability: 45 },
+		[
+			{
+				text: 'SEO —',
+				title: 'No Yoast SEO score',
+				sr: 'No Yoast SEO score',
+				hidden: true,
+			},
+			{
+				text: 'Readability 45',
+				title: 'Yoast readability score',
+				sr: null,
+				hidden: false,
+			},
+		],
+	],
+	[
+		'SEO zero',
+		{ seo: 0, readability: 45 },
+		[
+			{
+				text: 'SEO —',
+				title: 'No Yoast SEO score',
+				sr: 'No Yoast SEO score',
+				hidden: true,
+			},
+			{
+				text: 'Readability 45',
+				title: 'Yoast readability score',
+				sr: null,
+				hidden: false,
+			},
+		],
+	],
+	[
+		'readability missing',
+		{ seo: 72, readability: null },
+		[
+			{
+				text: 'SEO 72',
+				title: 'Yoast SEO score',
+				sr: null,
+				hidden: false,
+			},
+			{
+				text: 'Readability —',
+				title: 'No Yoast readability score',
+				sr: 'No Yoast readability score',
+				hidden: true,
+			},
+		],
+	],
+	[
+		'both present',
+		{ seo: 72, readability: 45 },
+		[
+			{
+				text: 'SEO 72',
+				title: 'Yoast SEO score',
+				sr: null,
+				hidden: false,
+			},
+			{
+				text: 'Readability 45',
+				title: 'Yoast readability score',
+				sr: null,
+				hidden: false,
+			},
+		],
+	],
+] )( 'Yoast cell, %s', async ( _label, yoast, expected ) => {
+	await open( PAGE, {
+		yoastActive: true,
+		items: [ item( 3, 'First post', { yoast } ) ],
+	} );
+
+	expect( badges( yoastCell() ) ).toEqual( expected );
+} );
+
+test( 'Yoast help: a button in the header, closed, opens both paragraphs', async () => {
+	await open( PAGE, { yoastActive: true } );
+
+	const buttons = document.querySelectorAll(
+		'th.pqm-col-yoast button[label="About missing Yoast scores"]'
+	);
+	expect( buttons ).toHaveLength( 1 );
+	expect(
+		document
+			.querySelector( 'th.pqm-col-yoast' )
+			.getAttribute( 'aria-label' )
+	).toBe( 'Yoast SEO' );
+	expect( buttons[ 0 ].getAttribute( 'aria-expanded' ) ).toBe( 'false' );
+	expect( document.querySelector( '.pqm-yoast-help-content' ) ).toBeNull();
+
+	await act( async () => {
+		buttons[ 0 ].click();
+	} );
+
+	expect( buttons[ 0 ].getAttribute( 'aria-expanded' ) ).toBe( 'true' );
+	const content = document.querySelector( '.pqm-yoast-help-content' );
+	expect( content.querySelectorAll( 'p' ) ).toHaveLength( 2 );
+	expect( content.textContent ).toContain(
+		'A dash means Yoast has stored no score'
+	);
+	expect( content.textContent ).toContain( 'no focus keyphrase' );
+	expect( content.getAttribute( 'data-popover-focus' ) ).toBe( 'true' );
+} );
+
+test( 'Yoast quiet table: 20 dashes, nothing tabbable in the cells, one help button', async () => {
+	const many = Array.from( { length: 20 }, ( _v, i ) =>
+		item( i + 1, `Post ${ i + 1 }` )
+	);
+	await open( PAGE, { yoastActive: true, items: many } );
+
+	const cells = [ ...document.querySelectorAll( '.pqm-cell-yoast' ) ];
+	expect( cells ).toHaveLength( 20 );
+	cells.forEach( ( cell ) => {
+		expect( cell.textContent ).toContain( '—' );
+		expect(
+			cell.querySelectorAll( 'button, a, input, select, [tabindex]' )
+		).toHaveLength( 0 );
+	} );
+	expect(
+		document.querySelectorAll( 'th.pqm-col-yoast button' )
+	).toHaveLength( 1 );
+} );
+
+test( 'Yoast inactive: no column, no help button', async () => {
+	await open( PAGE );
+
+	expect( document.querySelector( '.pqm-col-yoast' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-yoast-help' ) ).toBeNull();
+} );

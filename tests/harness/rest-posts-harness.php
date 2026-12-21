@@ -934,6 +934,12 @@ check('one score missing → {seo: 80, readability: null}', $data['items'][2]['y
 check("cache primed once with the page's ids", $GLOBALS['tw']['meta_primes'] === [[11, 12, 13]]);
 check('pending passes through with Yoast on too', $data['items'][1]['wp_post_status'] === 'pending');
 
+/* Row: Yoast stores a 0 (story 173) — the route still answers 0; the table reads it as missing */
+echo "Yoast stored zero\n";
+$GLOBALS['tw']['post_meta'][15] = ['_yoast_wpseo_linkdex' => '0', '_yoast_wpseo_content_score' => '0'];
+$data = list_rows([post_row('15', 'publish')]);
+check("stored '0' metas → {seo: 0, readability: 0}", $data['items'][0]['yoast'] === ['seo' => 0, 'readability' => 0]);
+
 /* Row: Yoast active, empty list — layout input only, no cache prime */
 echo "Yoast active, empty list\n";
 $data = list_rows([]);
