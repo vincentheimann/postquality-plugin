@@ -6,7 +6,7 @@ parent: none
 covers: []
 after: []
 assignee: ""
-refined: false
+refined: true
 hitl: true
 risk: medium
 severity: P2
@@ -41,36 +41,59 @@ The Free-variant state exists only as a state of the n8n Workflow page. `welcome
 
 1. **The owner is told after the move to Pro**
    **Given** a site on the Pro build with a license, whose workflow is known to be the Free one
-   **When** the owner opens the Dashboard or Post Reviews
-   **Then** they are told that the workflow must be updated before the paid commands can run, with a way to do it from there
-2. **Nothing is said once the workflow is the Pro one**
-   **Given** the same site after Update workflow, or a site whose workflow was set up on the Pro build
-   **When** the owner opens those pages
-   **Then** no such message shows
-3. **A paid command on a Free workflow says what to do**
-   **Given** a Pro site whose workflow is still the Free one
-   **When** the owner triggers a paid command
-   **Then** what they see names the cause and the fix (update the workflow), not only an unknown-command error
-4. **First-run notices stay as bug 144 left them**
-   **Given** a site in any of bug 144's cases
-   **When** its notices show
-   **Then** they read as today; the Free variant alone still does not read as "set up the workflow first"
-5. **Tests cover the condition found and fixed**
+   **When** a user who may manage the settings opens the Dashboard or Post Reviews
+   **Then** a notice says that the workflow must be updated before the Sources, SEO, Audit and Rewrite commands can run, and leads to the n8n Workflow page's action for that site: Update workflow, the n8n API key when the key is missing, or the re-import steps on a site set up by hand
+2. **The paid commands are held until the workflow can run them**
+   **Given** the same site
+   **When** a user whose role may run a paid command looks at one in Post Reviews
+   **Then** the command shows but cannot be run, and says why in its own words: the workflow must be updated first. It does not use the upgrade-to-Pro wording, and a user who may not manage the settings is told to ask an administrator
+   **And** a paid command that is sent anyway is refused by the site with the same reason, sends nothing to n8n and uses no quota; a role that may not run it is refused for its role first, as today
+   **And** a scheduled run of a paid command is skipped while the workflow is known to be the Free one, and inserting an already stored Sources result into a post still works
+3. **The move to Pro checks the workflow once**
+   **Given** a site set up on the Free build, with a saved production URL and no stored answer saying which workflow it has
+   **When** the site becomes a licensed Pro site
+   **Then** the site checks once which workflow answers, with the test ping that calls no AI, so criteria 1 and 2 hold without a manual test or a failed run
+   **And** the check is not repeated on later page loads, it does not delay or break the license's activation, and a check that gets no answer changes nothing the owner sees today
+   **And** a site that already knows its workflow is the Free one needs no check: criteria 1 and 2 hold at once
+4. **An unknown workflow holds nothing**
+   **Given** a Pro site whose workflow's kind is not known (never checked, or the check got no answer)
+   **When** the owner opens the pages
+   **Then** no such notice shows and the paid commands can be run, as today
+5. **Everything clears once the workflow is the Pro one**
+   **Given** the site of criterion 1
+   **When** the workflow is updated or re-imported
+   **Then** the notice is gone and the paid commands can be run, without waiting for another check
+   **And** a site whose workflow was set up on the Pro build never sees the notice
+6. **Shown on Local**
+   **Given** a Local site the agent set up on the Free build, then moved to the Pro build with a license, never opening the n8n Workflow page
+   **When** the owner opens the Dashboard and Post Reviews, tries a paid command, follows the notice, updates the workflow and comes back
+   **Then** they see criteria 1, 2 and 5 in that order, and a paid command then runs
+7. **Tests cover the condition found and fixed**
    **Given** the fix
    **When** the tests run
-   **Then** a test fails on the defect and passes on the fix, for the message and for the paid command on a Free workflow
-6. **Or: no change is needed, with proof**
+   **Then** a test fails on the defect and passes on the fix, for the notice, the held commands, the refusal of a paid command that is sent anyway, the skipped scheduled run, and the one check at the move
+8. **Or: no change is needed, with proof**
    **Given** the reproduction
    **When** it is run on the current build
-   **Then** proof that the owner is told supersedes criteria 1 to 5
+   **Then** proof that the owner is told supersedes criteria 1 to 7
+
+## Boundaries
+
+- Must not change: the n8n Workflow page's own states and actions; the Free build, where none of this shows.
+- Must not change: bug 144's rules. The Free workflow alone still does not read as "set up the workflow first", and the Dashboard still shows at most one first-run message; the new notice is for a site that is set up.
+- Must not change: what a plan-locked command means and says ("Available with Pro"), and that a role hides a command before anything else applies.
+- Must not change: the review and takeaways commands, which the Free workflow runs; they stay available throughout.
+- Out of scope: a Pro workflow on a Free build; a license that lapses; updating the workflow without the owner's click.
+- Owner only: the Local walk, the merge.
 
 ## References
 
 - parent — none
-- prior fix — `_bmad-output/backlog/` bug 144, "The setup guide and first-run notices disagree with what is set up" (it made the Free variant read as set up for the welcome notice)
-- prior fix — `_bmad-output/backlog/` bug 113, "Update workflow fails on a Pro site whose workflow was set up on the Free build" (the Free → Pro → Update workflow walk)
+- prior fix — `_bmad-output/backlog/bug-the-setup-guide-and-first-run-notices-disagree-with-what-is.md` (bug 144: it made the Free variant read as set up for the welcome notice, and allows one first-run message on the Dashboard)
+- prior fix — `_bmad-output/backlog/bug-update-workflow-fails-after-free-to-pro.md` (bug 113: the Free → Pro → Update workflow walk, done 2026-11-05, so the update itself is proven)
+- neighbour — `_bmad-output/backlog/story-freemius-notice-matches-what-the-site-needs.md` (story 65: the license notice on a move from Free to Pro; it does not cover the workflow)
 - neighbour — `_bmad-output/backlog/story-in-plugin-nudges-free-to-pro.md` (story 61, upgrade moments; it does not mention the workflow)
-- records — `memory/llm-options-architecture.md` (the template variant, `workflow_variant: 'free'`), `memory/freemium-and-roles.md` (two builds, licensing)
+- records — `memory/llm-options-architecture.md` (the template variant, `workflow_variant: 'free'`), `memory/freemium-and-roles.md` (two builds, licensing, the gate: a role hides, a plan locks)
 - copy rules — `docs/brand.md`
 
 ## Notes
@@ -79,9 +102,13 @@ The Free-variant state exists only as a state of the n8n Workflow page. `welcome
 - Fact (same read): the variant is learned only from a ping (Test the connection, or a setup, update or rotation) and from a command's callback, and stored in `postquality_workflow_version_seen`. With no stored report, the page cannot know the variant, so a site that never tested since its setup shows nothing even there.
 - Fact (same read): the Free template refuses a command it does not know in its Parse Input step and routes it to its Error Fallback; the callback carries an error and `workflow_variant: free`. What Post Reviews shows for it was not traced end to end.
 - Fact (owner, 2026-12-21, on a production blog): "I updated to Pro and the Update workflow button was seen when navigating on the n8n Workflow page only."
-- Open question: where and how is the owner told: a notice on the plugin's pages, a line beside the paid buttons, a step after the license activation, or the paid buttons held back until the workflow is the Pro one? The owner decides at refinement; bug 144's decision stays.
-- Open question: should the move to Pro re-check the workflow by itself (a ping), so the variant is known without a test or a failed run?
-- Open question: a site set up by hand has no one-click update; what does the message offer there? Default: the link to the re-import steps the page already has.
-- Assumption: severity P2. The paid commands fail until the workflow is updated; the workaround exists once the owner finds the page. Risk medium: notices and the command list are shared code, and bug 144 shows how easily first-run notices contradict each other.
-- Assumption: `hitl: true`, a walk from a Free setup to Pro on Local.
-- Filed 2026-12-21 at the owner's report during the dbi services blog setup: "When I switch to the Pro license, I haven't been asked to update the n8n workflow to use the Pro one."
+- Decision (owner, 2026-12-21): the owner is told by a notice on the Dashboard and Post Reviews, and the paid commands are held until the workflow can run them: shown, not runnable, saying why. An action known to fail is not offered.
+- Decision (owner, 2026-12-21): the move to Pro checks the workflow once by itself, with the test ping that calls no AI, so the Free workflow is known without a manual test or a failed run.
+- Decision (owner, 2026-12-21): on a site set up by hand, the notice leads to the re-import steps the n8n Workflow page already has.
+- Decision (owner, 2026-12-21): bug 144's decision stays. The Free workflow alone never reads as "set up the workflow first".
+- Decision (owner, 2026-12-21): severity P2 (the paid commands fail until the workflow is updated; the workaround exists once the owner finds the page), risk medium (notices and the command list are shared code, and bug 144 shows how easily first-run notices contradict each other).
+- Decision (owner, 2026-12-21): the agent prepares the Free-to-Pro state on Local; the owner walks it and merges.
+- Fact (`main`, 2026-12-21, read by the validating agent): a paid command can be started from Post Reviews' detail panel, the trigger route, and the schedule when its command is a paid one. The bulk bar, the post editor's box, the Dashboard's queue and the setup run Review only. The gate knows two reasons today, role (hidden) and plan (locked, with the upgrade wording); a licensed site held for its workflow is a third reason with its own wording. The stored answer about the workflow is cleared by Update workflow, a URL change and a template download, and stays empty while n8n is still switching after an update.
+- Decision (owner, 2026-12-21, proposed by the agent): a scheduled run of a paid command is skipped while the workflow is known Free; inserting a stored Sources result is not held, since it calls no workflow; right after Update workflow the hold is released even if n8n needs a few seconds to switch, because the workflow's kind is then unknown and an unknown workflow holds nothing (criterion 4).
+- For the plan: the new reason is paid code and sits in the premium-only blocks, so the Free build carries none of it. The one check needs a record that it ran; a new stored option is the owner's to allow at the plan checkpoint. The plan names the one place that owns the notice (the page's data or the admin notice), and traces what a failed paid run shows today.
+- Filed 2026-12-21 at the owner's report during the dbi services blog setup: "When I switch to the Pro license, I haven't been asked to update the n8n workflow to use the Pro one." Refined 2026-12-21: cause confirmed in the code and by the owner's account, validated by an agent outside the conversation, approved by the owner.
