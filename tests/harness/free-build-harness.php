@@ -613,7 +613,7 @@ check('the manual path: "Setting up by hand." with the choice sentence, Set up b
     str_contains($workflow_html, 'data-state="manual"') && str_contains($workflow_html, 'You chose to set up n8n by hand.')
     && $workflow_file !== '' && substr_count($workflow_html, 'button-primary') === 1 && str_contains($workflow_file, 'button button-primary pqm-save-webhook'));
 preg_match_all('/<span class="pqm-copy-label">([^<]+)<\/span>\s*<span class="pqm-copy-controls">\s*<input type="text" class="regular-text code pqm-copy-field" value="([^"]*)"/', $workflow_file, $rows, PREG_SET_ORDER);
-check('Workflow File (entry 2): the four steps, two credentials, the two Claude nodes, no WordPress credential',
+check('Set up by hand (entry 2): the four steps, two credentials, the two Claude nodes, no WordPress credential',
     preg_match_all('/<li>\s*<h3>/', $workflow_file) === 4 && substr_count($workflow_file, '<div class="pqm-workflow-credential">') === 2
     && str_contains($workflow_file, 'Type: Header Auth. Goes in the two Claude nodes.')
     && str_contains($workflow_file, 'Then double-click the Webhook Trigger and pick the webhook credential, even if one is already set. Last, open each node — the Webhook Trigger and the two Claude nodes — and check the credential name.')

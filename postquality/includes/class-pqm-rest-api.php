@@ -1776,7 +1776,7 @@ class PostQuality_REST_API {
         if ( $probe['ok'] ) {
             PostQuality_N8n::save( $origin, $key, $probe );
         } else {
-            // Entry 2: the Workflow File section states the cause after a reload.
+            // Entry 2: the Set up by hand section states the cause after a reload.
             PostQuality_N8n::record_failure( $probe );
             if ( in_array( $probe['cause'], [ 'key', 'scoped' ], true ) && $key === $stored['api_key'] && $origin === $stored['base_url'] ) {
                 PostQuality_N8n::record_refusal( $probe );

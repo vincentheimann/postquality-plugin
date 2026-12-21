@@ -142,7 +142,7 @@ export function Connect( { state, onConnected } ) {
  * @param {Object}                  props
  * @param {Object}                  props.state       GET /setup state.
  * @param {(state: Object) => void} props.onN8nChange The island's `onChange`.
- * @param {() => void}              props.onByHand    Stores the manual choice and opens the Workflow File section.
+ * @param {() => void}              props.onByHand    Stores the manual choice and opens the Set up by hand section.
  * @param {boolean}                 props.saving      Whether a progress save is in flight.
  * @return {Element} The step body.
  */

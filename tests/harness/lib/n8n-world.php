@@ -314,7 +314,7 @@ function without_failed(): ?array {
     return $stored;
 }
 
-const MANUAL_SENTENCE = 'Or set up the workflow by hand with the Workflow File section.';
+const MANUAL_SENTENCE = 'Or set up the workflow by hand: the steps are under Set up by hand on this page.';
 
 $stored_conn = [PostQuality_N8n::OPTION => [
     'base_url' => 'https://old.example.com',

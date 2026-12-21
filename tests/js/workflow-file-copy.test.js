@@ -1,5 +1,5 @@
 /**
- * The Workflow File section's Copy rows (n8n provisioning, entry 2): one
+ * The Set up by hand section's Copy rows (n8n provisioning, entry 2): one
  * binding in pqm-admin.js over every .pqm-copy-row, run in jsdom; every row
  * says "Copied." (story 111: the import URL row and its own line are gone).
  * The fixture mirrors PostQuality_Admin::render_copy_value();
@@ -36,7 +36,7 @@ function row( label, value ) {
 function renderSection() {
 	document.body.innerHTML = `
 		<div class="wrap pqm-wrap">
-			<h2>Workflow File</h2>
+			<h2>Set up by hand</h2>
 			<ol class="pqm-workflow-steps">
 				<li>${ row(
 					'Credential name',
@@ -100,7 +100,7 @@ afterEach( () => {
 	jest.useRealTimers();
 } );
 
-describe( 'Copy rows in the Workflow File section', () => {
+describe( 'Copy rows in the Set up by hand section', () => {
 	test( 'every row copies its own value and says so in its own aria-live line', async () => {
 		renderSection();
 		clipboard( 'granted' );
