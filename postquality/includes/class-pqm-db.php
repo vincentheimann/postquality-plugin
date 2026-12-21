@@ -269,6 +269,11 @@ class PostQuality_DB {
      *     @type int|null $max_score  Highest latest score to include (inclusive). Null = unbounded.
      *     @type string   $filter     'needs_review' or 'all'. Kept for the REST contract only (the legacy `filter` arg of GET /posts); the React pages never send it.
      *     @type int      $post_id    One post only (story 109). 0 = every post.
+     *     @type string   $search     Story 171: a prefilter on the stored title (`LIKE %term%`, wildcards escaped); '' = none.
+     *     @type string   $post_status Story 171: 'publish' keeps published posts only; '' = published and pending.
+     *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing`. '' = none.
+     *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
+     *     `orderby` also takes 'date' (story 171): `p.post_date {order}, p.ID {order}`.
      * }
      * @return array { items: array, total: int, pages: int }
      */
@@ -285,6 +290,10 @@ class PostQuality_DB {
             'max_score' => null,
             'filter'    => 'all',
             'post_id'   => 0,
+            'search'    => '',
+            'post_status' => '',
+            'in_flight' => '',
+            'count'     => true,
         ];
         $args = wp_parse_args( $args, $defaults );
 
@@ -320,6 +329,23 @@ class PostQuality_DB {
             $where_clauses[] = $wpdb->prepare( 'p.ID = %d', (int) $args['post_id'] );
         }
 
+        // Story 171: the picker's filters, each prepared.
+        if ( '' !== (string) $args['search'] ) {
+            $where_clauses[] = $wpdb->prepare( 'p.post_title LIKE %s', '%' . $wpdb->esc_like( (string) $args['search'] ) . '%' );
+        }
+        if ( 'publish' === $args['post_status'] ) {
+            $where_clauses[] = "p.post_status = 'publish'";
+        }
+        if ( '' !== (string) $args['in_flight'] ) {
+            // The latest row per post+command is MAX(id), as get_in_flight_for_posts() reads it (bug 137).
+            $reviews_table   = self::table_name();
+            $where_clauses[] = $wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL
+                "p.ID IN ( SELECT r1.post_id FROM {$reviews_table} r1 INNER JOIN ( SELECT MAX(id) AS max_id FROM {$reviews_table} GROUP BY post_id, command ) r2 ON r1.id = r2.max_id WHERE r1.status = 'processing' AND r1.command = %s )",
+                (string) $args['in_flight']
+            );
+        }
+
         $where_sql  = implode( ' AND ', $where_clauses );
         $having_sql = ! empty( $having_clauses ) ? 'HAVING ' . implode( ' AND ', $having_clauses ) : '';
 
@@ -333,6 +359,10 @@ class PostQuality_DB {
         $order_col = $order_map[ $args['orderby'] ] ?? 'latest_reviewed';
         $order_dir = strtoupper( $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
         $order_sql = 'priority' === $args['orderby'] ? self::priority_order_sql() : "{$order_col} {$order_dir}";
+        if ( 'date' === $args['orderby'] ) {
+            // Story 171: newest first; the ID breaks ties so paging is stable.
+            $order_sql = "p.post_date {$order_dir}, p.ID {$order_dir}";
+        }
 
         // Count total.
         $count_sql = "
@@ -347,7 +377,7 @@ class PostQuality_DB {
             ) AS counted
         ";
         // phpcs:ignore WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- every fragment is prepare()d or a code constant.
-        $total = (int) $wpdb->get_var( $count_sql );
+        $total = $args['count'] ? (int) $wpdb->get_var( $count_sql ) : 0;
 
         $pages  = (int) ceil( $total / $args['per_page'] );
         $offset = ( $args['page'] - 1 ) * $args['per_page'];
@@ -357,6 +387,8 @@ class PostQuality_DB {
             SELECT p.ID AS post_id,
                    p.post_title AS title,
                    p.post_name AS slug,
+                   p.post_author,
+                   p.post_date_gmt,
                    p.post_type,
                    p.post_status AS wp_post_status,
                    lr.overall_score AS latest_score,

@@ -64,6 +64,7 @@ jest.mock(
 			<div className={ 'mock-notice-' + status }>{ children }</div>
 		),
 		SelectControl: () => null,
+		ComboboxControl: () => null,
 		RadioControl: () => null,
 		TextareaControl: () => null,
 		Spinner: () => null,

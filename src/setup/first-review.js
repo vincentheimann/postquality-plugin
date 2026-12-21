@@ -13,7 +13,12 @@
  * says where to look and leaves the step open.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Notice, SelectControl, Spinner } from '@wordpress/components';
+import {
+	Button,
+	ComboboxControl,
+	Notice,
+	Spinner,
+} from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
@@ -29,12 +34,108 @@ import {
 import ScoreBadge from '../kit/score-badge';
 import useReviewWait from '../kit/use-review-wait';
 
-// One page is plenty to pick a post from; the title order makes it findable.
-const PICK_PATH = addQueryArgs( POSTS_PATH, {
-	per_page: 100,
-	orderby: 'title',
-	order: 'asc',
+// Story 171: the newest published posts the viewer may edit; typing searches
+// every other one on the server.
+const PICK_SIZE = 20;
+const PICK_ARGS = {
+	post_status: 'publish',
+	orderby: 'date',
+	order: 'desc',
+	editable: 1,
+	per_page: PICK_SIZE,
+};
+// How long the typing must pause before a search goes out.
+const SEARCH_PAUSE = 300;
+
+/**
+ * The post list request: the newest first, or the posts whose title holds `search`.
+ *
+ * @param {string=} search Text typed in the picker.
+ * @return {string} Request path.
+ */
+const pickPath = ( search = '' ) =>
+	addQueryArgs( POSTS_PATH, search ? { ...PICK_ARGS, search } : PICK_ARGS );
+
+// A review already running: asked apart, as it may not be among the newest.
+const RUNNING_PATH = addQueryArgs( POSTS_PATH, {
+	...PICK_ARGS,
+	in_flight: 'review',
+	per_page: 1,
 } );
+
+/**
+ * A listed post as a picker option: the label is the decoded title exactly
+ * as the server matched it (the control filters on it, and shows titles
+ * starting with the typed text first, then titles containing it, each group
+ * newest first); the date and author ride along for the row only.
+ *
+ * @param {Object} item GET /posts item.
+ * @return {Object} Option.
+ */
+const toOption = ( item ) => ( {
+	value: String( item.post_id ),
+	label: item.title || __( '(no title)', 'postquality' ),
+	published: item.published_display || '',
+	author: item.author || '',
+} );
+
+/**
+ * The items of a list answer the picker may offer: published, with an edit
+ * link (POST /trigger-review refuses the others, bug 153). The server already
+ * filters; this stays as a guard.
+ *
+ * @param {Object|null} data GET /posts answer.
+ * @return {Object[]} Items.
+ */
+const pickable = ( data ) =>
+	( ( data && data.items ) || [] ).filter(
+		( item ) => item.wp_post_status === 'publish' && item.edit_link
+	);
+
+/**
+ * The second line of a choice: when it was published and by whom.
+ *
+ * @param {Object} option Picker option.
+ * @return {string} Translated line, '' without a date.
+ */
+function metaLine( option ) {
+	if ( ! option.published ) {
+		return '';
+	}
+	return option.author
+		? sprintf(
+				/* translators: 1: publication date; 2: author's display name */
+				__( 'Published %1$s by %2$s', 'postquality' ),
+				option.published,
+				option.author
+			)
+		: sprintf(
+				/* translators: %s: publication date */
+				__( 'Published %s', 'postquality' ),
+				option.published
+			);
+}
+
+/**
+ * One row of the list: the title shortened on one line (the whole title on
+ * hover), then the date and author in the muted style.
+ *
+ * @param {Object} props
+ * @param {Object} props.item Picker option.
+ * @return {Element} The row.
+ */
+function PickRow( { item } ) {
+	const meta = metaLine( item );
+	return (
+		<span
+			className="pqm-setup-pick-row"
+			title={ meta ? `${ item.label }\n${ meta }` : item.label }
+		>
+			<span className="pqm-setup-pick-title">{ item.label }</span>
+			{ meta && <span className="pqm-muted">{ meta }</span> }
+		</span>
+	);
+}
 
 /**
  * The give-up line: where the review went, where n8n must send the result
@@ -86,9 +187,17 @@ export default function FirstReview( {
 	urlStep,
 	onComplete,
 } ) {
+	// The options of the query last answered; `null` until the first load.
 	const [ posts, setPosts ] = useState( null );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ postId, setPostId ] = useState( 0 );
+	// The chosen post's option, kept so it stays offered when a search leaves it out.
+	const [ chosen, setChosen ] = useState( null );
+	// What the owner typed, the query `posts` answers, and the search state.
+	const [ typed, setTyped ] = useState( '' );
+	const [ shown, setShown ] = useState( '' );
+	const [ searching, setSearching ] = useState( false );
+	const [ searchFailed, setSearchFailed ] = useState( false );
 	// idle → starting → waiting → done | failed | gaveup
 	const [ phase, setPhase ] = useState( 'idle' );
 	const [ startError, setStartError ] = useState( '' );
@@ -98,26 +207,32 @@ export default function FirstReview( {
 		if ( ! connected ) {
 			return;
 		}
-		apiFetch( { path: PICK_PATH } ).then(
-			( data ) => {
-				// Only posts the viewer may edit: POST /trigger-review refuses the others (bug 153).
-				const published = ( data.items || [] ).filter(
-					( item ) =>
-						item.wp_post_status === 'publish' && item.edit_link
-				);
-				setPosts( published );
+		Promise.all( [
+			apiFetch( { path: pickPath() } ),
+			// A failed look for a running review is a failed load: Run must not
+			// start a second paid run beside one that may be in flight.
+			apiFetch( { path: RUNNING_PATH } ),
+		] ).then(
+			( [ data, running ] ) => {
+				const published = pickable( data );
+				setPosts( published.map( toOption ) );
 				// A review already running (started before the dialog was
 				// closed or left): pick its post and keep waiting, so Run
-				// stays off and no second paid run starts.
-				const inProgress = published.find( ( item ) =>
+				// stays off and no second paid run starts. It may not be
+				// among the newest.
+				const inProgress = pickable( running ).find( ( item ) =>
 					inFlight( item, 'review' )
 				);
 				if ( inProgress ) {
 					setPostId( inProgress.post_id );
+					setChosen( toOption( inProgress ) );
 					setPhase( 'waiting' );
 					return;
 				}
-				setPostId( published.length ? published[ 0 ].post_id : 0 );
+				if ( published.length ) {
+					setPostId( published[ 0 ].post_id );
+					setChosen( toOption( published[ 0 ] ) );
+				}
 			},
 			( err ) => {
 				setPosts( [] );
@@ -131,6 +246,43 @@ export default function FirstReview( {
 			}
 		);
 	}, [ connected ] );
+
+	// Typing: one search per pause; an answer that no longer matches the
+	// text is dropped. A failed search keeps the list and the chosen post.
+	const loaded = posts !== null;
+	useEffect( () => {
+		if ( ! loaded || typed === shown ) {
+			setSearching( false );
+			setSearchFailed( false );
+			return undefined;
+		}
+		let stale = false;
+		setSearching( true );
+		const timer = setTimeout( () => {
+			apiFetch( { path: pickPath( typed ) } ).then(
+				( data ) => {
+					if ( stale ) {
+						return;
+					}
+					setPosts( pickable( data ).map( toOption ) );
+					setShown( typed );
+					setSearchFailed( false );
+					setSearching( false );
+				},
+				() => {
+					if ( stale ) {
+						return;
+					}
+					setSearchFailed( true );
+					setSearching( false );
+				}
+			);
+		}, SEARCH_PAUSE );
+		return () => {
+			stale = true;
+			clearTimeout( timer );
+		};
+	}, [ loaded, typed, shown ] );
 
 	// The hook keeps the latest handlers, so onComplete never restarts the wait.
 	useReviewWait( postId, phase === 'waiting', {
@@ -178,7 +330,7 @@ export default function FirstReview( {
 		);
 	}
 
-	if ( posts.length === 0 ) {
+	if ( posts.length === 0 && shown === '' && typed === '' && ! chosen ) {
 		return (
 			<Notice status="warning" isDismissible={ false }>
 				{ __(
@@ -190,6 +342,50 @@ export default function FirstReview( {
 	}
 
 	const running = phase === 'starting' || phase === 'waiting';
+
+	// The results, plus the chosen post when the last search left it out;
+	// while a review runs no other post can be picked (the control has no
+	// `disabled` prop, only per-option ones).
+	const options = (
+		chosen && ! posts.some( ( o ) => o.value === chosen.value )
+			? [ ...posts, chosen ]
+			: posts
+	).map( ( o ) => ( running ? { ...o, disabled: true } : o ) );
+
+	// One status line for the picker: the first of these that applies.
+	let pickStatus = '';
+	if ( searching ) {
+		pickStatus = __( 'Searching…', 'postquality' );
+	} else if ( searchFailed ) {
+		pickStatus = __(
+			'The posts could not be loaded. Check your connection, then type again.',
+			'postquality'
+		);
+	} else if ( shown && posts.length === 0 ) {
+		pickStatus = sprintf(
+			/* translators: %s: the text typed in the post picker */
+			__( 'No published post matches “%s”.', 'postquality' ),
+			shown
+		);
+	} else if ( shown && posts.length >= PICK_SIZE ) {
+		pickStatus = sprintf(
+			/* translators: %d: how many matches the list shows, 20 */
+			__(
+				'Showing the %d newest matches. Type more of the title to narrow it down.',
+				'postquality'
+			),
+			PICK_SIZE
+		);
+	} else if ( ! shown && posts.length >= PICK_SIZE ) {
+		pickStatus = sprintf(
+			/* translators: %d: how many posts the list shows, 20 */
+			__(
+				'Showing the %d newest. Type part of a title to find any other post.',
+				'postquality'
+			),
+			PICK_SIZE
+		);
+	}
 
 	const run = () => {
 		setPhase( 'starting' );
@@ -205,20 +401,28 @@ export default function FirstReview( {
 		<>
 			<p>
 				{ __(
-					'Pick a published post and run its review. It usually takes a minute or two; this dialog waits for the score.',
+					'Pick a published post, or type part of its title to find it, and run its review. It usually takes a minute or two; this dialog waits for the score.',
 					'postquality'
 				) }
 			</p>
 			<div className="pqm-setup-run">
-				<SelectControl
+				<ComboboxControl
 					label={ __( 'Post', 'postquality' ) }
-					value={ String( postId ) }
-					options={ posts.map( ( item ) => ( {
-						value: String( item.post_id ),
-						label: item.title,
-					} ) ) }
-					onChange={ ( value ) => setPostId( Number( value ) ) }
-					disabled={ running }
+					value={ postId ? String( postId ) : null }
+					options={ options }
+					onChange={ ( value ) => {
+						const option = options.find(
+							( o ) => o.value === value
+						);
+						if ( running || ! option ) {
+							return;
+						}
+						setPostId( Number( value ) );
+						setChosen( option );
+					} }
+					onFilterValueChange={ setTyped }
+					allowReset={ false }
+					__experimentalRenderItem={ PickRow }
 					__nextHasNoMarginBottom
 				/>
 				<Button
@@ -230,6 +434,9 @@ export default function FirstReview( {
 					{ __( 'Run Review', 'postquality' ) }
 				</Button>
 			</div>
+			<p className="pqm-setup-help pqm-setup-pick-status" role="status">
+				{ pickStatus }
+			</p>
 
 			{ running && (
 				<p className="pqm-setup-waiting" role="status">

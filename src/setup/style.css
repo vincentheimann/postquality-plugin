@@ -144,3 +144,37 @@
 .pqm-setup:empty {
 	margin: 0;
 }
+
+/* Story 171: the post picker. A row keeps the title on one line (the whole
+   title is the row's tooltip), the highlighted row wraps it, and the list
+   shows about ten rows before it scrolls. */
+.pqm-setup-pick-row {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.pqm-setup-pick-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.components-form-token-field__suggestion.is-selected .pqm-setup-pick-title {
+	overflow: visible;
+	white-space: normal;
+}
+
+/* The picker's list (ComboboxControl renders it inline under the input): about ten two-line rows. */
+.pqm-setup-run .components-form-token-field__suggestions-list {
+	max-height: 440px;
+}
+
+.pqm-setup-pick-status {
+	margin: 0 0 12px;
+}
+
+.pqm-setup-pick-status:empty {
+	margin: 0;
+}
