@@ -59,12 +59,19 @@ function site_options(array $extra = []): array { return $extra + ['date_format'
    else's (get_post() below), so map_meta_cap() asks `read` for read_post and edit_others_posts + edit_published_posts
    for edit_post (WordPress 7.1.4; the full mapping and its line numbers: post-rights-harness.php). */
 function current_user_can($cap, ...$args) {
+    if ($cap === 'edit_post' && in_array((int) ($args[0] ?? 0), $GLOBALS['tw']['uneditable'] ?? [], true)) { return false; } // story 171: posts this viewer may not edit
     $map = ['read_post' => ['read'], 'edit_post' => ['edit_others_posts', 'edit_published_posts']];
     foreach ($map[$cap] ?? [$cap] as $need) {
         if (!in_array($need, $GLOBALS['tw']['caps'], true)) { return false; }
     }
     return true;
 }
+/* Story 171: the picker's helpers. WP's remove_accents() is approximated by a transliteration table; users come from tw.users. */
+function remove_accents($s) { return strtr($s, ['é' => 'e', 'è' => 'e', 'É' => 'E', 'à' => 'a', 'ü' => 'u']); }
+function _prime_post_caches($ids, $terms = true, $meta = true) { $GLOBALS['tw']['primed'][] = $ids; }
+function cache_users($ids) { $GLOBALS['tw']['cached_users'][] = $ids; }
+function get_userdata($id) { $u = $GLOBALS['tw']['users'][(int) $id] ?? null; return $u === null ? false : (object) ['display_name' => $u]; }
+function rest_sanitize_boolean($v) { return is_string($v) ? !in_array(strtolower($v), ['false', '0', ''], true) : (bool) $v; }
 function get_post($id) { return (object) ['ID' => (int) $id, 'post_author' => '1', 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => '']; }
 function apply_filters($tag, $value) { return $value; }
 function sanitize_title($title, $fallback_title = '', $context = 'save') { return strtolower((string) $title); } // WP's real arity
@@ -106,6 +113,7 @@ class PQM_Stub_WPDB {
     public $results_queue = []; // rows returned by successive get_results()
     public $var_queue = [];     // values returned by successive get_var()
     public $last_var_sql = '';
+    public function esc_like($t) { return addcslashes($t, '_%\\'); }
 
     public function prepare($sql, ...$args) {
         $this->prepared[] = ['sql' => $sql, 'args' => $args];
@@ -258,8 +266,8 @@ check('total 2, pages 1', $data['total'] === 2 && $data['pages'] === 1);
 check('counts reach the response after the in_flight query (ship 1, none 1)',
     $data['counts']['ship'] === 1 && $data['counts']['none'] === 1 && $data['counts']['all'] === 2);
 $item = $data['items'][0];
-check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153)',
-    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read']);
+check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153), published_display + author appended (story 171)',
+    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read', 'published_display', 'author']);
 check('can_read: a published, unprotected post reads for a viewer holding read (bug 153)', $item['can_read'] === true && $data['items'][1]['can_read'] === true);
 check('item carries post_id/title/edit_link/latest_* /commands',
     $item['post_id'] === 7
@@ -883,6 +891,118 @@ $GLOBALS['tw']['options'] = site_options();
 $activator = file_get_contents(dirname(__DIR__, 2) . '/postquality/includes/class-pqm-activator.php');
 check('uninstall deletes postquality_feedback_dismissed for all users (static)',
     str_contains($activator, "'postquality_feedback_dismissed'") && str_contains($activator, 'delete_metadata( \'user\', 0, $new, \'\', true );')); // story 91: every mapped meta key, new and old
+
+
+/* ─── The first-review picker (story 171) ─────────────────────────────── */
+
+/** A listed row with an author and a GMT publication date; the title is stored as WordPress stores it (entities). */
+function pick_row(string $id, string $title, string $author = '5', string $date = '2026-12-01 08:30:00'): array {
+    return ['post_id' => $id, 'title' => $title, 'slug' => "p$id", 'post_author' => $author, 'post_date_gmt' => $date, 'post_type' => 'post', 'wp_post_status' => 'publish',
+            'latest_score' => null, 'latest_status' => null, 'latest_reviewed' => null, 'latest_command' => null];
+}
+/** One list request answering the given batches of rows, one per items query (each followed by nothing else: no commands for an empty list). */
+function pick_request(array $params, array $batches, array $users = [5 => 'Ada'], array $uneditable = []): array {
+    $queue = [];
+    foreach ($batches as $rows) { $queue[] = $rows; }
+    $GLOBALS['tw']['users'] = $users;
+    $GLOBALS['tw']['uneditable'] = $uneditable;
+    $GLOBALS['tw']['primed'] = [];
+    $GLOBALS['tw']['cached_users'] = [];
+    $wpdb = fresh_wpdb($queue, array_map('count', $batches));
+    $data = PostQuality_REST_API::list_posts_callback(new WP_REST_Request($params))->get_data();
+    return [$data, $wpdb];
+}
+$GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'read', 'edit_others_posts', 'edit_published_posts']; // edit_post's map in current_user_can() above
+
+echo "Picker args: declared by type only\n";
+foreach (['search' => 'string', 'post_status' => 'string', 'in_flight' => 'string', 'editable' => 'boolean'] as $arg => $type) {
+    check("$arg: optional $type, no sanitize_callback (lessons 2026-10-05)",
+        ($routes[$ns . '/posts']['args'][$arg] ?? null) === ['required' => false, 'type' => $type]);
+}
+
+echo "Picker A: a request naming no new arg\n";
+$wpdb = list_with([]);
+$limit = limit_args($wpdb);
+check('A: no search / status / in-flight fragment in the items or count SQL; order, paging as before',
+    $limit !== null && $limit['args'] === [20, 0] && strpos($limit['sql'], 'ORDER BY latest_reviewed DESC') !== false
+    && strpos($limit['sql'], 'post_title LIKE') === false && strpos($limit['sql'], "p.post_status = 'publish'") === false
+    && strpos($limit['sql'], "r1.command = %s") === false && strpos($wpdb->last_var_sql, 'LIKE') === false);
+check('A: the items query selects the author and the GMT date', strpos($limit['sql'], 'p.post_author') !== false && strpos($limit['sql'], 'p.post_date_gmt') !== false);
+[$data] = pick_request([], [[pick_row('7', 'A &amp; B &#039;quoted&#039;')]]);
+check('A: the title is decoded (&amp; → &, &#039; → \')', $data['items'][0]['title'] === "A & B 'quoted'");
+check('A: published_display in the site date format, no time; author the display name',
+    $data['items'][0]['published_display'] === '2026-12-01' && $data['items'][0]['author'] === 'Ada');
+check('A: total, pages and key order unchanged', $data['total'] === 1 && $data['pages'] === 1 && array_keys($data) === ['items', 'total', 'pages', 'counts', 'viewer', 'yoast_active']);
+check('A: counts stay the filter-independent facets (all zero on this stub) and viewer is the unfiltered block',
+    $data['counts'] === ['all' => 0, 'ship' => 0, 'needs_revision' => 0, 'major_revision' => 0, 'error' => 0, 'none' => 0]
+    && $data['viewer'] === viewer_block());
+
+echo "Picker B: the picker's list\n";
+[$data, $wpdb] = pick_request(['post_status' => 'publish', 'orderby' => 'date', 'order' => 'desc', 'editable' => '1', 'per_page' => 20],
+    [[pick_row('7', 'One'), pick_row('8', 'Two')]], [5 => 'Ada'], [8]);
+$limit = limit_args($wpdb);
+check('B: published only, p.post_date DESC, p.ID DESC',
+    strpos($limit['sql'], "p.post_status = 'publish'") !== false && strpos($limit['sql'], 'ORDER BY p.post_date DESC, p.ID DESC') !== false);
+check('B: batches of 100 from page 1 (offset 0), the rights filter keeps post 7 only', $limit['args'] === [100, 0] && array_column($data['items'], 'post_id') === [7]);
+check('B: total = items returned, pages 1', $data['total'] === 1 && $data['pages'] === 1);
+check('B: a batched request runs no COUNT(*) query', $wpdb->last_var_sql === '');
+check('B: the batch primed the post caches once, the authors were cached', $GLOBALS['tw']['primed'] === [[7, 8]] && $GLOBALS['tw']['cached_users'] === [[5]]);
+[$data, $wpdb] = pick_request(['editable' => true, 'page' => 2, 'per_page' => 20], [[pick_row('7', 'One')]]);
+check('B: page 2 with editable answers as page 1 (offset 0, page 1 only, pages 1)', limit_args($wpdb)['args'] === [100, 0] && array_column($data['items'], 'post_id') === [7] && $data['pages'] === 1);
+[, $wpdb] = pick_request(['search' => 'one', 'page' => 3], [[]]);
+check('B: page 3 with search answers as page 1 (offset 0)', limit_args($wpdb)['args'] === [100, 0]);
+[, $wpdb] = pick_request(['orderby' => 'date', 'order' => 'asc'], [[]]);
+check('B: orderby=date asc → p.post_date ASC, p.ID ASC', strpos(limit_args($wpdb)['sql'], 'ORDER BY p.post_date ASC, p.ID ASC') !== false);
+
+echo "Picker C: the search\n";
+[$data, $wpdb] = pick_request(['search' => '&'], [[pick_row('1', 'A &amp; B'), pick_row('2', 'Plain')]]);
+check('C: "&" finds the stored "A &amp; B" (title as shown), not "Plain"; no SQL prefilter (nothing without an entity char)',
+    array_column($data['items'], 'post_id') === [1] && prepared_with($wpdb, 'post_title LIKE %s') === null);
+[$data, $wpdb] = pick_request(['search' => 'amp'], [[pick_row('1', 'A &amp; B'), pick_row('2', 'Sample')]]);
+check('C: "amp" does not find "A &amp; B" (stored markup) but finds "Sample"; the LIKE prefilter is prepared',
+    array_column($data['items'], 'post_id') === [2] && prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['%amp%']);
+[$data] = pick_request(['search' => 'ECOLE'], [[pick_row('1', 'Une école d’été'), pick_row('2', 'Other')]]);
+check('C: case and accents ignored ("ECOLE" finds "école")', array_column($data['items'], 'post_id') === [1]);
+[, $wpdb] = pick_request(['search' => '100%_x'], [[]]);
+check('C: % and _ escaped in the LIKE term', prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['%100\%\_x%']);
+[, $wpdb] = pick_request(['search' => "Tom's & a longest run"], [[]]);
+check('C: the prefilter is the longest run without & < > " \'', prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['% a longest run%']);
+[, $wpdb] = pick_request(['search' => str_repeat('a', 300)], [[]]);
+check('C: the term is capped at 200 characters', strlen(prepared_with($wpdb, 'post_title LIKE %s')['args'][0]) === 202);
+
+/** How many item batches were read (prepare()s carrying LIMIT). */
+function batch_reads(PQM_Stub_WPDB $wpdb): int { return count(array_filter($wpdb->prepared, fn($p) => strpos($p['sql'], 'LIMIT %d OFFSET %d') !== false)); }
+[$data] = pick_request(['search' => 'a < b'], [[pick_row('1', 'a &lt; b'), pick_row('2', 'other')]]);
+check('C: "a < b" finds the stored "a &lt; b" (the lone < is not encoded)', array_column($data['items'], 'post_id') === [1]);
+[, $wpdb] = pick_request(['search' => '100%ab'], [[]]);
+check('C: "100%ab" is searched as typed (the % is escaped, nothing stripped)', prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['%100\%ab%']);
+[, $wpdb] = pick_request(['search' => "  a \n\t b  "], [[]]);
+check('C: line breaks, tabs and runs of spaces collapse to one space, the ends are trimmed', prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['%a b%']);
+
+echo "Picker D: rights applied before paging\n";
+$rows150a = []; $rows150b = [];
+for ($i = 1; $i <= 100; $i++) { $rows150a[] = pick_row((string) $i, "Post $i"); }
+for ($i = 101; $i <= 150; $i++) { $rows150b[] = pick_row((string) $i, "Post $i"); }
+[$data, $wpdb] = pick_request(['editable' => true, 'per_page' => 20], [$rows150a, $rows150b], [5 => 'Ada'], range(1, 149));
+check('D: 150 matches, the viewer edits only the last: it is offered, after two batches of 100',
+    array_column($data['items'], 'post_id') === [150] && batch_reads($wpdb) === 2 && $data['total'] === 1);
+[$data, $wpdb] = pick_request(['editable' => true, 'per_page' => 20], [$rows150a, $rows150b], [5 => 'Ada'], range(1, 150));
+check('D: none editable → empty items, total 0, every row read', $data['items'] === [] && $data['total'] === 0 && batch_reads($wpdb) === 2);
+[$data, $wpdb] = pick_request(['editable' => true, 'per_page' => 20], [$rows150a]);
+check('D: per_page 20 stops the reading after the first batch', count($data['items']) === 20 && batch_reads($wpdb) === 1);
+
+echo "Picker E: a running review\n";
+[, $wpdb] = pick_request(['in_flight' => 'review'], [[]]);
+$p = prepared_with($wpdb, "r1.command = %s");
+check("E: in_flight=review → p.ID IN (latest row per post+command is 'processing' for review), command prepared",
+    $p !== null && $p['args'] === ['review'] && strpos($p['sql'], 'MAX(id) AS max_id') !== false && strpos($p['sql'], "r1.status = 'processing'") !== false);
+[, $wpdb] = pick_request(['in_flight' => 'bogus'], [[]]);
+check('E: an unknown command is ignored (only registry keys)', prepared_with($wpdb, 'r1.command = %s') === null);
+
+echo "Picker F: items\n";
+[$data] = pick_request([], [[pick_row('1', ''), pick_row('2', '<b>x</b>', '99'), pick_row('3', 'Zed', '0')]]);
+check('F: an empty title stays empty (the picker words the fallback); markup stays as text', $data['items'][0]['title'] === '' && $data['items'][1]['title'] === '<b>x</b>');
+check('F: a deleted or absent author reads "" ', $data['items'][1]['author'] === '' && $data['items'][2]['author'] === '');
 
 /* ─── Yoast column and Pending marker (story 5.10) ───────────────────── */
 

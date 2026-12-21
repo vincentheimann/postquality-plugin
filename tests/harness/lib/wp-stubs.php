@@ -97,6 +97,13 @@ if (!function_exists('esc_url_raw')) { function esc_url_raw($s) { return trim((s
 if (!function_exists('wp_kses')) { function wp_kses($s, $allowed_html = [], $allowed_protocols = []) { return (string) $s; } }
 
 /* ─── Sanitizing + helpers ───────────────────────────────────────────── */
+/* Story 171: the posts list's picker helpers; a harness that tests them defines its own first. */
+if (!function_exists('wp_check_invalid_utf8')) { function wp_check_invalid_utf8($s, $strip = false) { return preg_match('//u', $s) ? $s : ''; } }
+if (!function_exists('rest_sanitize_boolean')) { function rest_sanitize_boolean($v) { return is_string($v) ? !in_array(strtolower($v), ['false', '0', ''], true) : (bool) $v; } }
+if (!function_exists('remove_accents')) { function remove_accents($s) { return $s; } }
+if (!function_exists('_prime_post_caches')) { function _prime_post_caches($ids, $terms = true, $meta = true) {} }
+if (!function_exists('cache_users')) { function cache_users($ids) {} }
+if (!function_exists('get_userdata')) { function get_userdata($id) { return false; } }
 if (!function_exists('sanitize_text_field')) { function sanitize_text_field($s) { return trim(strip_tags((string) $s)); } }
 if (!function_exists('sanitize_textarea_field')) { function sanitize_textarea_field($s) { return trim(strip_tags((string) $s)); } }
 if (!function_exists('sanitize_key')) { function sanitize_key($s) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $s)); } }

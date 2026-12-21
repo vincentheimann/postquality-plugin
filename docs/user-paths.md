@@ -46,6 +46,7 @@ Run a review on one post from the Post Reviews page; see the score on four pilla
 - **CV:** async trigger (UI never blocks), stored result, score + issues + suggested edits visible.
 - **CV (story 36, owner-verified 2026-10-07):** the setup guide's last step runs the first review on a published post from the dialog, waits for the score, then marks the setup complete and offers the Blog Profile and scheduled reviews (the step can be skipped since story 172, which also completes the setup); the dashboard shows a "Run your first review" CTA until the first result lands.
 - **CV (story 172):** the first-review step can be skipped once a production URL is saved: Skip completes the setup (the step shows "skipped", not done), the guide's last screen offers "Run your first review" until a scored review exists, and the n8n Workflow page's button stays; a scored review anywhere marks the step done.
+- **CV (story 171):** the first-review picker opens on the newest published post and finds any published post by a title search on the server; each choice shows its title, publication date and author, and titles read as written (entities decoded once, in `GET /posts`). Awaiting the owner's Local walk.
 - **UV:** time to first review is not measured (UV1 telemetry).
 - **Signal:** time from activation to first stored review. A skipped setup is complete without a first result (story 172), so activations that reach a first result are counted from stored results, not from setup completion.
 

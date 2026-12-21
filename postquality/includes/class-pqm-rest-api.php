@@ -922,6 +922,23 @@ class PostQuality_REST_API {
                 'required'          => false,
                 'type'              => 'integer',
             ],
+            // Story 171, the first-review picker: type only, sanitized in the callback.
+            'search' => [
+                'required'          => false,
+                'type'              => 'string',
+            ],
+            'post_status' => [
+                'required'          => false,
+                'type'              => 'string',
+            ],
+            'in_flight' => [
+                'required'          => false,
+                'type'              => 'string',
+            ],
+            'editable' => [
+                'required'          => false,
+                'type'              => 'boolean',
+            ],
         ];
     }
 
@@ -952,6 +969,25 @@ class PostQuality_REST_API {
         $value = get_post_meta( $post_id, $key, true );
 
         return '' === $value ? null : (int) $value;
+    }
+
+    /** A stored title as written: entities decoded once, no typographic change (story 171; never get_the_title()). */
+    private static function decode_title( string $title ): string {
+        return html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+    }
+
+    /** A title folded for the search: accents removed, lower case. */
+    private static function fold_title( string $title ): string {
+        $title = remove_accents( $title );
+
+        return function_exists( 'mb_strtolower' ) ? mb_strtolower( $title, 'UTF-8' ) : strtolower( $title );
+    }
+
+    /** The author's display name; '' when the user no longer exists. */
+    private static function author_name( int $user_id ): string {
+        $user = $user_id > 0 ? get_userdata( $user_id ) : false;
+
+        return $user ? (string) $user->display_name : '';
     }
 
     /**
@@ -987,6 +1023,22 @@ class PostQuality_REST_API {
      * this viewer); `edit_link` is already null when the viewer cannot edit
      * the post, which POST /trigger-review now requires. The rows and counts
      * stay every listable post's.
+     *
+     * Story 171 (the first-review picker): `orderby=date` (newest first with
+     * `order=desc`), `post_status=publish` (published only), `search` (the
+     * decoded title holds the text, case and accents ignored), `in_flight`
+     * (a command: only posts whose latest row of it is `processing`) and
+     * `editable` (only posts the viewer may edit). A request naming none of
+     * `search` / `editable` pages in SQL as before. With either, the rows
+     * are read in batches of 100 and kept in PHP until `per_page` fill, then
+     * `total` is the count returned and `pages` is 1: rights come from
+     * map_meta_cap() and "as written" needs the decoded title, so neither
+     * fits SQL. Ceiling: a viewer who may edit few of many matching posts
+     * costs one batch per 100 matching rows. Every item gains `published_display`
+     * (the site's date format), `author` (display name, '' when gone), and its
+     * `title` is the stored title decoded once.
+     * A search made only of `& < > " '` has no SQL prefilter and reads every
+     * listable post until the page is full.
      */
     public static function list_posts_callback( WP_REST_Request $request ): WP_REST_Response {
         $per_page = absint( $request->get_param( 'per_page' ) );
@@ -995,7 +1047,7 @@ class PostQuality_REST_API {
         $page = max( 1, absint( $request->get_param( 'page' ) ) );
 
         $orderby = sanitize_key( (string) $request->get_param( 'orderby' ) );
-        if ( ! in_array( $orderby, [ 'score', 'reviewed_at', 'title', 'status', 'priority' ], true ) ) {
+        if ( ! in_array( $orderby, [ 'score', 'reviewed_at', 'title', 'status', 'priority', 'date' ], true ) ) {
             $orderby = 'reviewed_at';
         }
 
@@ -1007,17 +1059,76 @@ class PostQuality_REST_API {
             $status = '';
         }
 
-        $result = PostQuality_DB::get_all_posts_with_scores( [
-            'per_page'  => $per_page,
-            'page'      => $page,
-            'orderby'   => $orderby,
-            'order'     => $order,
-            'status'    => $status,
-            'min_score' => self::score_bound( $request->get_param( 'min_score' ) ),
-            'max_score' => self::score_bound( $request->get_param( 'max_score' ) ),
-            'filter'    => $filter,
-            'post_id'   => absint( $request->get_param( 'post_id' ) ),
-        ] );
+        // Story 171: the picker's args, sanitized here (type only in the schema).
+        // Not sanitize_text_field(): it encodes a lone "<" and strips %xx, while titles are compared decoded.
+        // The value is only prepare()d and compared in PHP.
+        $search = trim( preg_replace( '/\s+/u', ' ', wp_check_invalid_utf8( (string) $request->get_param( 'search' ) ) ) ?? '' );
+        $search = function_exists( 'mb_substr' ) ? mb_substr( $search, 0, 200 ) : substr( $search, 0, 200 );
+        // The SQL prefilter: the longest run without a character WordPress stores as an entity.
+        $prefilter = '';
+        foreach ( preg_split( '/[&<>"\']/u', $search ) ?: [] as $run ) {
+            if ( strlen( $run ) > strlen( $prefilter ) ) {
+                $prefilter = $run;
+            }
+        }
+        $post_status = 'publish' === sanitize_key( (string) $request->get_param( 'post_status' ) ) ? 'publish' : '';
+        $in_flight_cmd = sanitize_key( (string) $request->get_param( 'in_flight' ) );
+        if ( ! array_key_exists( $in_flight_cmd, PostQuality_Features::registry() ) ) {
+            $in_flight_cmd = '';
+        }
+        $editable = rest_sanitize_boolean( $request->get_param( 'editable' ) );
+
+        $query = [
+            'per_page'    => $per_page,
+            'page'        => $page,
+            'orderby'     => $orderby,
+            'order'       => $order,
+            'status'      => $status,
+            'min_score'   => self::score_bound( $request->get_param( 'min_score' ) ),
+            'max_score'   => self::score_bound( $request->get_param( 'max_score' ) ),
+            'filter'      => $filter,
+            'post_id'     => absint( $request->get_param( 'post_id' ) ),
+            'search'      => $prefilter,
+            'post_status' => $post_status,
+            'in_flight'   => $in_flight_cmd,
+        ];
+
+        if ( '' === $search && ! $editable ) {
+            $result = PostQuality_DB::get_all_posts_with_scores( $query );
+        } else {
+            // Batches of 100 until per_page rows are kept or the rows end.
+            $kept           = [];
+            $batch_page     = 1;
+            $query['count'] = false; // no COUNT(*) per batch: total is what is kept
+            $needle     = '' === $search ? '' : self::fold_title( $search );
+            do {
+                $batch = PostQuality_DB::get_all_posts_with_scores( [ 'per_page' => 100, 'page' => $batch_page ] + $query );
+                $rows  = $batch['items'];
+                if ( $rows ) {
+                    _prime_post_caches( array_map( 'intval', array_column( $rows, 'post_id' ) ), false, false );
+                }
+                foreach ( $rows as $row ) {
+                    if ( '' !== $needle && ! str_contains( self::fold_title( self::decode_title( (string) $row['title'] ) ), $needle ) ) {
+                        continue;
+                    }
+                    if ( $editable && ! current_user_can( 'edit_post', (int) $row['post_id'] ) ) {
+                        continue;
+                    }
+                    $kept[] = $row;
+                    if ( count( $kept ) >= $per_page ) {
+                        break 2;
+                    }
+                }
+                ++$batch_page;
+            } while ( count( $rows ) === 100 );
+
+            $result = [ 'items' => $kept, 'total' => count( $kept ), 'pages' => 1 ];
+        }
+
+        $author_ids = array_values( array_unique( array_filter( array_map( 'intval', array_column( $result['items'], 'post_author' ) ) ) ) );
+        if ( $author_ids ) {
+            cache_users( $author_ids );
+        }
 
         $post_ids  = array_map( 'intval', array_column( $result['items'], 'post_id' ) );
         $commands  = PostQuality_DB::get_commands_for_posts( $post_ids );
@@ -1039,7 +1150,7 @@ class PostQuality_REST_API {
 
             $items[] = [
                 'post_id'                 => $post_id,
-                'title'                   => (string) $row['title'],
+                'title'                   => self::decode_title( (string) $row['title'] ),
                 'edit_link'               => get_edit_post_link( $post_id, 'raw' ),
                 'latest_score'            => $scored ? (int) $row['latest_score'] : null,
                 'latest_status'           => $latest,
@@ -1057,6 +1168,9 @@ class PostQuality_REST_API {
                 // Bug 153: whether GET /reviews/{id} answers this viewer, so
                 // the pages offer Details only then (Run follows edit_link).
                 'can_read'                => self::can_read_content( $post_id ),
+                // Story 171: the picker's second line.
+                'published_display'       => self::display_date( (string) ( $row['post_date_gmt'] ?? '' ), false ),
+                'author'                  => self::author_name( (int) ( $row['post_author'] ?? 0 ) ),
             ];
         }
 
