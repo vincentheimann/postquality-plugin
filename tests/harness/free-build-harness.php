@@ -614,11 +614,17 @@ check('the manual path: "Setting up by hand." with the choice sentence, Set up b
     && $workflow_file !== '' && substr_count($workflow_html, 'button-primary') === 1 && str_contains($workflow_file, 'button button-primary pqm-save-webhook'));
 preg_match_all('/<span class="pqm-copy-label">([^<]+)<\/span>\s*<span class="pqm-copy-controls">\s*<input type="text" class="regular-text code pqm-copy-field" value="([^"]*)"/', $workflow_file, $rows, PREG_SET_ORDER);
 check('Workflow File (entry 2): the four steps, two credentials, the two Claude nodes, no WordPress credential',
-    substr_count($workflow_file, '<li>') === 4 && substr_count($workflow_file, '<div class="pqm-workflow-credential">') === 2
+    preg_match_all('/<li>\s*<h3>/', $workflow_file) === 4 && substr_count($workflow_file, '<div class="pqm-workflow-credential">') === 2
     && str_contains($workflow_file, 'Type: Header Auth. Goes in the two Claude nodes.')
     && str_contains($workflow_file, 'Then double-click the Webhook Trigger and pick the webhook credential, even if one is already set. Last, open each node — the Webhook Trigger and the two Claude nodes — and check the credential name.')
     && str_contains($workflow_file, 'Pick <strong>PostQuality webhook - example.com</strong> in the Webhook Trigger and <strong>Anthropic - example.com</strong> in the two Claude nodes.')
     && !str_contains($workflow_file, 'WordPress - ') && !str_contains($workflow_file, 'profile.php') && !str_contains($workflow_file, 'six Claude'));
+check('... Anthropic key help (story 170): the sentence, the Claude Console link in a new tab, the four choices in order',
+    str_contains($workflow_file, 'Value: your Anthropic API key. Create one on the <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noreferrer">API keys page of the Claude Console</a>. In the Create key dialog:')
+    && preg_match('/<ul class="pqm-key-choices">(.*?)<\/ul>/s', $workflow_file, $km) === 1
+    && preg_match_all('/<li>(.*?)<\/li>/s', $km[1], $lm) === 4
+    && str_starts_with($lm[1][0], 'If it first offers') && str_starts_with($lm[1][1], 'Scope:')
+    && str_starts_with($lm[1][2], 'Expires:') && str_starts_with($lm[1][3], 'Linked account:'));
 check('... Copy rows: the webhook and Anthropic credentials\' values (story 111: no import URL row)',
     array_map(static fn($r) => $r[1], $rows) === ['Credential name', 'Name', 'Value', 'Credential name', 'Name']
     && $rows[0][2] === 'PostQuality webhook - example.com' && $rows[3][2] === 'Anthropic - example.com' && $rows[4][2] === 'x-api-key');

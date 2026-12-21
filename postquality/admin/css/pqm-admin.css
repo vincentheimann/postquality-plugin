@@ -125,3 +125,9 @@
 .pqm-copy-field { flex: 1; min-width: 16em; } /* min-width carried over from the removed setup copy-value rules (entry 6.6 done chore). */
 /* Kept rendered when empty: a hidden live region can drop its first announcement. */
 .pqm-copy-feedback:empty { margin: 0; }
+
+/* Story 170: the Console's Create key choices, in the setup dialog and the by-hand steps. */
+.pqm-key-choices {
+	list-style: disc;
+	margin: 4px 0 0 18px;
+}
