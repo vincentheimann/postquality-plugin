@@ -23,7 +23,7 @@ Contract details, by the workflow version that introduced them:
   each failure (empty post, model API error, unparseable agent output, failed rewrite
   save, command without a branch) into an item with `error: true` and a plain
   `message` naming what failed. `POST Result to WordPress` sends
-  `error_message: $json.error ? ($json.message || 'The workflow could not complete this command. Check the execution log in n8n.') : ''`;
+  `error_message: $json.error ? ($json.message || 'The workflow could not complete this command. Run it again.') : ''`;
   the plugin stores a non-empty one as a review with status `error` and the kit shows
   "Could not complete". Boundary: only failures with a post and a command the plugin
   accepts reach `/save-review`. A Parse Input rejection of a missing `command`/`post_id`

@@ -538,4 +538,34 @@ $out = run_code('Error Fallback', $foo);
 check('Pro, foo: Error Fallback names the command', $out['message'] === 'This workflow has no step for the "foo" command.');
 check('Free: a held command stays an item with error false', parsed_input('review', [], $free_nodes)['error'] === false);
 
+/* ─── Bug 165: an unscored metric reads "—", and a failure without details no longer points at n8n's log ── */
+$fallback_165 = 'The workflow could not complete this command. Run it again.';
+foreach ($variants as $variant => $t) {
+    $nodes = [];
+    foreach ($t['nodes'] as $n) {
+        $nodes[$n['name']] = $n;
+    }
+    $report = function (int $seo, int $read) use ($nodes, $hook): string {
+        return run_code('Format Score', parsed_input('score', ['notification_url' => $hook, 'seo_score' => $seo, 'readability_score' => $read], $nodes), [], $nodes)['chat_message'];
+    };
+    $both = $report(0, 0);
+    check("Bug 165 ($variant): both unscored, the cells read \"—\" and no \"N/A\"",
+        str_contains($both, "| 🔍 Yoast SEO | — | ⚪ Not yet scored |") && str_contains($both, "| 📖 Readability | — | ⚪ Not yet scored |") && !str_contains($both, 'N/A'));
+    $one = $report(72, 0);
+    check("Bug 165 ($variant): one scored, 7.2/10 Good and Readability \"—\"",
+        str_contains($one, "| 🔍 Yoast SEO | 7.2/10 | 🟢 Good |") && str_contains($one, "| 📖 Readability | — | ⚪ Not yet scored |") && !str_contains($one, 'N/A'));
+    $bands = $report(55, 40);
+    check("Bug 165 ($variant): bands unchanged, 5.5/10 Needs improvement and 4.0/10 Needs work",
+        str_contains($bands, "| 🔍 Yoast SEO | 5.5/10 | 🟠 Needs improvement |") && str_contains($bands, "| 📖 Readability | 4.0/10 | 🔴 Needs work |"));
+    $base = parsed_input('review', ['notification_url' => $hook], $nodes);
+    foreach (['absent' => ['error' => true] + array_diff_key($base, ['message' => 1]), 'empty' => ['error' => true, 'message' => ''] + $base] as $label => $item) {
+        $body = post_body($item, $nodes);
+        check("Bug 165 ($variant): failure with message $label, error_message is the new sentence, no \"execution log\"",
+            $body['error_message'] === $fallback_165 && !str_contains($body['error_message'], 'execution log'));
+    }
+    check("Bug 165 ($variant): failure with a message keeps it; success sends ''",
+        post_body(['error' => true, 'message' => 'Post not found.'] + $base, $nodes)['error_message'] === 'Post not found.'
+        && post_body(['error' => false] + $base, $nodes)['error_message'] === '');
+}
+
 harness_exit();
