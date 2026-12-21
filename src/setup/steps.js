@@ -356,24 +356,52 @@ function Provision( { state, onProvisioned, onConnected } ) {
 					{ __( 'Set up the workflow', 'postquality' ) }
 				</Button>
 				{ /* Bug 115: the help line follows the button, so the button meets the input's bottom. */ }
-				<p id="pqm-setup-key-help" className="pqm-setup-help">
-					{ createInterpolateElement(
-						__(
-							'Create one on the <a>API keys page of the Anthropic Console</a>.',
-							'postquality'
-						),
-						{
-							a: (
-								// eslint-disable-next-line jsx-a11y/anchor-has-content -- content comes from the translated string.
-								<a
-									href="https://platform.claude.com/settings/keys"
-									target="_blank"
-									rel="noreferrer"
-								/>
+				<div id="pqm-setup-key-help" className="pqm-setup-help">
+					<p>
+						{ createInterpolateElement(
+							__(
+								'Create one on the <a>API keys page of the Claude Console</a>. In the Create key dialog:',
+								'postquality'
 							),
-						}
-					) }
-				</p>
+							{
+								a: (
+									// eslint-disable-next-line jsx-a11y/anchor-has-content -- content comes from the translated string.
+									<a
+										href="https://platform.claude.com/keys/api-keys"
+										target="_blank"
+										rel="noreferrer"
+									/>
+								),
+							}
+						) }
+					</p>
+					<ul className="pqm-key-choices">
+						<li>
+							{ __(
+								'If it first offers other ways to connect, click "Somewhere else".',
+								'postquality'
+							) }
+						</li>
+						<li>
+							{ __(
+								'Scope: one workspace, not Organization. The workflow cannot use a key scoped to Organization.',
+								'postquality'
+							) }
+						</li>
+						<li>
+							{ __(
+								'Expires: cannot be changed later, and reviews stop when the key expires.',
+								'postquality'
+							) }
+						</li>
+						<li>
+							{ __(
+								'Linked account: a key linked to you stops working if you leave the organization. For a site a team runs, an organization admin can link it to a service account. Avoid "Not linked".',
+								'postquality'
+							) }
+						</li>
+					</ul>
+				</div>
 				{ state.application_password_user && (
 					// Pro (bug 73): whose Application Password the setup creates, and that it is revoked with the setup.
 					<p className="pqm-muted">

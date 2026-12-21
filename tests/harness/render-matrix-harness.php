@@ -601,8 +601,14 @@ check('... 4b (Pro, state Set up): one warning line right under the status block
 $GLOBALS['tw_app_passwords'] = false;
 check('... not in another state (not set up): the line is state 4\'s', !str_contains($render_workflow(['n8n_webhook_url' => '', 'webhook_token' => 'tok-35']), 'Rewrite stays off'));
 $GLOBALS['tw_app_passwords'] = true;
-check('Anthropic key: links to the API keys page of the Anthropic Console, as the dialog names it',
-    str_contains($section, 'Value: your Anthropic API key. Create one on the <a href="https://platform.claude.com/settings/keys">API keys page of the Anthropic Console</a>.'));
+check('Anthropic key: links to the API keys page of the Claude Console in a new tab, as the dialog names it',
+    str_contains($section, 'Value: your Anthropic API key. Create one on the <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noreferrer">API keys page of the Claude Console</a>. In the Create key dialog:'));
+$key_items = preg_match('/<ul class="pqm-key-choices">(.*?)<\/ul>/s', $section, $km) ? array_map(static fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('/<li>(.*?)<\/li>/s', $km[1], $lm) ? $lm[1] : [])) : [];
+$steps_js = (string) file_get_contents(__DIR__ . '/../../src/setup/steps.js');
+check('Anthropic key: the four Create key choices follow, in order, and each is worded exactly as in the dialog (src/setup/steps.js)',
+    count($key_items) === 4 && str_starts_with($key_items[0], 'If it first offers') && str_starts_with($key_items[1], 'Scope:')
+    && str_starts_with($key_items[2], 'Expires:') && str_starts_with($key_items[3], 'Linked account:')
+    && !array_filter($key_items, static fn($t) => !str_contains($steps_js, $t)));
 $n8n_link = static fn(string $s): ?string => preg_match('/then in <a href="([^"]+)">your n8n<\/a> open a new, empty workflow/', $s, $m) ? $m[1] : null;
 check('n8n link: only the webhook URL saved → its origin', $n8n_link($section) === 'https://n8n.example');
 $with_base = $section_of($render_workflow([], [PostQuality_N8n::OPTION => ['base_url' => 'https://n8n.owner.example:8443', 'api_key' => 'n8n-key-SECRET-42', 'probe' => null]]));

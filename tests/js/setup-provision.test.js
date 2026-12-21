@@ -527,13 +527,29 @@ describe( 'Setup dialog n8n steps (entry 6)', () => {
 		const help = document.getElementById(
 			field( 'Anthropic API key' ).getAttribute( 'aria-describedby' )
 		);
-		expect( help.textContent ).toBe(
-			'Create one on the API keys page of the Anthropic Console.'
+		expect( help.firstElementChild.textContent ).toBe(
+			'Create one on the API keys page of the Claude Console. In the Create key dialog:'
 		);
+		const link = help.querySelector( 'a' );
+		expect( link.textContent ).toBe(
+			'API keys page of the Claude Console'
+		);
+		expect( link.getAttribute( 'href' ) ).toBe(
+			'https://platform.claude.com/keys/api-keys'
+		);
+		expect( link.getAttribute( 'target' ) ).toBe( '_blank' );
+		expect(
+			[ ...help.querySelectorAll( 'li' ) ].map( ( li ) => li.textContent )
+		).toEqual( [
+			'If it first offers other ways to connect, click "Somewhere else".',
+			'Scope: one workspace, not Organization. The workflow cannot use a key scoped to Organization.',
+			'Expires: cannot be changed later, and reviews stop when the key expires.',
+			'Linked account: a key linked to you stops working if you leave the organization. For a site a team runs, an organization admin can link it to a service account. Avoid "Not linked".',
+		] );
 		expect( [ ...form.children ].map( ( el ) => el.tagName ) ).toEqual( [
 			'INPUT',
 			'BUTTON',
-			'P',
+			'DIV',
 			'P',
 		] );
 		expect( form.children[ 2 ] ).toBe( help );
@@ -565,7 +581,7 @@ describe( 'Setup dialog n8n steps (entry 6)', () => {
 				reject: {
 					code: 'pqm_provider_key_invalid',
 					message:
-						'Anthropic refused this API key. Copy it again from the Anthropic Console under API Keys. Nothing was created in n8n.',
+						'Anthropic refused this API key. Copy it again from the Claude Console under API keys. Nothing was created in n8n.',
 					data: { status: 400 },
 				},
 			},
@@ -574,13 +590,34 @@ describe( 'Setup dialog n8n steps (entry 6)', () => {
 		expect(
 			document.querySelector( '.mock-notice-error' ).textContent
 		).toBe(
-			'Anthropic refused this API key. Copy it again from the Anthropic Console under API Keys. Nothing was created in n8n. Enter the key again.'
+			'Anthropic refused this API key. Copy it again from the Claude Console under API keys. Nothing was created in n8n. Enter the key again.'
 		);
 		expect( field( 'Anthropic API key' ).value ).toBe( '' );
 		expect( document.body.innerHTML ).not.toContain( PROVIDER_KEY );
 		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
 			'This step ticks itself once a test ping gets through.'
 		);
+		expect( heading() ).toBe( 'Step 2 of 6: Set up the workflow' );
+	} );
+
+	test( 'provision refused as Organization-scoped: the scope message at the field, the key cleared and asked for again, the step left open', async () => {
+		const message =
+			'This API key is scoped to the Organization, and the workflow needs a key scoped to one workspace. Create one in the Claude Console under API keys, with Scope set to a workspace. Nothing was created in n8n.';
+		await openDialog( siteState( { n8n: PASSING } ), {
+			[ `POST ${ PROVISION }` ]: {
+				reject: {
+					code: 'pqm_provider_key_invalid',
+					message,
+					data: { status: 400 },
+				},
+			},
+		} );
+		await provision();
+		expect(
+			document.querySelector( '.mock-notice-error' ).textContent
+		).toBe( message + ' Enter the key again.' );
+		expect( field( 'Anthropic API key' ).value ).toBe( '' );
+		expect( document.body.innerHTML ).not.toContain( PROVIDER_KEY );
 		expect( heading() ).toBe( 'Step 2 of 6: Set up the workflow' );
 	} );
 

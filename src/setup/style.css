@@ -75,9 +75,15 @@
 
 /* Bug 115: a help line or sentence after the button takes its own line,
    under the field and the button. */
-.pqm-setup-connect > p {
+.pqm-setup-connect > p,
+.pqm-setup-connect > .pqm-setup-help {
 	flex-basis: 100%;
 	margin: 0;
+}
+
+.pqm-setup-help p {
+	margin: 0;
+	font-size: inherit;
 }
 
 /* A core control's help look (BaseControl's styled help: 12px, gray 700),

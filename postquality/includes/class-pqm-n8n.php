@@ -1127,12 +1127,14 @@ class PostQuality_N8n {
     /**
      * Ask Anthropic whether it accepts the key: the cheapest authenticated
      * call, raw (the plugin ships no SDK). Null when it does. 401/403 is a
-     * refused key; anything else (no answer, 5xx, 429) means the key could
-     * not be checked. Neither error carries the key.
+     * refused key; a 400 naming an Organization-scoped key is refused with
+     * the plugin's own sentence (what Anthropic answers: memory/n8n-provisioning.md);
+     * anything else (no answer, 5xx, 429) means the key could not be checked.
+     * No error carries the key or Anthropic's text.
      */
     private static function check_provider_key( string $key ): ?WP_Error {
         if ( '' === $key ) {
-            return new WP_Error( 'pqm_provider_key_invalid', __( 'Enter your Anthropic API key. Create one in the Anthropic Console under API Keys.', 'postquality' ), [ 'status' => 400 ] );
+            return new WP_Error( 'pqm_provider_key_invalid', __( 'Enter your Anthropic API key. Create one in the Claude Console under API keys.', 'postquality' ), [ 'status' => 400 ] );
         }
 
         $response = wp_remote_get( 'https://api.anthropic.com/v1/models?limit=1', [
@@ -1147,7 +1149,19 @@ class PostQuality_N8n {
             return null;
         }
         if ( 401 === $code || 403 === $code ) {
-            return new WP_Error( 'pqm_provider_key_invalid', __( 'Anthropic refused this API key. Copy it again from the Anthropic Console under API Keys. Nothing was created in n8n.', 'postquality' ), [ 'status' => 400 ] );
+            return new WP_Error( 'pqm_provider_key_invalid', __( 'Anthropic refused this API key. Copy it again from the Claude Console under API keys. Nothing was created in n8n.', 'postquality' ), [ 'status' => 400 ] );
+        }
+        if ( 400 === $code ) {
+            $body = json_decode( wp_remote_retrieve_body( $response ), true );
+            if (
+                is_array( $body )
+                && isset( $body['error']['type'], $body['error']['message'] )
+                && 'invalid_request_error' === $body['error']['type']
+                && is_string( $body['error']['message'] )
+                && str_starts_with( $body['error']['message'], 'This API key is not scoped to a workspace' )
+            ) {
+                return new WP_Error( 'pqm_provider_key_invalid', __( 'This API key is scoped to the Organization, and the workflow needs a key scoped to one workspace. Create one in the Claude Console under API keys, with Scope set to a workspace. Nothing was created in n8n.', 'postquality' ), [ 'status' => 400 ] );
+            }
         }
 
         return new WP_Error( 'pqm_provider_unreachable', sprintf(

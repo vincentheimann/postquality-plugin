@@ -158,11 +158,37 @@ foreach ([401, 403] as $code) {
     connected([resp($code, ['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid x-api-key']])]);
     $r = provision();
     check("Anthropic answers $code: 400 pqm_provider_key_invalid, zero n8n calls, nothing saved",
-        $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid' && $r->data['status'] === 400 && calls() === [MODELS] && untouched());
+        $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid' && $r->data['status'] === 400 && calls() === [MODELS] && untouched()
+        && $r->get_error_message() === 'Anthropic refused this API key. Copy it again from the Claude Console under API keys. Nothing was created in n8n.');
 }
 connected([]);
 $r = provision('  ');
-check('an empty key: refused before any call', $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid' && calls() === [] && untouched());
+check('an empty key: refused before any call', $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid' && calls() === [] && untouched()
+    && $r->get_error_message() === 'Enter your Anthropic API key. Create one in the Claude Console under API keys.');
+
+echo "Provisioning: an Organization-scoped key (story 170)\n";
+$org_text = 'This API key is not scoped to a workspace. SECRET-ANTHROPIC-TEXT';
+connected([resp(400, ['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => $org_text]])]);
+$r = provision();
+check('Anthropic answers 400 "not scoped to a workspace": 400 pqm_provider_key_invalid with the scope message, one call, nothing saved',
+    $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid' && $r->data['status'] === 400 && calls() === [MODELS] && untouched()
+    && $r->get_error_message() === 'This API key is scoped to the Organization, and the workflow needs a key scoped to one workspace. Create one in the Claude Console under API keys, with Scope set to a workspace. Nothing was created in n8n.');
+check('... the reply repeats nothing of Anthropic\'s text', !str_contains($r->get_error_message(), 'SECRET-ANTHROPIC-TEXT'));
+foreach ([
+    'another 400 message' => resp(400, ['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'limit: must be at most 1000']]),
+    'a 400 with a non-JSON body' => resp(400, 'Bad Request'),
+    'a 400 with an empty body' => resp(400, ''),
+    'a 400 with the right text but another error type' => resp(400, ['type' => 'error', 'error' => ['type' => 'other_error', 'message' => $org_text]]),
+] as $label => $answer) {
+    connected([$answer]);
+    $r = provision();
+    check("$label: 502 pqm_provider_unreachable (HTTP 400), nothing saved", $r instanceof WP_Error && $r->code === 'pqm_provider_unreachable'
+        && $r->data['status'] === 502 && str_contains($r->get_error_message(), '(HTTP 400)') && calls() === [MODELS] && untouched());
+}
+connected([resp(403, ['type' => 'error', 'error' => ['type' => 'permission_error', 'message' => $org_text]])]);
+$r = provision();
+check('a 403 with the same text: the refused-key message, not the scope one', $r instanceof WP_Error && $r->code === 'pqm_provider_key_invalid'
+    && str_starts_with($r->get_error_message(), 'Anthropic refused this API key.') && calls() === [MODELS] && untouched());
 
 echo "Provisioning: Anthropic unreachable\n";
 foreach (['a WP_Error' => new WP_Error('http_request_failed', 'cURL error 28: timed out'), 'a 500' => resp(500, ['type' => 'error']), 'a 529 (overloaded)' => resp(529, ['type' => 'error'])] as $label => $answer) {

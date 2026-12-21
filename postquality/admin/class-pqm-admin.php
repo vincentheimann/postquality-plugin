@@ -2096,11 +2096,17 @@ class PostQuality_Admin
                     <?php self::render_copy_value(__('Name', 'postquality'), 'x-api-key', $claude); ?>
                     <p><?php
                         printf(
-                            /* translators: %s: link to the API keys page of the Anthropic Console */
-                            esc_html__('Value: your Anthropic API key. Create one on the %s.', 'postquality'),
-                            '<a href="' . esc_url('https://platform.claude.com/settings/keys') . '">' . esc_html__('API keys page of the Anthropic Console', 'postquality') . '</a>'
+                            /* translators: %s: link to the API keys page of the Claude Console */
+                            esc_html__('Value: your Anthropic API key. Create one on the %s. In the Create key dialog:', 'postquality'),
+                            '<a href="' . esc_url('https://platform.claude.com/keys/api-keys') . '" target="_blank" rel="noreferrer">' . esc_html__('API keys page of the Claude Console', 'postquality') . '</a>'
                         );
                     ?></p>
+                    <ul class="pqm-key-choices">
+                        <li><?php esc_html_e('If it first offers other ways to connect, click "Somewhere else".', 'postquality'); ?></li>
+                        <li><?php esc_html_e('Scope: one workspace, not Organization. The workflow cannot use a key scoped to Organization.', 'postquality'); ?></li>
+                        <li><?php esc_html_e('Expires: cannot be changed later, and reviews stop when the key expires.', 'postquality'); ?></li>
+                        <li><?php esc_html_e('Linked account: a key linked to you stops working if you leave the organization. For a site a team runs, an organization admin can link it to a service account. Avoid "Not linked".', 'postquality'); ?></li>
+                    </ul>
                 </div>
                 <?php
                 if ( postquality_fs()->is__premium_only() ) {
