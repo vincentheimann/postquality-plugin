@@ -29,6 +29,10 @@
  * Yoast SEO column after Score shows the item's `yoast` scores as kit
  * ScoreBadges.
  *
+ * Story 173: a help button beside the Yoast SEO header explains a missing
+ * score; a dash carries hover and screen-reader text, a stored 0 reads as
+ * missing.
+ *
  * Ticket 32: while n8n is not connected (`viewer.connected` false) a
  * persistent notice above the table names the next step — the n8n
  * Workflow page for `can_manage_settings`, an administrator otherwise —
@@ -46,7 +50,7 @@
  * the rule of GET /reviews/{id}) has no Details and never opens.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Notice, Spinner } from '@wordpress/components';
+import { Button, Dropdown, Notice, Spinner } from '@wordpress/components';
 import { Fragment, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs, getQueryArgs, removeQueryArgs } from '@wordpress/url';
@@ -189,31 +193,39 @@ function hasActiveFilters( query ) {
  * @param {Object|null} props.yoast The item's `yoast` block (`seo`, `readability`).
  */
 function YoastBadges( { yoast } ) {
-	const { seo = null, readability = null } = yoast || {};
+	// Story 173: a stored 0 reads as missing, like null.
+	const seo = yoast?.seo || null;
+	const readability = yoast?.readability || null;
 
 	if ( seo === null && readability === null ) {
-		return (
-			<ScoreBadge
-				score={ null }
-				title={ __(
-					'No Yoast analysis yet. Open the post in the editor to generate one.',
-					'postquality'
-				) }
-			/>
-		);
+		const none = __( 'No Yoast scores', 'postquality' );
+		return <ScoreBadge score={ null } title={ none } srText={ none } />;
 	}
+
+	const noSeo = __( 'No Yoast SEO score', 'postquality' );
+	const noReadability = __( 'No Yoast readability score', 'postquality' );
 
 	return (
 		<>
 			<ScoreBadge
 				score={ seo }
 				label={ __( 'SEO', 'postquality' ) }
-				title={ __( 'Yoast SEO score', 'postquality' ) }
+				title={
+					seo === null
+						? noSeo
+						: __( 'Yoast SEO score', 'postquality' )
+				}
+				srText={ seo === null ? noSeo : undefined }
 			/>
 			<ScoreBadge
 				score={ readability }
 				label={ __( 'Readability', 'postquality' ) }
-				title={ __( 'Yoast readability score', 'postquality' ) }
+				title={
+					readability === null
+						? noReadability
+						: __( 'Yoast readability score', 'postquality' )
+				}
+				srText={ readability === null ? noReadability : undefined }
 			/>
 		</>
 	);
@@ -588,8 +600,51 @@ export default function PostReviewsTable() {
 								{ ...sortProps }
 							/>
 							{ yoastActive && (
-								<th scope="col" className="pqm-col-yoast">
+								<th
+									scope="col"
+									className="pqm-col-yoast"
+									aria-label={ __(
+										'Yoast SEO',
+										'postquality'
+									) }
+								>
 									{ __( 'Yoast SEO', 'postquality' ) }
+									<Dropdown
+										className="pqm-yoast-help"
+										contentClassName="pqm-yoast-help-content"
+										popoverProps={ { focusOnMount: true } }
+										renderToggle={ ( {
+											isOpen,
+											onToggle,
+										} ) => (
+											<Button
+												icon="editor-help"
+												size="small"
+												label={ __(
+													'About missing Yoast scores',
+													'postquality'
+												) }
+												aria-expanded={ isOpen }
+												onClick={ onToggle }
+											/>
+										) }
+										renderContent={ () => (
+											<>
+												<p>
+													{ __(
+														'A dash means Yoast has stored no score for this post. Yoast stores its scores when the post is updated in the editor while Yoast is active. To get them, open the post in the editor and update it.',
+														'postquality'
+													) }
+												</p>
+												<p>
+													{ __(
+														'SEO — beside a readability score usually means the post has no focus keyphrase. Set one in the editor, then update the post.',
+														'postquality'
+													) }
+												</p>
+											</>
+										) }
+									/>
 								</th>
 							) }
 							<SortableHeader
