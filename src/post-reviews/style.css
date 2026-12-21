@@ -89,7 +89,7 @@
 
 /* Updated (story 176): a date only ("September 30, 2026"). */
 .pqm-posts-table .pqm-col-updated {
-	width: 9em;
+	width: 10.5em;
 }
 
 /* Column priority: as the room shrinks, the columns other places already
@@ -99,21 +99,21 @@
    visible widths + 20px padding per column + the 16em Post floor, with
    the bulk and Yoast columns both on; without them, a column leaves a
    little early. */
-@container (max-width: 103em) {
+@container (max-width: 104.5em) {
 	.pqm-posts-table .pqm-col-progress,
 	.pqm-posts-table .pqm-cell-progress {
 		display: none;
 	}
 }
 
-@container (max-width: 86em) {
+@container (max-width: 87.5em) {
 	.pqm-posts-table .pqm-col-yoast,
 	.pqm-posts-table .pqm-cell-yoast {
 		display: none;
 	}
 }
 
-@container (max-width: 75em) {
+@container (max-width: 76.5em) {
 	.pqm-posts-table .pqm-col-updated,
 	.pqm-posts-table .pqm-cell-updated {
 		display: none;
