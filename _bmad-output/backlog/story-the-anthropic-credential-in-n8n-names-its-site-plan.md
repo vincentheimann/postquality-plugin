@@ -3,7 +3,7 @@ title: 'The Anthropic credential in n8n names its site'
 type: 'feature'
 ticket: 168
 created: '2026-12-14'
-status: 'built'
+status: done
 route: 'full'
 route_source: 'auto'
 review: 'quick'
