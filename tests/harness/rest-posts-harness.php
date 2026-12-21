@@ -154,6 +154,18 @@ function limit_args(PQM_Stub_WPDB $wpdb): ?array {
     return null;
 }
 
+/** The ORDER BY clause of a prepared items query: between `ORDER BY ` and `LIMIT`, trimmed (bug 179). */
+function order_by(array $prepared): string {
+    $sql = $prepared['sql'];
+    $from = strrpos($sql, 'ORDER BY ');
+    $to = strpos($sql, 'LIMIT %d OFFSET %d');
+    if ($from === false || $to === false) {
+        return '';
+    }
+    $from += strlen('ORDER BY ');
+    return trim(substr($sql, $from, $to - $from));
+}
+
 /* Row: registration — /posts exists, GET, view-reviews gate; old routes untouched */
 echo "Route registration\n";
 PostQuality_REST_API::register_routes();
@@ -1050,10 +1062,35 @@ check('Updated: orderby=modified asc → ORDER BY modified_gmt ASC, p.ID ASC', s
 check('Updated: orderby=modified desc → ORDER BY modified_gmt DESC, p.ID DESC', strpos(limit_args($wpdb)['sql'], 'ORDER BY modified_gmt DESC, p.ID DESC') !== false);
 $default = list_with([]);
 $by_mod  = list_with(['orderby' => 'modified']);
-check('Updated: the default request keeps its order (no p.ID tie-break)',
-    strpos(limit_args($default)['sql'], 'ORDER BY latest_reviewed DESC') !== false && strpos(limit_args($default)['sql'], 'ORDER BY latest_reviewed DESC, p.ID') === false);
+check('Updated: the default request ends on the ID tie-break (bug 179)',
+    order_by(limit_args($default)) === 'latest_reviewed DESC, p.ID DESC');
 check('Updated: the count query of orderby=modified is byte-identical to the default request\'s',
     $default->last_var_sql !== '' && $default->last_var_sql === $by_mod->last_var_sql);
+
+/* ─── Tie-break (bug 179) ─────────────────────────────────────────────── */
+
+echo "Tie-break (bug 179)\n";
+$status_expr = PostQuality_DB::status_order_expression();
+$sorts = ['score' => 'latest_score', 'reviewed_at' => 'latest_reviewed', 'title' => 'p.post_title', 'status' => $status_expr];
+foreach ($sorts as $orderby => $col) {
+    foreach (['ASC', 'DESC'] as $dir) {
+        $wpdb = list_with(['orderby' => $orderby, 'order' => strtolower($dir)]);
+        check("T: orderby=$orderby $dir → $col $dir, p.ID $dir", order_by(limit_args($wpdb)) === "$col $dir, p.ID $dir");
+    }
+}
+check('T: default → latest_reviewed DESC, p.ID DESC', order_by(limit_args(list_with([]))) === 'latest_reviewed DESC, p.ID DESC');
+check('T: unknown sort evil/sideways → same as the default',
+    order_by(limit_args(list_with(['orderby' => 'evil', 'order' => 'sideways']))) === 'latest_reviewed DESC, p.ID DESC');
+foreach (['date' => 'p.post_date', 'modified' => 'modified_gmt'] as $orderby => $col) {
+    foreach (['ASC', 'DESC'] as $dir) {
+        $wpdb = list_with(['orderby' => $orderby, 'order' => strtolower($dir)]);
+        check("T: orderby=$orderby $dir unchanged → $col $dir, p.ID $dir", order_by(limit_args($wpdb)) === "$col $dir, p.ID $dir");
+    }
+}
+check('T: priority unchanged → its fixed list ending on p.ID ASC',
+    order_by(limit_args(list_with(['orderby' => 'priority']))) === PostQuality_DB::priority_order_sql());
+[, $wpdb] = pick_request(['search' => 'x', 'orderby' => 'score', 'order' => 'asc'], [[]]);
+check('T: batch scan (search) → latest_score ASC, p.ID ASC', order_by(limit_args($wpdb)) === 'latest_score ASC, p.ID ASC');
 
 /* ─── Yoast column and Pending marker (story 5.10) ───────────────────── */
 
