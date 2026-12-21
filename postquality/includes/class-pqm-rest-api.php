@@ -609,6 +609,11 @@ class PostQuality_REST_API {
             $result = [ 'error' => $error ?: 'An unknown error occurred in n8n.' ];
         }
 
+        // Bug 155: save_review() takes an array; refuse anything else before any write.
+        if ( ! is_array( $result ) ) {
+            return new WP_Error( 'pqm_invalid_result', 'The result must be a JSON object unless the call reports an error.', [ 'status' => 400 ] );
+        }
+
         // Remember which template version the running workflow was imported
         // from — the n8n Workflow page compares it against POSTQUALITY_WORKFLOW_VERSION.
         // 0 (a v1 import sends none) leaves the last report as it is.
