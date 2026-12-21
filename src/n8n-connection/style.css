@@ -34,3 +34,12 @@
 	justify-content: flex-end;
 	margin-top: 24px;
 }
+
+.pqm-n8n-connection .pqm-n8n-scopes {
+	display: block;
+	margin-top: 4px;
+}
+
+.pqm-n8n-connection .pqm-n8n-scopes code {
+	margin-right: 4px;
+}
