@@ -166,6 +166,11 @@
 	white-space: normal;
 }
 
+/* The second line ("Published ... by ...") is .pqm-muted grey; on the blue highlight it takes the row's own text colour. */
+.components-form-token-field__suggestion.is-selected .pqm-setup-pick-row .pqm-muted {
+	color: inherit;
+}
+
 /* The picker's list (ComboboxControl renders it inline under the input): about ten two-line rows. */
 .pqm-setup-run .components-form-token-field__suggestions-list {
 	max-height: 440px;
