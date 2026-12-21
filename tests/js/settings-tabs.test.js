@@ -1,7 +1,8 @@
 /**
  * Story 27: the Settings tabs in pqm-admin.js, run in jsdom. The fixture
  * mirrors render_settings()'s tab markup; render-matrix-harness.php locks
- * that markup on the PHP side.
+ * that markup on the PHP side. Bug 174: the unsaved-changes guard
+ * (beforeunload) on the same form.
  */
 
 const SCRIPT = '../../postquality/admin/js/pqm-admin.js';
@@ -44,7 +45,19 @@ function renderPage( slugs ) {
 const PANEL_BODY = {
 	connection:
 		'<h2>License</h2><input type="url" id="pqm_notification_url" />',
-	ai: '<h2>AI Model</h2><h2 id="pqm-context-settings">AI Prompts &amp; Context</h2>',
+	ai:
+		'<h2>AI Model</h2><h2 id="pqm-context-settings">AI Prompts &amp; Context</h2>' +
+		'<input type="text" id="pqm_text" /><textarea id="pqm_area"></textarea>' +
+		'<input type="number" id="pqm_num" /><input type="radio" name="pqm_preset" id="pqm_radio" />' +
+		'<input type="checkbox" id="pqm_check" /><select id="pqm_select"><option>a</option><option>b</option></select>' +
+		'<input type="range" id="pqm_range" />' +
+		'<select id="pqm_default_model"><option value="m">m</option><option value="custom">Custom model ID…</option></select>' +
+		'<input type="text" id="pqm_custom_model" class="pqm-hidden" />' +
+		'<details class="pqm-agent-box" id="pqm_agent_box" data-agent="x"><summary>Agent</summary>' +
+		'<textarea id="pqm_agent_inst_x"></textarea><input id="pqm_agent_temp_x" /><span></span>' +
+		'<select id="pqm_agent_model_x"><option value=""></option></select>' +
+		'<button type="button" class="pqm-reset-agent" data-agent="x"><span id="pqm_reset_inner">Reset</span></button>' +
+		'</details>',
 	automation: '<h2 id="pqm-cron-settings">Automated Reviews (Cron)</h2>',
 	usage: '<h2 id="pqm-quota-settings">Monthly Quota</h2>',
 };
@@ -227,5 +240,124 @@ describe( 'Settings tabs', () => {
 			.getElementById( 'pqm_notification_url' )
 			.dispatchEvent( new Event( 'invalid', { cancelable: true } ) );
 		expect( activeSlugs() ).toEqual( [ 'connection' ] );
+	} );
+} );
+
+describe( 'Unsaved changes (bug 174)', () => {
+	let leaveListeners;
+	let addSpy;
+
+	beforeEach( () => {
+		leaveListeners = [];
+		const real = window.addEventListener.bind( window );
+		addSpy = jest
+			.spyOn( window, 'addEventListener' )
+			.mockImplementation( ( type, fn, opts ) => {
+				if ( type === 'beforeunload' ) {
+					leaveListeners.push( fn );
+				}
+				real( type, fn, opts );
+			} );
+	} );
+
+	afterEach( () => {
+		addSpy.mockRestore();
+		leaveListeners.forEach( ( fn ) =>
+			window.removeEventListener( 'beforeunload', fn )
+		);
+	} );
+
+	const asks = () => {
+		const e = new Event( 'beforeunload', { cancelable: true } );
+		window.dispatchEvent( e );
+		return e.defaultPrevented;
+	};
+	const $ = ( id ) => document.getElementById( id );
+	const fire = ( el, type ) =>
+		el.dispatchEvent( new Event( type, { bubbles: true } ) );
+
+	test( 'an untouched page, tabs and keys do not ask', () => {
+		renderPage( ALL );
+		boot();
+		tab( 'ai' ).click();
+		press( 'ai', 'ArrowRight' );
+		const box = $( 'pqm_agent_box' );
+		box.open = true;
+		box.dispatchEvent( new Event( 'toggle' ) );
+		expect( leaveListeners ).toHaveLength( 0 );
+		expect( asks() ).toBe( false );
+	} );
+
+	test.each( [
+		[ 'text', 'pqm_text', 'input' ],
+		[ 'url', 'pqm_notification_url', 'input' ],
+		[ 'number', 'pqm_num', 'input' ],
+		[ 'textarea', 'pqm_area', 'input' ],
+		[ 'custom model id', 'pqm_custom_model', 'input' ],
+	] )( 'typing in a %s field asks', ( _, id, type ) => {
+		renderPage( ALL );
+		boot();
+		fire( $( id ), type );
+		expect( asks() ).toBe( true );
+	} );
+
+	test.each( [
+		[ 'radio', 'pqm_radio', 'change' ],
+		[ 'checkbox', 'pqm_check', 'change' ],
+		[ 'select', 'pqm_select', 'change' ],
+		[ 'range', 'pqm_range', 'input' ],
+	] )( 'picking a %s asks', ( _, id, type ) => {
+		renderPage( ALL );
+		boot();
+		fire( $( id ), type );
+		expect( asks() ).toBe( true );
+	} );
+
+	test( 'Reset to Defaults asks even when nothing changes', () => {
+		renderPage( ALL );
+		boot();
+		$( 'pqm_reset_inner' ).click();
+		expect( asks() ).toBe( true );
+	} );
+
+	test( 'putting the old value back still asks', () => {
+		renderPage( ALL );
+		boot();
+		const field = $( 'pqm_text' );
+		field.value = 'x';
+		fire( field, 'input' );
+		field.value = '';
+		fire( field, 'input' );
+		expect( asks() ).toBe( true );
+		expect( leaveListeners ).toHaveLength( 1 );
+	} );
+
+	test( 'a submit after a change stops asking', () => {
+		renderPage( ALL );
+		boot();
+		fire( $( 'pqm_text' ), 'input' );
+		expect( asks() ).toBe( true );
+		document
+			.querySelector( 'form' )
+			.dispatchEvent( new Event( 'submit', { cancelable: true } ) );
+		expect( asks() ).toBe( false );
+	} );
+
+	test( 'an invalid field without a submit keeps asking', () => {
+		renderPage( ALL );
+		boot();
+		fire( $( 'pqm_text' ), 'input' );
+		$( 'pqm_notification_url' ).dispatchEvent(
+			new Event( 'invalid', { cancelable: true } )
+		);
+		expect( asks() ).toBe( true );
+	} );
+
+	test( 'the n8n Workflow page never asks', () => {
+		document.body.innerHTML =
+			'<div class="wrap pqm-wrap"><form class="pqm-webhook-form"><input type="url" id="pqm_hook" /></form></div>';
+		boot();
+		fire( $( 'pqm_hook' ), 'input' );
+		expect( asks() ).toBe( false );
 	} );
 } );

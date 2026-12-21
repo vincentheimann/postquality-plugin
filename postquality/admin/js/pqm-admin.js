@@ -9,7 +9,8 @@
  * link and the Copy rows. The Dashboard and Post Reviews are React pages
  * (src/, ADR 0005) and never load this file; the setup dialog and the n8n
  * connection island on the n8n Workflow page are React too (src/setup/,
- * src/n8n-connection/).
+ * src/n8n-connection/). Bug 174: one beforeunload guard on the Settings
+ * form covers every way out (links, admin menu, back, reload, closing).
  */
 (function () {
     'use strict';
@@ -20,6 +21,7 @@
     document.addEventListener('DOMContentLoaded', function () {
 
         initSettingsTabs();
+        initUnsavedGuard();
         initSettingsPage();
         initModelControls();
         initPatternLinks();
@@ -113,6 +115,41 @@
         activate(found || tabs[0], !!found);
         document.documentElement.classList.remove('pqm-tabs-pending'); // set inline under the tab bar
         if (found && target) target.scrollIntoView();
+    }
+
+    /* ================================================================
+     *  UNSAVED CHANGES GUARD (bug 174)
+     *  Once any Settings field changes (or Reset to Defaults is clicked),
+     *  the browser's own "leave this page?" prompt shows on every way out;
+     *  Save removes it. It does not compare with stored values: putting an
+     *  old value back still asks. The owner ruled this prompt is not a
+     *  confirm() gate on an in-form change (memory/lessons.md 2026-07-23).
+     *  Reset to Defaults' own change events do not bubble, so its click arms.
+     * ================================================================ */
+    function initUnsavedGuard() {
+        var form = document.querySelector('.pqm-wrap form[action="options.php"]');
+        if (!form) return;
+        var armed = false;
+
+        function onLeave(e) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+        function arm() {
+            if (armed) return;
+            armed = true;
+            window.addEventListener('beforeunload', onLeave);
+        }
+
+        form.addEventListener('input', arm);
+        form.addEventListener('change', arm);
+        form.addEventListener('click', function (e) {
+            if (e.target.closest && e.target.closest('.pqm-reset-agent')) arm();
+        });
+        form.addEventListener('submit', function () {
+            armed = false;
+            window.removeEventListener('beforeunload', onLeave);
+        });
     }
 
     /* ================================================================
