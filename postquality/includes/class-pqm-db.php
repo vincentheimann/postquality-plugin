@@ -262,7 +262,7 @@ class PostQuality_DB {
      * @param array $args {
      *     @type int      $per_page   Default 20.
      *     @type int      $page       Default 1.
-     *     @type string   $orderby    'score', 'reviewed_at', 'title', 'status', 'priority'. Default 'reviewed_at'.
+     *     @type string   $orderby    'score', 'reviewed_at', 'title', 'status', 'priority', 'date', 'modified'. Default 'reviewed_at'.
      *     @type string   $order      'ASC' or 'DESC'. Default 'DESC'. Ignored by 'priority'.
      *     @type string   $status     Filter by review status; self::STATUS_NONE for never reviewed.
      *     @type int|null $min_score  Lowest latest score to include (inclusive). Null = unbounded.
@@ -273,8 +273,7 @@ class PostQuality_DB {
      *     @type string   $post_status Story 171: 'publish' keeps published posts only; '' = published and pending.
      *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing`. '' = none.
      *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
-     *     `orderby` also takes 'date' (story 171): `p.post_date {order}, p.ID {order}`.
-     *     `orderby` also takes 'modified' (story 176): `modified_gmt {order}, p.ID {order}`, where `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry.
+     * Every orderby but 'priority' ends on `p.ID` in the sort's own direction (bug 179; 'date' is story 171, 'modified' story 176: `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry), so the order is total and a post sits on one page only.
      * }
      * @return array { items: array, total: int, pages: int }
      */
@@ -350,24 +349,19 @@ class PostQuality_DB {
         $where_sql  = implode( ' AND ', $where_clauses );
         $having_sql = ! empty( $having_clauses ) ? 'HAVING ' . implode( ' AND ', $having_clauses ) : '';
 
-        // Map orderby to SQL columns.
+        // Map orderby to SQL columns. 'date' and 'modified' are stories 171 and 176.
         $order_map = [
             'score'       => 'latest_score',
             'reviewed_at' => 'latest_reviewed',
             'title'       => 'p.post_title',
             'status'      => self::status_order_expression(),
+            'date'        => 'p.post_date',
+            'modified'    => 'modified_gmt',
         ];
         $order_col = $order_map[ $args['orderby'] ] ?? 'latest_reviewed';
         $order_dir = strtoupper( $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
-        $order_sql = 'priority' === $args['orderby'] ? self::priority_order_sql() : "{$order_col} {$order_dir}";
-        if ( 'date' === $args['orderby'] ) {
-            // Story 171: newest first; the ID breaks ties so paging is stable.
-            $order_sql = "p.post_date {$order_dir}, p.ID {$order_dir}";
-        }
-        if ( 'modified' === $args['orderby'] ) {
-            // Story 176: the same expression as the shown date (modified_gmt); the ID keeps paging stable.
-            $order_sql = "modified_gmt {$order_dir}, p.ID {$order_dir}";
-        }
+        // Bug 179: the ID breaks ties, so paging lists each post once.
+        $order_sql = 'priority' === $args['orderby'] ? self::priority_order_sql() : "{$order_col} {$order_dir}, p.ID {$order_dir}";
 
         // Count total.
         $count_sql = "
