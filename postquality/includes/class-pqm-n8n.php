@@ -52,6 +52,37 @@ class PostQuality_N8n {
     /** An id no n8n object can carry (n8n ids are alphanumeric): the route probe finds nothing to act on. */
     const PROBE_ID = 'pqm-probe-unknown-id';
 
+    /**
+     * The ten scopes the setup uses, each with the one call that tells whether
+     * a key holds it, without changing anything in n8n (story 169;
+     * memory/n8n-provisioning.md has what n8n answers to each, measured on
+     * 2.42.3 and 2.50.17): [scope, method, path, body]. `body`: '' none,
+     * 'empty' a `{}`, 'workflow' / 'credential' wrong types n8n must refuse
+     * (400), never a valid create. A key without the scope gets a JSON 403
+     * before the id or the body is read. The two probes in ROUTE_CHECKED also
+     * serve as the version check (route_exists()); the first one is the key's
+     * test and is read apart (probe()). Order = the order the refusal names
+     * missing scopes in, and the hint's (src/n8n-connection/index.js).
+     */
+    const SCOPE_PROBES = [
+        [ 'workflow:list', 'GET', '/workflows?limit=1', '' ],
+        [ 'workflow:read', 'GET', '/workflows/' . self::PROBE_ID, '' ],
+        [ 'workflow:create', 'POST', '/workflows', 'workflow' ],
+        [ 'workflow:update', 'PUT', '/workflows/' . self::PROBE_ID, 'empty' ],
+        [ 'workflow:activate', 'POST', '/workflows/' . self::PROBE_ID . '/activate', 'empty' ],
+        [ 'workflow:deactivate', 'POST', '/workflows/' . self::PROBE_ID . '/deactivate', 'empty' ],
+        [ 'workflow:delete', 'DELETE', '/workflows/' . self::PROBE_ID, '' ],
+        [ 'credential:create', 'POST', '/credentials', 'credential' ],
+        [ 'credential:update', 'PATCH', '/credentials/' . self::PROBE_ID, 'empty' ],
+        [ 'credential:delete', 'DELETE', '/credentials/' . self::PROBE_ID, '' ],
+    ];
+
+    /** The probes whose answer also proves the endpoint exists on this n8n version (decision D2). */
+    const ROUTE_CHECKED = [ 'workflow:activate', 'credential:update' ];
+
+    /** What n8n answers a key that lacks the scope: 403 with exactly this JSON (measured; a WAF's differs, but AWS API Gateway sends the same). */
+    const SCOPE_REFUSED_BODY = [ 'message' => 'Forbidden' ];
+
     /** The n8n version every call was confirmed on (spike 56). */
     const TESTED_VERSION = '2.42.3';
 
@@ -357,11 +388,23 @@ class PostQuality_N8n {
 
     /**
      * Can this instance be provisioned with this key? In order: the URL rule
-     * (no call when refused), the key on a one-item workflow list, then the
-     * endpoints provisioning needs, probed with an id that cannot exist
-     * (decision D2). No version is read: n8n 2.42.3 exposes none to an API
-     * key (owner probe 2026-10-13: /rest/settings carries no version before
-     * login), so the endpoint probe is the version check.
+     * (no call when refused), then the ten calls of SCOPE_PROBES, one per
+     * scope the setup uses, each with an id that cannot exist or a body n8n
+     * must refuse (decision D2: nothing in n8n changes). The first call, a
+     * one-item workflow list, is the key's test. A JSON 403 on any call is a
+     * missing scope; every other answer that is not "present" (400, 404 or
+     * 415 with JSON; the list: 2xx with JSON) ends the probe with its cause as
+     * before, and all ten calls are made so the refusal names every missing
+     * scope (story 169). The list's 403 counts as a scope only when it is
+     * n8n's exact body and some later call answers something else (AWS API
+     * Gateway sends the same body, on every call). No version is read: n8n
+     * 2.42.3 exposes none to an API key (owner probe 2026-10-13), so the
+     * endpoint probe is the version check.
+     *
+     * Cost: ten calls in sequence, usually 1-3 s; at the 10 s timeout the first
+     * WP_Error stops the probe. A slow n8n (more than about 3 s a call) could
+     * reach PHP's max_execution_time: Requests::request_multiple() is the
+     * upgrade path, added when a slow instance is reported.
      *
      * @return array{ok: bool, cause: string, message: string, at: int, reason?: string}
      *         `cause`: '' when ok, else insecure, invalid_url, key, scoped,
@@ -375,21 +418,80 @@ class PostQuality_N8n {
             return self::result( $origin->get_error_code(), $origin->get_error_message() );
         }
 
-        $list = self::call( $origin, $key, 'GET', self::API_PATH . '/workflows?limit=1' );
-        if ( ! is_wp_error( $list ) && self::is_2xx( $list['code'] ) && null !== $list['json'] ) {
-            // The key works; does this version have every endpoint the setup needs?
-            // An empty JSON body: without one, PATCH answers 415 before the route is known.
-            foreach ( [ [ 'POST', '/workflows/' . self::PROBE_ID . '/activate' ], [ 'PATCH', '/credentials/' . self::PROBE_ID ] ] as [ $method, $path ] ) {
-                $route = self::call( $origin, $key, $method, self::API_PATH . $path, (object) [] );
-                if ( is_wp_error( $route ) || ! self::route_exists( $route ) ) {
-                    return self::failure( $route, true );
+        $missing   = [];
+        $answered  = false; // a call that was not a scope refusal
+        $first_403 = null;
+        foreach ( self::SCOPE_PROBES as $index => [ $scope, $method, $path, $kind ] ) {
+            $answer = self::call( $origin, $key, $method, self::API_PATH . $path, self::probe_body( $kind ) );
+            $is_list = 0 === $index;
+
+            if ( ! is_wp_error( $answer ) && 403 === $answer['code'] && null !== $answer['json'] ) {
+                if ( $is_list && self::SCOPE_REFUSED_BODY !== $answer['json'] ) {
+                    return self::failure( $answer, false ); // Another JSON 403 on the list: a proxy, as before.
                 }
+                if ( $is_list ) {
+                    $first_403 = $answer;
+                }
+                $missing[] = $scope;
+                continue;
             }
 
-            return [ 'ok' => true, 'cause' => '', 'message' => __( 'Connected to n8n.', 'postquality' ), 'at' => time() ];
+            if ( ! is_wp_error( $answer ) && in_array( $scope, [ 'workflow:create', 'credential:create' ], true ) && self::is_2xx( $answer['code'] ) ) {
+                // The refused body was accepted: something may now exist in n8n, and every retry would add another.
+                return self::manual( 'unexpected', sprintf(
+                    /* translators: %d: HTTP status code n8n answered */
+                    __( 'n8n accepted a test request it should refuse (HTTP %d), so the check stopped. Do not check again: set up by hand for now, and remove any empty workflow or credential the test left in n8n.', 'postquality' ),
+                    $answer['code']
+                ) );
+            }
+
+            if ( is_wp_error( $answer ) || ! self::scope_present( $scope, $is_list, $answer ) ) {
+                return self::failure( $answer, ! $is_list );
+            }
+            $answered = true;
         }
 
-        return self::failure( $list, false );
+        if ( null !== $first_403 && ! $answered ) {
+            // Every call refused with n8n's own body: a gateway in front of it, not ten missing scopes.
+            return self::failure( $first_403, false );
+        }
+        if ( $missing ) {
+            return self::manual( 'scoped', sprintf(
+                /* translators: %s: the missing n8n API key scopes, e.g. "workflow:delete, credential:create" */
+                __( 'This API key lacks scopes the setup needs: %s. In n8n under Settings → n8n API, use a key with Custom scopes that include them, then try again.', 'postquality' ),
+                implode( ', ', $missing )
+            ) );
+        }
+
+        return [ 'ok' => true, 'cause' => '', 'message' => __( 'Connected to n8n.', 'postquality' ), 'at' => time() ];
+    }
+
+    /** The body a probe sends: none, an empty object (a body-less PATCH gets 415 before the route is known), or the wrong types a create must refuse. */
+    private static function probe_body( string $kind ) {
+        return match ( $kind ) {
+            'empty'      => (object) [],
+            'workflow'   => [ 'name' => 0, 'nodes' => 0, 'connections' => 0, 'settings' => 0 ],
+            'credential' => [ 'name' => 0, 'type' => 0, 'data' => 0 ],
+            default      => null,
+        };
+    }
+
+    /**
+     * Did this call reach a handler that holds the key's scope? The list: a
+     * 2xx with JSON. Every other probe: 400, 404 or 415 with JSON, whatever
+     * the message (a handler says "Not Found" for an unknown id on DELETE and
+     * GET; the router's generic lower-case "not found" is told apart on the
+     * two ROUTE_CHECKED probes only).
+     */
+    private static function scope_present( string $scope, bool $is_list, array $answer ): bool {
+        if ( $is_list ) {
+            return self::is_2xx( $answer['code'] ) && null !== $answer['json'];
+        }
+        if ( in_array( $scope, self::ROUTE_CHECKED, true ) ) {
+            return self::route_exists( $answer );
+        }
+
+        return in_array( $answer['code'], [ 400, 404, 415 ], true ) && null !== $answer['json'];
     }
 
     /**
@@ -411,9 +513,9 @@ class PostQuality_N8n {
      * where a 405, or a 404 that is the router's generic "not found" (or a
      * JSON 404 without a message), means the endpoint is missing; a non-JSON
      * answer is never read as a missing endpoint. A 401 anywhere is the key
-     * refused; a JSON 403 on the route probe is n8n's own refusal of a key
-     * whose scopes exclude the setup's routes (story 74: the list call just
-     * passed, and a WAF page is not JSON). Each cause sentence is
+     * refused; a 403 here is a proxy's (n8n's own scope refusal, a JSON 403,
+     * is told apart in probe() before it gets here, story 169; a WAF page is
+     * not JSON). Each cause sentence is
      * built once: `message` appends the manual-path sentence, `reason`
      * carries it bare for record_failure().
      *
@@ -442,9 +544,6 @@ class PostQuality_N8n {
         }
         if ( ! $on_route && 404 === $code ) {
             return self::manual( 'api_disabled', __( 'n8n answered 404: the public API is turned off on this instance (N8N_PUBLIC_API_DISABLED), or this is not your n8n address. Check the address.', 'postquality' ) );
-        }
-        if ( $on_route && 403 === $code && null !== $response['json'] ) {
-            return self::manual( 'scoped', __( 'This API key cannot create credentials or publish workflows: n8n limits what it may do. In n8n under Settings → n8n API, create a key without scope limits, then try again.', 'postquality' ) );
         }
         if ( 403 === $code || null === $response['json'] ) {
             return self::manual( 'proxy', __( 'n8n did not answer as expected: a proxy or firewall in front of it is the likely cause. Allow calls from this site to the /api/v1/ path of n8n.', 'postquality' ) );

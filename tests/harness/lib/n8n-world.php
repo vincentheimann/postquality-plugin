@@ -229,6 +229,33 @@ function resp(int $code, $body): array {
 define('LIST_OK', resp(200, ['data' => [], 'nextCursor' => null]));
 define('ROUTE_OK', resp(404, ['message' => 'Credential not found']));
 define('ROUTER_404', resp(404, ['message' => 'not found'])); // what a missing route answers
+/* Story 169: what n8n answers each of the ten probes of PostQuality_N8n::SCOPE_PROBES when the key holds the scope (measured on 2.42.3 and 2.50.17, memory/n8n-provisioning.md), and when it lacks it. */
+define('FORBIDDEN', resp(403, ['message' => 'Forbidden'])); // n8n's exact scope refusal, also the list's
+define('PROBE_OK', [
+    LIST_OK,
+    resp(404, ['message' => 'Not Found']),                                                                  // workflow:read
+    resp(400, ['message' => 'request/body/name Expected string, received number']),                          // workflow:create
+    resp(400, ['message' => "request/body must have required property 'name'"]),                           // workflow:update
+    resp(404, ['message' => 'You do not have permission to activate this workflow. Ask the owner to share it with you.']),
+    resp(404, ['message' => 'You do not have permission to deactivate this workflow. Ask the owner to share it with you.']),
+    resp(404, ['message' => 'Not Found']),                                                                  // workflow:delete
+    resp(400, ['message' => 'request/body/name Expected string, received number']),                          // credential:create
+    ROUTE_OK,                                                                                               // credential:update
+    resp(404, ['message' => 'Not Found']),                                                                  // credential:delete
+]);
+/* Literals, not read from the code under test: a typo in the plugin's table must fail the golden row. */
+define('PROBE_SCOPES', ['workflow:list', 'workflow:read', 'workflow:create', 'workflow:update', 'workflow:activate', 'workflow:deactivate', 'workflow:delete', 'credential:create', 'credential:update', 'credential:delete']);
+/** The ten probes' answers, with some replaced: [index => answer]. */
+function probes(array $replace = []): array {
+    $all = $replace + PROBE_OK;
+    ksort($all);
+
+    return array_values($all);
+}
+/** The probes' answers up to (not including) index $i, then $answer: where a probe stops. */
+function probe_until(int $i, $answer): array {
+    return array_merge(array_slice(PROBE_OK, 0, $i), [$answer]);
+}
 
 $replies = []; // every REST reply, for the key-leak check
 
@@ -700,7 +727,10 @@ function started_over(): bool {
 
 /* ─── Story 74: sentences, the stored connections, refusal_stored() ──── */
 const KEY_SENTENCE    = 'n8n refused this API key. Create a new one in n8n under Settings → n8n API, then try again.';
-const SCOPED_SENTENCE = 'This API key cannot create credentials or publish workflows: n8n limits what it may do. In n8n under Settings → n8n API, create a key without scope limits, then try again.';
+/** Story 169: the refusal for a key that lacks these scopes (names in the table's order). */
+function scoped_sentence(array $missing): string {
+    return 'This API key lacks scopes the setup needs: ' . implode(', ', $missing) . '. In n8n under Settings → n8n API, use a key with Custom scopes that include them, then try again.';
+}
 const REFUSED_FIX     = 'n8n refused the API key. Create a new one in n8n under Settings → n8n API, connect again, then try again.';
 define('UNAUTHORIZED', resp(401, ['message' => 'unauthorized']));
 $passing_probe = ['ok' => true, 'cause' => '', 'message' => 'Connected to n8n.', 'at' => 1700000000];

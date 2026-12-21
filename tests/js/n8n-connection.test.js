@@ -80,14 +80,19 @@ jest.mock(
 			value,
 			onChange,
 		} ) => (
-			<input
-				aria-label={ label }
-				data-help={ help }
-				type={ type }
-				placeholder={ placeholder }
-				value={ value }
-				onChange={ ( e ) => onChange( e.target.value ) }
-			/>
+			<>
+				<input
+					aria-label={ label }
+					type={ type }
+					placeholder={ placeholder }
+					value={ value }
+					onChange={ ( e ) => onChange( e.target.value ) }
+				/>
+				{ /* A help node (story 169) would read "[object Object]" in an attribute: render it. */ }
+				<div className="mock-field-help" data-for={ label }>
+					{ help }
+				</div>
+			</>
 		),
 	} ),
 	{ virtual: true }
@@ -154,6 +159,8 @@ async function mount( state, onChange ) {
 const field = ( label ) =>
 	document.querySelector( `input[aria-label="${ label }"]` );
 const text = () => document.body.textContent;
+const helpOf = ( label ) =>
+	document.querySelector( `.mock-field-help[data-for="${ label }"]` );
 
 /**
  * Type into a mocked TextControl (React's own value setter, then input).
@@ -245,8 +252,8 @@ describe( 'n8n Instance section: the connection block', () => {
 		await click( '.pqm-n8n-change' );
 		expect( summaryLine() ).toBe( 'API key: set' );
 		expect( field( 'n8n API key' ).placeholder ).toBe( '' );
-		expect( field( 'n8n API key' ).dataset.help ).toBe(
-			'A key is stored. Type a new key to replace it.'
+		expect( helpOf( 'n8n API key' ).textContent ).toMatch(
+			/^A key is stored\. Type a new key to replace it\. Create one in n8n/
 		);
 	} );
 
@@ -257,8 +264,8 @@ describe( 'n8n Instance section: the connection block', () => {
 		);
 		expect( text() ).toContain( 'API key: not set' );
 		expect( field( 'n8n API key' ).placeholder ).toBe( '' );
-		expect( field( 'n8n API key' ).dataset.help ).toContain(
-			'Create one in n8n under Settings → n8n API.'
+		expect( helpOf( 'n8n API key' ).textContent ).toContain(
+			'Create one in n8n under Settings → n8n API. Use a key for this site alone, with an expiration date, and choose Custom with these scopes:'
 		);
 		expect( $( '.mock-notice-success' ) ).toBeNull();
 		expect( $( '.pqm-n8n-forget' ) ).toBeNull();
@@ -341,8 +348,8 @@ describe( 'n8n Instance section: the connection block', () => {
 		expect( field( 'n8n API key' ).value ).toBe( '' );
 		expect( field( 'n8n API key' ).type ).toBe( 'password' );
 		expect( field( 'n8n API key' ).placeholder ).toBe( '••••••••ab12' );
-		expect( field( 'n8n API key' ).dataset.help ).toBe(
-			'Type a new key to replace it.'
+		expect( helpOf( 'n8n API key' ).textContent ).toMatch(
+			/^Type a new key to replace it\. Create one in n8n/
 		);
 		expect(
 			[
@@ -1619,6 +1626,112 @@ describe( 'Start over (story 71)', () => {
 			expect( await pressUpdate() ).toBe( true );
 			expect( updateModal() ).toBeNull();
 			expect( apiFetch ).toHaveBeenCalledTimes( 1 );
+		} );
+	} );
+
+	describe( 'story 169: the API key hint names the scopes', () => {
+		const SCOPES = [
+			'workflow:list',
+			'workflow:read',
+			'workflow:create',
+			'workflow:update',
+			'workflow:activate',
+			'workflow:deactivate',
+			'workflow:delete',
+			'credential:create',
+			'credential:update',
+			'credential:delete',
+		];
+		const SCOPE_TEXT =
+			'Workflow: ' +
+			SCOPES.slice( 0, 7 ).join( ' ' ) +
+			' Credential: ' +
+			SCOPES.slice( 7 ).join( ' ' );
+		const link = () => helpOf( 'n8n API key' ).querySelector( 'a' );
+
+		test( 'the help reads as one text: spaces between the sentence, the groups and the scopes', async () => {
+			await mount( NOT_SET );
+			expect( helpOf( 'n8n API key' ).textContent ).toBe(
+				'Create one in n8n under Settings → n8n API. Use a key for this site alone, with an expiration date, and choose Custom with these scopes: ' +
+					SCOPE_TEXT
+			);
+		} );
+
+		test( 'the ten scopes in two groups, in order, after the advice', async () => {
+			await mount( NOT_SET );
+			const help = helpOf( 'n8n API key' );
+			expect(
+				[ ...help.querySelectorAll( 'code' ) ].map(
+					( c ) => c.textContent
+				)
+			).toEqual( SCOPES );
+			const groups = [ ...help.querySelectorAll( '.pqm-n8n-scopes' ) ];
+			expect(
+				groups.map( ( g ) => g.firstChild.textContent.trim() )
+			).toEqual( [ 'Workflow:', 'Credential:' ] );
+			expect(
+				groups.map( ( g ) => g.querySelectorAll( 'code' ).length )
+			).toEqual( [ 7, 3 ] );
+		} );
+
+		test.each( [
+			[ '' ],
+			[ 'n8n.example.com' ],
+			[ 'http://n8n.example.com' ],
+			[ 'javascript:alert(1)' ],
+			[ 'https:n8n.example.com' ],
+			[ 'https:/n8n.example.com' ],
+			[ 'http://127.1:5678' ],
+		] )(
+			'address "%s": the menu path as plain text, no link',
+			async ( address ) => {
+				await mount( NOT_SET );
+				await typeInto( 'n8n address', address );
+				expect( link() ).toBeNull();
+				expect( helpOf( 'n8n API key' ).textContent ).toContain(
+					'Create one in n8n under Settings → n8n API.'
+				);
+			}
+		);
+
+		test.each( [
+			[
+				'https://n8n.example.com/home/workflows',
+				'https://n8n.example.com/settings/api',
+			],
+			[ 'http://127.0.0.1:5678/x', 'http://127.0.0.1:5678/settings/api' ],
+			[ 'http://[::1]:5678', 'http://[::1]:5678/settings/api' ],
+		] )(
+			'address "%s": the link follows the typing, new tab',
+			async ( address, href ) => {
+				await mount( NOT_SET );
+				await typeInto( 'n8n address', address );
+				expect( link().getAttribute( 'href' ) ).toBe( href );
+				expect( link().getAttribute( 'target' ) ).toBe( '_blank' );
+				expect( link().getAttribute( 'rel' ) ).toBe( 'noreferrer' );
+				expect( link().textContent ).toBe( 'Settings → n8n API' );
+			}
+		);
+
+		test( 'a stored key: the state sentence first, then the scope block', async () => {
+			await mount( CONNECTED );
+			await click( '.pqm-n8n-change' );
+			const scopesIn = ( t ) => t.slice( t.indexOf( 'Workflow:' ) );
+			const sentence = ' Create one in n8n under Settings → n8n API.';
+			let t = helpOf( 'n8n API key' ).textContent;
+			expect(
+				t.startsWith( 'Type a new key to replace it.' + sentence )
+			).toBe( true );
+			expect( scopesIn( t ) ).toBe( SCOPE_TEXT );
+			await mount( { ...CONNECTED, key_hint: '' } );
+			await click( '.pqm-n8n-change' );
+			t = helpOf( 'n8n API key' ).textContent;
+			expect(
+				t.startsWith(
+					'A key is stored. Type a new key to replace it.' + sentence
+				)
+			).toBe( true );
+			expect( scopesIn( t ) ).toBe( SCOPE_TEXT );
 		} );
 	} );
 } );

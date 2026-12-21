@@ -315,7 +315,7 @@ check('story 74, a stored refusal (key): n8n.connected false, Connect your n8n o
     $s['n8n']['connected'] === false && $s['n8n']['key_set'] === true && $s['n8n']['probe']['cause'] === 'key'
     && $n8n_steps($s) === ['n8n' => false, 'provision' => false, 'manual' => false] && $s['manual'] === false && $s['manual_reason'] === null
     && PostQuality_N8n::connected() === false && postquality_manual_reason() === null);
-$scoped_reason  = 'This API key cannot create credentials or publish workflows: n8n limits what it may do. In n8n under Settings → n8n API, create a key without scope limits, then try again.';
+$scoped_reason  = 'This API key lacks scopes the setup needs: workflow:delete. In n8n under Settings → n8n API, use a key with Custom scopes that include them, then try again.';
 $refused_scoped = [PostQuality_N8n::OPTION => ['probe' => ['ok' => false, 'cause' => 'scoped', 'message' => $scoped_reason . ' Or set up the workflow by hand with the Workflow File section.', 'at' => 1760000500],
     'failed' => ['cause' => 'scoped', 'message' => $scoped_reason, 'at' => 1760000500]] + $key[PostQuality_N8n::OPTION]];
 site($fresh + $refused_scoped);

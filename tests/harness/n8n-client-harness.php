@@ -35,22 +35,36 @@ check('postquality_manage_settings: allowed', PostQuality_REST_API::check_manage
 
 /* ─── Row: Connected ─────────────────────────────────────────────────── */
 echo "Connected\n";
-site([], [LIST_OK, ROUTE_OK, ROUTE_OK]);
+site([], PROBE_OK);
 $r = post(['base_url' => '  https://n8n.example.com/home/workflows?x=1  ', 'api_key' => ' ' . KEY . ' ']);
 check('probe ok, "Connected to n8n.", no version claimed', $r['probe'] === ['ok' => true, 'cause' => '', 'message' => 'Connected to n8n.', 'at' => $r['probe']['at']]
     && abs($r['probe']['at'] - time()) <= 5);
 check('reply: base URL = the origin (editor path dropped), key set, its last 4 characters, the probe',
     $r['base_url'] === BASE && $r['key_set'] === true && $r['key_hint'] === '6789' && $r['connected'] === true
     && array_keys($r) === ['probe', 'base_url', 'key_set', 'key_hint', 'connected', 'setup', 'adoptable', 'rotatable']);
-check('calls, in order: one-item workflow list, the two route probes (D2)', calls() === [
+$probe_id = 'pqm-probe-unknown-id';
+check('calls, in order: the ten probes, one per scope (story 169, D2: an id that cannot exist or a body n8n must refuse)', calls() === [
     'GET ' . BASE . '/api/v1/workflows?limit=1',
-    'POST ' . BASE . '/api/v1/workflows/pqm-probe-unknown-id/activate',
-    'PATCH ' . BASE . '/api/v1/credentials/pqm-probe-unknown-id',
-]);
+    'GET ' . BASE . "/api/v1/workflows/$probe_id",
+    'POST ' . BASE . '/api/v1/workflows',
+    'PUT ' . BASE . "/api/v1/workflows/$probe_id",
+    'POST ' . BASE . "/api/v1/workflows/$probe_id/activate",
+    'POST ' . BASE . "/api/v1/workflows/$probe_id/deactivate",
+    'DELETE ' . BASE . "/api/v1/workflows/$probe_id",
+    'POST ' . BASE . '/api/v1/credentials',
+    'PATCH ' . BASE . "/api/v1/credentials/$probe_id",
+    'DELETE ' . BASE . "/api/v1/credentials/$probe_id",
+] && array_column(PostQuality_N8n::SCOPE_PROBES, 0) === PROBE_SCOPES && count(PROBE_SCOPES) === 10);
+$hint_src = file_get_contents(dirname(__DIR__, 2) . '/src/n8n-connection/index.js');
+$hint_src = substr($hint_src, strpos($hint_src, 'SCOPE_GROUPS = ['), strpos($hint_src, 'function apiKeysPage') - strpos($hint_src, 'SCOPE_GROUPS = ['));
+preg_match_all("/'((?:workflow|credential):[a-z]+)'/", $hint_src, $hint_scopes);
+check('the hint\'s ten scopes (src/n8n-connection/index.js, SCOPE_GROUPS) are the probe\'s, in the same order', $hint_scopes[1] === PROBE_SCOPES);
 check('every call: plugin User-Agent, no redirect, the key (trimmed)', calls_signed(KEY));
-check('the route probes carry an empty JSON object (a body-less PATCH gets 415 before the route is known)',
-    array_map(static fn($c) => [$c[1]['headers']['Content-Type'] ?? null, $c[1]['body'] ?? null], array_slice($GLOBALS['tw']['calls'], 1))
-    === [['application/json', '{}'], ['application/json', '{}']]);
+check('the bodies: none on the reads and DELETEs, `{}` on PUT, activate, deactivate and PATCH, wrong types (never a valid body) on the two creates',
+    array_map(static fn($c) => [$c[1]['headers']['Content-Type'] ?? null, $c[1]['body'] ?? null], $GLOBALS['tw']['calls'])
+    === [[null, null], [null, null],
+        ['application/json', '{"name":0,"nodes":0,"connections":0,"settings":0}'], ['application/json', '{}'], ['application/json', '{}'], ['application/json', '{}'],
+        [null, null], ['application/json', '{"name":0,"type":0,"data":0}'], ['application/json', '{}'], [null, null]]);
 check('stored in postquality_n8n_api: origin, key, probe — autoload off', $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] === ['base_url' => BASE, 'api_key' => KEY, 'probe' => $r['probe']]
     && $GLOBALS['tw']['autoload'][PostQuality_N8n::OPTION] === false);
 check('... and only there: postquality_settings never written', $GLOBALS['tw']['writes'] === [PostQuality_N8n::OPTION]);
@@ -76,20 +90,20 @@ foreach ([
 
 /* ─── Row: Missing endpoint vs existing (D2, the 2.42.3 shapes) ─────── */
 echo "Endpoint probe shapes\n";
-site([], [LIST_OK, ROUTER_404]);
+site([], probe_until(4, ROUTER_404));
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('the router\'s generic 404 "not found" on activate = missing endpoint; only its cause stored (entry 2), no URL, no key', $r['probe']['cause'] === 'missing_endpoint'
     && $r['probe']['message'] === 'Your n8n lacks an API endpoint the setup needs. Update n8n to 2.42.3 or later. Or set up the workflow by hand with the Workflow File section.'
     && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] === ['failed' => ['cause' => 'missing_endpoint', 'message' => 'Your n8n lacks an API endpoint the setup needs. Update n8n to 2.42.3 or later.', 'at' => $r['probe']['at']]]
     && PostQuality_N8n::public_state() === ['base_url' => '', 'key_set' => false, 'key_hint' => '', 'probe' => null, 'connected' => false, 'setup' => null, 'adoptable' => false, 'rotatable' => false]);
-site([], [LIST_OK, ROUTE_OK, resp(404, ['message' => 'NOT FOUND '])]);
+site([], probe_until(8, resp(404, ['message' => 'NOT FOUND '])));
 check('... case and spaces do not matter', post(['base_url' => BASE, 'api_key' => KEY])['probe']['cause'] === 'missing_endpoint');
 foreach ([
-    'activate refused for the unknown id (404)' => [resp(404, ['message' => 'You do not have permission to activate this workflow. Ask the owner to share it with you.']), ROUTE_OK],
-    'a validator 400 in n8n\'s error shape'      => [ROUTE_OK, resp(400, ['message' => 'request/body must have required property \'data\''])],
-    'a 415 in n8n\'s error shape'                => [ROUTE_OK, resp(415, ['message' => 'unsupported media type undefined'])],
+    'activate refused for the unknown id (404)' => PROBE_OK,
+    'a validator 400 in n8n\'s error shape'      => probes([8 => resp(400, ['message' => 'request/body must have required property \'data\''])]),
+    'a 415 in n8n\'s error shape'                => probes([8 => resp(415, ['message' => 'unsupported media type undefined'])]),
 ] as $label => $routes) {
-    site([], array_merge([LIST_OK], $routes));
+    site([], $routes);
     $r = post(['base_url' => BASE, 'api_key' => KEY]);
     check("$label = the endpoint exists: connected, stored", $r['probe']['ok'] === true && $r['key_set'] === true);
 }
@@ -110,7 +124,7 @@ foreach (['n8n.example.com', 'ftp://n8n.example.com', 'https://', ''] as $url) {
         $r['probe']['cause'] === 'invalid_url' && $GLOBALS['tw']['calls'] === [] && unchanged($stored_conn));
 }
 foreach (['http://localhost:5678' => 'http://localhost:5678', 'http://127.0.0.1:5678/home' => 'http://127.0.0.1:5678', 'http://[::1]:5678' => 'http://[::1]:5678'] as $url => $origin) {
-    site([], [LIST_OK, ROUTE_OK, ROUTE_OK]);
+    site([], PROBE_OK);
     $r = post(['base_url' => $url, 'api_key' => KEY]);
     check("$url: allowed over http (local), stored as $origin", $r['probe']['ok'] === true && $r['base_url'] === $origin
         && ($GLOBALS['tw']['calls'][0][0] ?? '') === "$origin/api/v1/workflows?limit=1");
@@ -121,19 +135,23 @@ $failures = [
     'Key refused (401)' => [[resp(401, ['message' => 'unauthorized'])], 'key', 'Settings → n8n API'],
     'API disabled (404 on /api/v1/workflows)' => [[resp(404, ['message' => 'not found'])], 'api_disabled', 'public API is turned off'],
     'API disabled, a non-JSON 404' => [[resp(404, 'Cannot GET /api/v1/workflows')], 'api_disabled', 'public API is turned off'],
-    'WAF: 403' => [[resp(403, ['message' => 'Forbidden'])], 'proxy', 'proxy or firewall'],
+    'WAF: a JSON 403 that is not n8n\'s exact body, on the list (story 169): one call' => [[resp(403, ['message' => 'Request blocked by security policy'])], 'proxy', 'proxy or firewall'],
+    'WAF: n8n\'s exact 403 body on every call (an API gateway): a proxy, not ten missing scopes' => [array_fill(0, 10, FORBIDDEN), 'proxy', 'proxy or firewall'],
     'WAF: Cloudflare 1010' => [[resp(403, 'error code: 1010')], 'proxy', 'proxy or firewall'],
     'WAF: a non-JSON 200 (a login or challenge page)' => [[resp(200, '<html>Just a moment...</html>')], 'proxy', 'proxy or firewall'],
     'WAF: a redirect (never followed)' => [[resp(302, '')], 'proxy', 'proxy or firewall'],
     'Unreachable (DNS)' => [[new WP_Error('http_request_failed', 'cURL error 6: Could not resolve host: n8n.example.com')], 'unreachable', 'cURL error 6: Could not resolve host: n8n.example.com'],
     'Unreachable (TLS)' => [[new WP_Error('http_request_failed', 'cURL error 60: SSL certificate problem')], 'unreachable', 'cURL error 60: SSL certificate problem'],
-    'Missing endpoint: 405 on activate' => [[LIST_OK, resp(405, ['message' => 'method not allowed'])], 'missing_endpoint', 'Update n8n to 2.42.3 or later'],
-    'Missing endpoint: a JSON 404 without n8n\'s shape on PATCH /credentials' => [[LIST_OK, ROUTE_OK, resp(404, ['error' => 'route'])], 'missing_endpoint', 'lacks an API endpoint'],
-    'Route probe: a non-JSON 404 is a proxy, never a missing endpoint (D2)' => [[LIST_OK, resp(404, '<html>Not Found</html>')], 'proxy', 'proxy or firewall'],
-    'Route probe unreachable' => [[LIST_OK, ROUTE_OK, new WP_Error('http_request_failed', 'cURL error 28: timed out')], 'unreachable', 'cURL error 28'],
-    'Route probe: the key refused (401, story 74)' => [[LIST_OK, resp(401, ['message' => 'unauthorized'])], 'key', 'Settings → n8n API'],
-    'Route probe: a JSON 403, a key whose scopes exclude the setup\'s routes (story 74)' => [[LIST_OK, resp(403, ['message' => 'Forbidden'])], 'scoped', 'cannot create credentials or publish workflows'],
-    'Route probe: a non-JSON 403 is a proxy (story 74)' => [[LIST_OK, ROUTE_OK, resp(403, '<html>Forbidden</html>')], 'proxy', 'proxy or firewall'],
+    'Missing endpoint: 405 on activate' => [probe_until(4, resp(405, ['message' => 'method not allowed'])), 'missing_endpoint', 'Update n8n to 2.42.3 or later'],
+    'Missing endpoint: a JSON 404 without n8n\'s shape on PATCH /credentials' => [probe_until(8, resp(404, ['error' => 'route'])), 'missing_endpoint', 'lacks an API endpoint'],
+    'Route probe: a non-JSON 404 is a proxy, never a missing endpoint (D2)' => [probe_until(1, resp(404, '<html>Not Found</html>')), 'proxy', 'proxy or firewall'],
+    'Route probe unreachable' => [probe_until(8, new WP_Error('http_request_failed', 'cURL error 28: timed out')), 'unreachable', 'cURL error 28'],
+    'Route probe: the key refused (401, story 74)' => [probe_until(1, resp(401, ['message' => 'unauthorized'])), 'key', 'Settings → n8n API'],
+    'Route probe: a JSON 403 on the last call, a key without credential:delete (stories 74, 169)' => [probes([9 => FORBIDDEN]), 'scoped', 'lacks scopes the setup needs: credential:delete.'],
+    'Route probe: a non-JSON 403 is a proxy (story 74)' => [probe_until(2, resp(403, '<html>Forbidden</html>')), 'proxy', 'proxy or firewall'],
+    'Route probe: a 401 after some 403s: the key, the probe stops (story 169)' => [array_merge([LIST_OK, FORBIDDEN, FORBIDDEN], [resp(401, ['message' => 'unauthorized'])]), 'key', 'Settings → n8n API'],
+    'Route probe: a timeout after some 403s: unreachable (story 169)' => [array_merge([LIST_OK, FORBIDDEN, FORBIDDEN], [new WP_Error('http_request_failed', 'cURL error 28: timed out')]), 'unreachable', 'cURL error 28'],
+    'Route probe: a non-JSON 403 after some 403s: a proxy (story 169)' => [array_merge([LIST_OK, FORBIDDEN, FORBIDDEN], [resp(403, '<html>Forbidden</html>')]), 'proxy', 'proxy or firewall'],
     'n8n error (500 JSON)' => [[resp(500, ['message' => 'Internal error'])], 'unexpected', 'HTTP 500'],
 ];
 foreach ($failures as $label => [$queue, $cause, $says]) {
@@ -152,9 +170,9 @@ foreach ($failures as $label => [$queue, $cause, $says]) {
             $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] === ['cause' => $cause, 'message' => $r['probe']['reason'], 'at' => $r['probe']['at']]
             && $GLOBALS['tw']['writes'] === [PostQuality_N8n::OPTION] && $GLOBALS['tw']['autoload'][PostQuality_N8n::OPTION] === false);
     }
-    check('... every call signed, nothing left unscripted', calls_signed(KEY) && $GLOBALS['tw']['queue'] === []);
+    check('... every call signed, nothing left unscripted, exactly the scripted calls made (the probe stops where its answer says)', calls_signed(KEY) && $GLOBALS['tw']['queue'] === [] && count($GLOBALS['tw']['calls']) === count($queue));
 }
-site([], [LIST_OK, resp(405, '')]);
+site([], probe_until(4, resp(405, '')));
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('Missing endpoint: a 405 without a body, only its cause stored', $r['probe']['cause'] === 'missing_endpoint'
     && array_keys($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]) === ['failed']);
@@ -162,7 +180,7 @@ check('Missing endpoint: a 405 without a body, only its cause stored', $r['probe
 /* ─── Rows: the failure record (entry 2, D1) ─────────────────────────── */
 echo "Failure record\n";
 $failed_conn = [PostQuality_N8n::OPTION => $stored_conn[PostQuality_N8n::OPTION] + ['failed' => ['cause' => 'proxy', 'message' => 'n8n did not answer as expected.', 'at' => 1700000100]]];
-site($failed_conn, [LIST_OK, ROUTE_OK, ROUTE_OK]);
+site($failed_conn, PROBE_OK);
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('a passing probe after a stored failure: `failed` gone', $r['probe']['ok'] === true
     && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] === ['base_url' => BASE, 'api_key' => KEY, 'probe' => $r['probe']]
@@ -188,12 +206,12 @@ check('public_state() leaves the failure out (entries 8 and 10 add setup, adopta
 
 /* ─── Row: Re-check ──────────────────────────────────────────────────── */
 echo "Re-check\n";
-site([PostQuality_N8n::OPTION => ['base_url' => BASE, 'api_key' => KEY, 'probe' => $stored_conn[PostQuality_N8n::OPTION]['probe']]], [LIST_OK, ROUTE_OK, ROUTE_OK]);
+site([PostQuality_N8n::OPTION => ['base_url' => BASE, 'api_key' => KEY, 'probe' => $stored_conn[PostQuality_N8n::OPTION]['probe']]], PROBE_OK);
 $r = post([]);
 check('POST without key or URL: the probe re-runs on the stored address with the stored key', $r['probe']['ok'] === true
-    && count($GLOBALS['tw']['calls']) === 3 && $GLOBALS['tw']['calls'][0][0] === BASE . '/api/v1/workflows?limit=1' && calls_signed(KEY));
+    && count($GLOBALS['tw']['calls']) === 10 && $GLOBALS['tw']['calls'][0][0] === BASE . '/api/v1/workflows?limit=1' && calls_signed(KEY));
 check('... the fresh probe is stored', $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe'] === $r['probe'] && $r['probe']['at'] !== 1700000000);
-site([PostQuality_N8n::OPTION => ['base_url' => BASE, 'api_key' => KEY, 'probe' => $stored_conn[PostQuality_N8n::OPTION]['probe']]], [LIST_OK, ROUTE_OK, ROUTE_OK]);
+site([PostQuality_N8n::OPTION => ['base_url' => BASE, 'api_key' => KEY, 'probe' => $stored_conn[PostQuality_N8n::OPTION]['probe']]], PROBE_OK);
 check('POST with the stored address typed again, key empty: same re-check', post(['base_url' => BASE . '/home', 'api_key' => ''])['probe']['ok'] === true && calls_signed(KEY));
 $before = [PostQuality_N8n::OPTION => ['base_url' => BASE, 'api_key' => KEY, 'probe' => $stored_conn[PostQuality_N8n::OPTION]['probe']]];
 site($before, [resp(401, ['message' => 'unauthorized'])]);
@@ -203,7 +221,7 @@ check('re-check refused (key revoked, story 74): cause key; the stored probe = t
     $r['probe']['cause'] === 'key' && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] === ['base_url' => BASE, 'api_key' => KEY, 'probe' => $r['probe']]
     && array_keys($r['probe']) === ['ok', 'cause', 'message', 'at'] && $GLOBALS['tw']['writes'] === [PostQuality_N8n::OPTION]
     && $r['connected'] === false && $r['rotatable'] === false && $r['adoptable'] === false && PostQuality_N8n::public_state()['connected'] === false);
-site($stored_conn, [LIST_OK, ROUTE_OK, ROUTE_OK]);
+site($stored_conn, PROBE_OK);
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('Connect with a new key: the reply carries the last 4 of the new key at once', $r['probe']['ok'] === true && $r['key_hint'] === '6789');
 site($stored_conn, [resp(401, ['message' => 'unauthorized'])]);
@@ -260,7 +278,7 @@ foreach ([
     'a 500'                   => [resp(500, ['message' => 'Internal error'])],
     'a timeout'               => [timed_out()],
     'a 404 on the list'       => [resp(404, ['message' => 'not found'])],
-    'a proxy\'s 404 on a route' => [LIST_OK, resp(404, '<html>Not Found</html>')],
+    'a proxy\'s 404 on a route' => probe_until(1, resp(404, '<html>Not Found</html>')),
 ] as $label => $queue) {
     site($passing_conn, $queue);
     $r = post([]);
@@ -276,29 +294,29 @@ $r = post(['base_url' => 'https://other.example.com', 'api_key' => KEY]);
 check('... the stored key typed for another address: not the stored connection, nothing stored changes', unchanged($passing_conn) && $r['probe']['cause'] === 'key');
 
 echo "Story 74: the route probe's 401 and 403\n";
-site($passing_conn, [LIST_OK, UNAUTHORIZED]);
+site($passing_conn, probe_until(4, UNAUTHORIZED));
 $r = post([]);
 check('route 401 (list 200, activate 401): cause key, the key sentence, no manual path; the stored key\'s, so recorded', $r['probe']['cause'] === 'key'
     && $r['probe']['message'] === KEY_SENTENCE && !isset($r['probe']['reason']) && refusal_stored('key') && !isset($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed']));
-site($passing_conn, [LIST_OK, ROUTE_OK, resp(403, ['message' => 'Forbidden'])]);
+site($passing_conn, probes([8 => FORBIDDEN]));
 $r = post([]);
-check('route 403 with JSON (on PATCH /credentials): cause scoped, the scoped sentence + the manual one; `failed` recorded; the stored key\'s: the probe replaced, without `reason`',
-    $r['probe']['cause'] === 'scoped' && $r['probe']['message'] === SCOPED_SENTENCE . ' ' . MANUAL_SENTENCE && $r['probe']['reason'] === SCOPED_SENTENCE
-    && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] === ['cause' => 'scoped', 'message' => SCOPED_SENTENCE, 'at' => $r['probe']['at']]
+check('route 403 with JSON (on PATCH /credentials): cause scoped, the sentence naming credential:update + the manual one; `failed` recorded; the stored key\'s: the probe replaced, without `reason`',
+    $r['probe']['cause'] === 'scoped' && $r['probe']['message'] === scoped_sentence(['credential:update']) . ' ' . MANUAL_SENTENCE && $r['probe']['reason'] === scoped_sentence(['credential:update'])
+    && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] === ['cause' => 'scoped', 'message' => scoped_sentence(['credential:update']), 'at' => $r['probe']['at']]
     && refusal_stored('scoped') && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe']['message'] === $r['probe']['message']);
-check('... the Workflow File section says so after a reload: the manual reason is the scoped sentence, the page on the manual path', postquality_manual_reason() === ['kind' => 'probe', 'message' => SCOPED_SENTENCE, 'at' => gmdate('F j, Y', $r['probe']['at'])]
-    && state_of($block = PostQuality_Admin::render_workflow_body()) === 'manual' && str_contains($block, SCOPED_SENTENCE));
+check('... the Workflow File section says so after a reload: the manual reason is the scoped sentence, the page on the manual path', postquality_manual_reason() === ['kind' => 'probe', 'message' => scoped_sentence(['credential:update']), 'at' => gmdate('F j, Y', $r['probe']['at'])]
+    && state_of($block = PostQuality_Admin::render_workflow_body()) === 'manual' && str_contains($block, scoped_sentence(['credential:update'])));
 site($passing_conn + ['postquality_settings' => ['webhook_token' => TOKEN]], [UNAUTHORIZED]);
 $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed'] = ['cause' => 'proxy', 'message' => 'n8n did not answer as expected.', 'at' => 1700000100];
 post([]);
 check('an older proxy record, then a re-check refused (401): no manual reason (the record predates the refusal), the page not set up (not manual), GET /setup not manual',
     refusal_stored('key') && postquality_manual_reason() === null && state_of(PostQuality_Admin::render_workflow_body()) === 'not-set-up'
     && PostQuality_REST_API::get_setup_callback()->get_data()['manual'] === false);
-site($passing_conn, [LIST_OK, ROUTE_OK, resp(403, ['message' => 'Forbidden'])]);
+site($passing_conn, probes([8 => FORBIDDEN]));
 $r = post([]);
 check('... a scoped refusal writes the probe and `failed` with one `at`: the manual reason is its sentence', ($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed']['at'] ?? 0) === $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe']['at']
-    && (postquality_manual_reason()['message'] ?? '') === SCOPED_SENTENCE);
-site($passing_conn, [LIST_OK, resp(403, '<html>Forbidden</html>')]);
+    && (postquality_manual_reason()['message'] ?? '') === scoped_sentence(['credential:update']));
+site($passing_conn, probe_until(4, resp(403, '<html>Forbidden</html>')));
 $r = post([]);
 check('route 403 without JSON: proxy as today; the passing probe kept, `failed` recorded', $r['probe']['cause'] === 'proxy'
     && $GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe'] === $passing_probe && ($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed']['cause'] ?? '') === 'proxy');
@@ -357,7 +375,7 @@ foreach ([
     check("$label: 400 pqm_n8n_not_connected, the stored probe's message (not \"No n8n API key is set\"), zero calls, nothing written",
         refused($r, 'pqm_n8n_not_connected', 400) && $r->message === KEY_SENTENCE && calls() === [] && untouched());
 }
-managed([LIST_OK, ROUTE_OK, ROUTE_OK]);
+managed(PROBE_OK);
 $GLOBALS['tw']['options'][PostQuality_N8n::OPTION] = $refused_conn[PostQuality_N8n::OPTION];
 $r = post(['base_url' => BASE, 'api_key' => KEY]);
 check('a probe passes again: connected, rotatable — Update and Rotate back on the page', $r['connected'] === true && $r['rotatable'] === true && PostQuality_N8n::connected()
@@ -383,6 +401,64 @@ check('story 77: is_2xx() = 200, 204, 299 pass; 300 and 199 fail; origin_of() = 
 check('story 77: the token header, the Anthropic credential name and the 2xx test are spelled once each, in the client; the REST class, functions and admin read them',
     substr_count($src_n8n, "'X-PQM-Token'") === 1 && substr_count($src_n8n, '\'Anthropic - \' . $host') === 1 && substr_count($src_n8n, '>= 200 &&') === 1
     && !array_filter($sources, static fn($f) => preg_match("/'X-PQM-Token'|'Anthropic - '|>= 200 &&/", file_get_contents(dirname(__DIR__, 2) . '/postquality/' . $f))));
+
+/* ─── Story 169: the scopes the setup uses ───────────────────────────── */
+echo "Story 169: every scope tested, every missing one named\n";
+$all_but = static fn(array $drop) => array_values(array_diff(PROBE_SCOPES, $drop));
+$missing_of = static function (array $queue) use ($stored_conn): array {
+    site($stored_conn, $queue);
+    $r = post(['base_url' => BASE, 'api_key' => KEY]);
+
+    return [$r['probe'], count($GLOBALS['tw']['calls']), $GLOBALS['tw']['queue']];
+};
+[$p, $n, $left] = $missing_of(probes([2 => FORBIDDEN, 3 => FORBIDDEN, 4 => FORBIDDEN, 5 => FORBIDDEN, 6 => FORBIDDEN, 7 => FORBIDDEN, 8 => FORBIDDEN, 9 => FORBIDDEN]));
+check('Read only key (list 200, read 404, eight JSON 403): scoped, names the 8 in the table\'s order, all 10 calls made, the manual path offered',
+    $p['cause'] === 'scoped' && $p['reason'] === scoped_sentence(array_slice(PROBE_SCOPES, 2)) && $n === 10 && $left === []
+    && str_ends_with($p['message'], MANUAL_SENTENCE));
+[$p, $n] = $missing_of(probes([6 => FORBIDDEN]));
+check('Custom without workflow:delete: scoped naming workflow:delete only', $p['cause'] === 'scoped' && $p['reason'] === scoped_sentence(['workflow:delete']) && $n === 10);
+foreach (PROBE_SCOPES as $i => $scope) {
+    [$p] = $missing_of(probes([$i => FORBIDDEN]));
+    check("only $scope lacking (call $i): scoped naming it", $p['cause'] === 'scoped' && $p['reason'] === scoped_sentence([$scope]));
+}
+[$p, $n] = $missing_of(probes([0 => FORBIDDEN]));
+check('Lacks workflow:list (n8n\'s exact 403 on the list, later calls not 403): probing goes on, scoped names workflow:list; 10 calls', $p['cause'] === 'scoped' && $p['reason'] === scoped_sentence(['workflow:list']) && $n === 10);
+[$p, $n] = $missing_of(probes([0 => FORBIDDEN, 1 => FORBIDDEN, 9 => FORBIDDEN]));
+check('... list plus others: all named, in order', $p['reason'] === scoped_sentence(['workflow:list', 'workflow:read', 'credential:delete']));
+[$p, $n] = $missing_of(array_fill(0, 10, FORBIDDEN));
+check('Everything 403 with n8n\'s body: proxy, not ten missing scopes; all 10 calls made', $p['cause'] === 'proxy' && $n === 10);
+[$p, $n] = $missing_of([resp(403, ['message' => 'Request blocked'])]);
+check('WAF JSON 403 on the list with another body: proxy after 1 call', $p['cause'] === 'proxy' && $n === 1);
+[$p, $n] = $missing_of(probes([6 => resp(404, ['message' => 'Not Found']), 9 => resp(404, ['message' => 'Not Found'])]));
+check('a handler\'s 404 "Not Found" on DELETE counts as present, never missing_endpoint', $p['ok'] === true && $n === 10);
+[$p, $n] = $missing_of(probes([4 => resp(404, ['message' => 'not found'])]));
+check('the router\'s lower-case "not found" on activate is still missing_endpoint (old n8n)', $p['cause'] === 'missing_endpoint' && $n === 5);
+[$p, $n] = $missing_of(probes([2 => resp(201, ['id' => 'x'])]));
+$accepted = static fn(int $code) => 'n8n accepted a test request it should refuse (HTTP ' . $code . '), so the check stopped. Do not check again: set up by hand for now, and remove any empty workflow or credential the test left in n8n.';
+check('workflow:create answers 2xx (the refused body was accepted): unexpected with the "do not check again" sentence, the probe stops at call 3',
+    $p['ok'] === false && $p['cause'] === 'unexpected' && $p['reason'] === $accepted(201) && $n === 3);
+[$p, $n] = $missing_of(probes([7 => resp(200, ['id' => 'x'])]));
+check('credential:create answers 2xx: the same, the probe stops at call 8', $p['cause'] === 'unexpected' && $p['reason'] === $accepted(200) && $n === 8);
+site($passing_conn, probes([2 => FORBIDDEN, 3 => FORBIDDEN, 4 => FORBIDDEN, 5 => FORBIDDEN, 6 => FORBIDDEN, 7 => FORBIDDEN, 8 => FORBIDDEN, 9 => FORBIDDEN]));
+post([]);
+check('Read only key on the stored key: the passing probe replaced by the refusal and `failed` recorded as scoped (D1)', refusal_stored('scoped')
+    && ($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['failed']['cause'] ?? '') === 'scoped' && PostQuality_N8n::connected() === false);
+foreach ([
+    'a 401 after some 403s: key, refusal recorded for the stored key' => [resp(401, ['message' => 'unauthorized']), 'key'],
+    'a timeout after some 403s: unreachable, the passing probe kept (D1), still connected' => [timed_out(), 'unreachable'],
+    'a non-JSON 403 after some 403s: proxy, the passing probe kept' => [resp(403, '<html>Forbidden</html>'), 'proxy'],
+] as $label => [$answer, $cause]) {
+    site($passing_conn, [LIST_OK, FORBIDDEN, FORBIDDEN, $answer]);
+    $r = post([]);
+    check("$label; 4 calls, the probe stops", $r['probe']['cause'] === $cause && count($GLOBALS['tw']['calls']) === 4 && $GLOBALS['tw']['queue'] === []
+        && ('key' === $cause ? refusal_stored('key') : ($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]['probe'] === $passing_probe && PostQuality_N8n::connected() === true)));
+}
+site($passing_conn, probes([6 => FORBIDDEN]));
+$r = post([]);
+check('stored key re-checked, now missing a scope: the passing probe replaced by the refusal, not connected, manual reason = the new sentence',
+    $r['connected'] === false && $r['probe']['cause'] === 'scoped' && refusal_stored('scoped')
+    && (postquality_manual_reason()['message'] ?? '') === scoped_sentence(['workflow:delete']));
+check('the sentence no longer steers to the widest key', !str_contains(scoped_sentence(['x']), 'without scope limits'));
 
 key_leak_scan($replies);
 /* The two source pins of the old file's last section, once: the client is the one place that calls n8n. */

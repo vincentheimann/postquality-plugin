@@ -59,7 +59,13 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	Fragment,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import swapStatusBlock, {
@@ -68,6 +74,56 @@ import swapStatusBlock, {
 	requestWorkflowRefresh,
 } from '../kit/swap-status-block';
 import './style.css';
+
+/**
+ * The scopes the setup uses on n8n's public API (story 169), grouped as n8n
+ * groups them; the probe in PostQuality_N8n::SCOPE_PROBES tests the same ten.
+ */
+const SCOPE_GROUPS = [
+	[
+		/* translators: n8n's name for the group of workflow scopes; n8n shows it in English. */
+		__( 'Workflow:', 'postquality' ),
+		[
+			'workflow:list',
+			'workflow:read',
+			'workflow:create',
+			'workflow:update',
+			'workflow:activate',
+			'workflow:deactivate',
+			'workflow:delete',
+		],
+	],
+	[
+		/* translators: n8n's name for the group of credential scopes; n8n shows it in English. */
+		__( 'Credential:', 'postquality' ),
+		[ 'credential:create', 'credential:update', 'credential:delete' ],
+	],
+];
+
+/**
+ * n8n's API key page at the typed address, or null while the address would not
+ * be accepted (the server's rule: https, or http on a local address).
+ *
+ * @param {string} address What the owner typed in the n8n address field.
+ * @return {?string} The link, or null.
+ */
+function apiKeysPage( address ) {
+	// As the server reads it: a scheme, "//", a host; http only on a local host AS TYPED.
+	const typed = /^(https?):\/\/([^/?#\s@]+)/i.exec( address.trim() );
+	if ( ! typed ) {
+		return null;
+	}
+	const host = typed[ 2 ].replace( /:\d*$/, '' ).toLowerCase();
+	const local = [ 'localhost', '127.0.0.1', '[::1]' ].includes( host );
+	if ( 'http' === typed[ 1 ].toLowerCase() && ! local ) {
+		return null;
+	}
+	try {
+		return new URL( address.trim() ).origin + '/settings/api';
+	} catch {
+		return null;
+	}
+}
 
 const PATH = '/post-quality/v1/n8n/connection';
 const ADOPTION_PATH = '/post-quality/v1/n8n/adoption';
@@ -393,24 +449,57 @@ export default function N8nConnection( { onChange, variant = 'primary' } ) {
 	// The stored key's last 4 characters, empty for a short key (server rule).
 	const hint = ( state.key_set && state.key_hint ) || '';
 	let keyState = __( 'API key: not set', 'postquality' );
-	let keyHelp = __(
-		'Create one in n8n under Settings → n8n API. Use a key for this site alone, with an expiration date.',
-		'postquality'
-	);
+	let keyStateSentence = '';
 	if ( hint ) {
 		keyState = sprintf(
 			/* translators: %s: the stored key's last four characters */
 			__( 'API key: set, ending in %s', 'postquality' ),
 			hint
 		);
-		keyHelp = __( 'Type a new key to replace it.', 'postquality' );
+		keyStateSentence = __( 'Type a new key to replace it.', 'postquality' );
 	} else if ( state.key_set ) {
 		keyState = __( 'API key: set', 'postquality' );
-		keyHelp = __(
+		keyStateSentence = __(
 			'A key is stored. Type a new key to replace it.',
 			'postquality'
 		);
 	}
+	// Story 169: the hint names the scopes the setup needs, in every state; the
+	// link follows the address as it is typed (before any save).
+	const keysPage = apiKeysPage( url );
+	const keyHelp = (
+		<>
+			{ keyStateSentence && <>{ keyStateSentence } </> }
+			{ createInterpolateElement(
+				__(
+					'Create one in n8n under <a>Settings → n8n API</a>. Use a key for this site alone, with an expiration date, and choose Custom with these scopes:',
+					'postquality'
+				),
+				{
+					a: keysPage ? (
+						// eslint-disable-next-line jsx-a11y/anchor-has-content -- content comes from the translated string.
+						<a href={ keysPage } target="_blank" rel="noreferrer" />
+					) : (
+						<span />
+					),
+				}
+			) }
+			{ SCOPE_GROUPS.map( ( [ label, scopes ] ) => (
+				<Fragment key={ scopes[ 0 ] }>
+					{ ' ' }
+					<span className="pqm-n8n-scopes">
+						{ label }
+						{ scopes.map( ( scope ) => (
+							<Fragment key={ scope }>
+								{ ' ' }
+								<code>{ scope }</code>
+							</Fragment>
+						) ) }
+					</span>
+				</Fragment>
+			) ) }
+		</>
+	);
 	// The stored key is re-used for the stored address only (server rule).
 	const canSubmit =
 		!! url.trim() &&
