@@ -37,6 +37,9 @@ function apply_filters($tag, $value) {
     if ($tag === 'postquality_is_pro') { return $GLOBALS['tw']['is_pro']; }
     return $value;
 }
+/* Bug 177: the stored workflow report the Pro gate reads (the real reader is in pqm-functions.php, not loaded here). */
+function postquality_workflow_report() { return $GLOBALS['tw']['report'] ?? null; }
+function wp_clear_scheduled_hook($hook) { $GLOBALS['tw']['cleared'][] = $hook; return 0; }
 function current_user_can($cap) { return !empty($GLOBALS['tw']['user_caps'][$cap]); }
 function get_user_meta($uid, $key, $single) { return $GLOBALS['tw']['user_meta'][$uid][$key] ?? ''; }
 function update_user_meta($uid, $key, $value) { $GLOBALS['tw']['user_meta'][$uid][$key] = $value; return true; }
@@ -84,6 +87,7 @@ function reset_world($settings = [], $is_pro = false) {
     $GLOBALS['tw']['webhook_headers'] = [];
     $GLOBALS['tw']['db_command'] = null;
     $GLOBALS['tw']['sent_commands'] = [];
+    $GLOBALS['tw']['report'] = null;
     $GLOBALS['tw']['user_meta'] = [
         42 => ['postquality_monthly_usage' => ['month' => '2026-10', 'count' => 5]],
         43 => ['postquality_monthly_usage' => ['month' => '2026-09', 'count' => 20]],
@@ -121,6 +125,36 @@ PostQuality_Cron::run_scheduled_review();
 check('one DB query', $GLOBALS['tw']['db_queries'] === 1);
 check('webhook fired for each batch post', $GLOBALS['tw']['webhook_calls'] === 3);
 check('plan_allows(seo) is true on pro', PostQuality_Features::plan_allows('seo') === true);
+
+/* ─── Row 3b (bug 177): a paid command on a licensed site whose stored report says Free ───── */
+echo "Row 3b — held for the workflow: the batch is skipped, review still runs\n";
+$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+foreach (['seo', 'audit', 'sources', 'rewrite'] as $paid) {
+    reset_world(['cron_command' => $paid], true);
+    $GLOBALS['tw']['report'] = $free_report;
+    PostQuality_Cron::run_scheduled_review();
+    check("$paid held: batch skipped before the DB query, no webhook", $GLOBALS['tw']['db_queries'] === 0 && $GLOBALS['tw']['webhook_calls'] === 0);
+}
+reset_world(['cron_command' => 'review'], true);
+$GLOBALS['tw']['report'] = $free_report;
+PostQuality_Cron::run_scheduled_review();
+check('review still runs on the same site', $GLOBALS['tw']['db_queries'] === 1 && $GLOBALS['tw']['webhook_calls'] === 3);
+reset_world(['cron_command' => 'seo'], true);
+$GLOBALS['tw']['report'] = ['version' => 11, 'via' => 'test', 'at' => 1];
+PostQuality_Cron::run_scheduled_review();
+check('a report without a variant (Pro workflow) holds nothing', $GLOBALS['tw']['webhook_calls'] === 3);
+reset_world(['cron_command' => 'seo'], true);
+PostQuality_Cron::run_scheduled_review();
+check('no report (unknown workflow) holds nothing', $GLOBALS['tw']['webhook_calls'] === 3);
+$GLOBALS['tw']['cleared'] = [];
+PostQuality_Cron::clear_scheduled_events();
+check('clear_scheduled_events() leaves the one-time workflow check alone', $GLOBALS['tw']['cleared'] === []);
+$GLOBALS['tw']['events']['postquality_check_workflow'] = 123;
+$GLOBALS['tw']['settings'] = ['cron_enabled' => true, 'cron_frequency' => 'daily'];
+PostQuality_Cron::schedule(); // a Settings save
+check('a settings save (schedule()) keeps the scheduled workflow check', ($GLOBALS['tw']['events']['postquality_check_workflow'] ?? null) === 123 && $GLOBALS['tw']['cleared'] === []);
+PostQuality_Cron::clear_check_event();
+check('deactivation clears the one-time workflow check', $GLOBALS['tw']['cleared'] === ['postquality_check_workflow']);
 
 /* ─── Row 4: score, a free-tier registry entry since story 14 ────────── */
 echo "Row 4 — score (free-tier registry entry) on free site\n";

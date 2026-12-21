@@ -11,6 +11,9 @@ class PostQuality_Cron {
 
     const HOOK = 'postquality_cron_review_posts';
 
+    /** The single event that checks which workflow answers, once, at the move to Pro (bug 177). */
+    const CHECK_HOOK = 'postquality_check_workflow';
+
     /**
      * Add custom cron schedules.
      */
@@ -53,6 +56,41 @@ class PostQuality_Cron {
     }
 
     /**
+     * Deactivation only (bug 177): drop the one workflow check if still
+     * waiting. Not part of clear_scheduled_events(), which schedule() runs on
+     * every settings save and would cancel the check for good.
+     */
+    public static function clear_check_event(): void {
+        wp_clear_scheduled_hook( self::CHECK_HOOK );
+    }
+
+    /**
+     * The one-time check at the move to Pro (bug 177): a test ping of the
+     * saved URL that calls no AI and no n8n API. Re-checks the conditions
+     * the event was scheduled under; a ping that gets no answer changes
+     * nothing, a passing answer is recorded as a test records it.
+     */
+    public static function check_workflow(): void {
+        if ( ! PostQuality_Features::is_pro() || null !== postquality_workflow_report() ) {
+            return;
+        }
+
+        $url = (string) ( postquality_get_settings()['n8n_webhook_url'] ?? '' );
+        if ( '' === $url ) {
+            return;
+        }
+
+        if ( '' !== postquality_webhook_url_warning( $url ) ) {
+            return; // A test URL answers only while the n8n editor listens.
+        }
+
+        $ping = PostQuality_Admin::check_ping__premium_only( $url );
+        if ( ! empty( $ping['ok'] ) ) {
+            postquality_record_workflow_version( (int) $ping['version'], 'test', (string) ( $ping['variant'] ?? 'pro' ), $ping['miswired'] ?? null );
+        }
+    }
+
+    /**
      * Cron callback: trigger reviews for posts that need one.
      */
     public static function run_scheduled_review(): void {
@@ -72,6 +110,12 @@ class PostQuality_Cron {
         // Cron runs with no user, so only the plan half applies; skip the
         // whole batch before querying any posts.
         if ( ! PostQuality_Features::plan_allows( $command ) ) {
+            return;
+        }
+
+        // Bug 177: a paid command is skipped while the stored report says the
+        // workflow is still the Free one (it would never be answered).
+        if ( 'paid' === ( PostQuality_Features::registry()[ $command ]['tier'] ?? '' ) && PostQuality_Features::workflow_is_free__premium_only() ) {
             return;
         }
 

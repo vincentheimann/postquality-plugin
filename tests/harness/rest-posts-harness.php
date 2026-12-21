@@ -569,8 +569,8 @@ echo "Viewer: free-tier author\n";
 $GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'postquality_run_free_agents'];
 $GLOBALS['tw']['user_meta'] = [42 => ['postquality_monthly_usage' => ['month' => '2026-10', 'count' => 6]]];
 $v = viewer_block();
-check('viewer keys are {can_trigger,quota,gated_commands,hidden_commands} + connected, can_manage_settings appended (ticket 32)',
-    array_keys($v) === ['can_trigger', 'quota', 'gated_commands', 'hidden_commands', 'connected', 'can_manage_settings']);
+check('viewer keys are {can_trigger,quota,gated_commands,hidden_commands,held_commands (bug 177)} + connected, can_manage_settings appended (ticket 32)',
+    array_keys($v) === ['can_trigger', 'quota', 'gated_commands', 'hidden_commands', 'held_commands', 'connected', 'can_manage_settings']);
 check('can_trigger true', $v['can_trigger'] === true);
 check('quota: limit 20, used 6, remaining 14',
     is_array($v['quota'])
@@ -608,6 +608,30 @@ check('quota null despite an applicable limit', $v['quota'] === null && PostQual
 check('gated_commands empty', $v['gated_commands'] === []);
 check('all 8 registry commands hidden', $v['hidden_commands'] === ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score', 'apply']);
 check('hidden equals PostQuality_Features::hidden_commands()', $v['hidden_commands'] === PostQuality_Features::hidden_commands());
+
+/* Bug 177: held_commands — the paid commands a licensed site's Free workflow cannot run; disjoint from gated and hidden */
+echo "Viewer: held for the workflow (bug 177)\n";
+$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$viewer_paid = ['postquality_view_reviews', 'postquality_run_free_agents', 'postquality_run_paid_agents', 'postquality_manage_agents', 'postquality_manage_settings'];
+foreach ([
+    'Pro, report Free, admin'  => [true,  $free_report, $viewer_paid, ['rewrite', 'sources', 'seo', 'audit'], []],
+    'Pro, report Free, author' => [true,  $free_report, ['postquality_view_reviews', 'postquality_run_free_agents'], [], ['rewrite', 'sources', 'seo', 'audit']],
+    'Pro, report Pro, admin'   => [true,  ['version' => 11, 'via' => 'test', 'at' => 1], $viewer_paid, [], []],
+    'Pro, no report, admin'    => [true,  null, $viewer_paid, [], []],
+    'Free plan, report Free'   => [false, $free_report, $viewer_paid, [], []],
+] as $label => [$pro, $report, $caps, $exp_held, $exp_hidden]) {
+    postquality_fs()->pro = $pro;
+    $GLOBALS['tw']['caps'] = $caps;
+    $GLOBALS['tw']['user_meta'] = [];
+    $GLOBALS['tw']['options'] = site_options($report === null ? [] : ['postquality_workflow_version_seen' => $report]);
+    $v = viewer_block();
+    check("$label → held_commands [" . implode(',', $exp_held) . '], disjoint from gated and hidden',
+        $v['held_commands'] === $exp_held && $v['held_commands'] === PostQuality_Features::held_commands()
+        && array_intersect($v['held_commands'], $v['gated_commands'], $v['hidden_commands']) === [] && array_intersect($v['held_commands'], $v['gated_commands']) === []
+        && array_intersect($v['held_commands'], $v['hidden_commands']) === [] && $v['hidden_commands'] === $exp_hidden);
+}
+postquality_fs()->pro = false;
+$GLOBALS['tw']['options'] = site_options();
 
 /* Ticket 32: connected / can_manage_settings — the GET /dashboard flags, on the list's viewer */
 echo "Viewer: connected and can_manage_settings\n";

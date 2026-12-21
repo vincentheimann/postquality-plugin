@@ -46,6 +46,7 @@ function restore_previous_locale() {}
 function wp_next_scheduled($hook) { return false; }
 function wp_schedule_event($ts, $recurrence, $hook) { $GLOBALS['tw']['scheduled'][] = [$recurrence, $hook]; return true; }
 function wp_unschedule_event(...$a) { return true; }
+function wp_schedule_single_event($ts, $hook, $args = []) { $GLOBALS['tw']['single_events'][] = $hook; return true; } // bug 177
 function is_admin() { return false; }
 function home_url($p = '') { return 'https://example.com' . $p; }
 function rest_url($p = '') { return 'https://example.com/wp-json/' . $p; }
@@ -919,7 +920,7 @@ check('... both texts through esc_html__() in the plugin\'s text domain, the URL
  * opt-in or a license the notice stays. No build check: the Free tree's copy is free-build-harness.php's. It sits
  * outside the is_admin() block, which this harness never enters. Every row fails when no closure is registered. */
 echo "A leftover opt-in sticky goes once nothing is awaited (story 65)\n";
-$clear_hooks = array_values(array_filter($GLOBALS['tw']['actions'], static fn($a) => $a[0] === 'admin_init'));
+$clear_hooks = array_values(array_filter($GLOBALS['tw']['actions'], static fn($a) => $a[0] === 'admin_init' && $a[1] instanceof Closure)); // bug 177 adds a second admin_init action, a method callback, rows below
 $clear_cb = count($clear_hooks) === 1 ? $clear_hooks[0][1] : null;
 $clears = static function (bool $activation_mode) use ($clear_cb) {
     postquality_fs()->activation_mode = $activation_mode;
@@ -953,5 +954,61 @@ check('the SDK\'s expired-license notice: its own text, then a "Renew Pro" link 
 check('... the link text through esc_html__() in the plugin\'s text domain, the URL through esc_url()', $expired !== null
     && in_array(['esc_html__', 'Renew Pro', 'postquality'], $GLOBALS['tw_escaped'], true)
     && in_array(['esc_url', POSTQUALITY_PRICING_URL], $GLOBALS['tw_escaped'], true));
+
+/* Rows (bug 177): the move to Pro. The first licensed admin load writes the time once and schedules the one workflow
+ * check when a URL is saved and no report exists; the event pings with $diagnose false and records only a passing answer. */
+echo "The move to Pro: one workflow check (bug 177)\n";
+$move_hooks = array_values(array_filter($GLOBALS['tw']['actions'], static fn($a) => $a[0] === 'admin_init' && $a[1] === ['PostQuality_Admin', 'note_pro__premium_only']));
+check('admin_init runs PostQuality_Admin::note_pro__premium_only, the one hook added to that action by a method', count($move_hooks) === 1);
+check('the one-time event is hooked to PostQuality_Cron::check_workflow',
+    count(array_filter($GLOBALS['tw']['actions'], static fn($a) => $a[0] === 'postquality_check_workflow' && $a[1] === ['PostQuality_Cron', 'check_workflow'])) === 1);
+$url   = ['postquality_settings' => ['n8n_webhook_url' => 'https://n8n.example/webhook/pqm-execute-example-com']];
+$moved = static function (array $options, bool $pro = true): array {
+    site($options);
+    $GLOBALS['tw']['single_events'] = [];
+    postquality_fs()->pro = $pro;
+    PostQuality_Admin::note_pro__premium_only();
+    PostQuality_Admin::note_pro__premium_only(); // a later load
+    postquality_fs()->pro = false;
+    return [$GLOBALS['tw']['writes'], $GLOBALS['tw']['single_events'], $GLOBALS['tw']['autoload']];
+};
+[$writes, $events, $auto] = $moved($url);
+check('licensed, URL saved, no report: the option written once (autoload on), one event scheduled; the later load schedules none', $writes === ['postquality_pro_check']
+    && $auto['postquality_pro_check'] === true && $events === ['postquality_check_workflow']);
+[$writes, $events] = $moved($url + ['postquality_workflow_version_seen' => ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free']]);
+check('a stored report: the option written, no event (the report is known)', $writes === ['postquality_pro_check'] && $events === []);
+[$writes, $events] = $moved([]);
+check('no URL saved: the option written, no event', $writes === ['postquality_pro_check'] && $events === []);
+[$writes, $events] = $moved($url, false);
+check('not licensed: nothing written, nothing scheduled', $writes === [] && $events === []);
+[$writes, $events] = $moved($url + ['postquality_pro_check' => 1700000000]);
+check('the option already there: nothing written, nothing scheduled', $writes === [] && $events === []);
+
+$run_check = static function (array $options, array|WP_Error $response, bool $pro = true): array {
+    site($options);
+    $GLOBALS['tw']['ping_response'] = $response;
+    postquality_fs()->pro = $pro;
+    PostQuality_Cron::check_workflow();
+    postquality_fs()->pro = false;
+    return [$GLOBALS['tw']['pings'], $GLOBALS['tw']['options']['postquality_workflow_version_seen'] ?? null];
+};
+[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}']);
+check('the event runs, the Free template answers: one ping to the saved URL, the report stored variant free via test',
+    count($pings) === 1 && $pings[0][0] === $url['postquality_settings']['n8n_webhook_url'] && ($report['variant'] ?? '') === 'free' && $report['via'] === 'test' && $report['version'] === POSTQUALITY_WORKFLOW_VERSION);
+check('... with no n8n API call (the one request is the ping) and no miswired diagnosis stored', count($pings) === 1 && !isset($report['miswired']));
+[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . '}']);
+check('a Pro template answers: the report stored with no variant', count($pings) === 1 && $report !== null && !isset($report['variant']));
+[$pings, $report] = $run_check($url, ['response' => ['code' => 500]]);
+check('the ping fails (500): the report stays null, no failed record', count($pings) === 1 && $report === null);
+[$pings, $report] = $run_check($url, new WP_Error('http_request_failed', 'cURL error 28: timed out'));
+check('the ping times out (WP_Error): the report stays null, no failed record', count($pings) === 1 && $report === null);
+[$pings, $report] = $run_check($url, ['response' => ['code' => 404]]);
+check('the ping 404s: the report stays null, no failed record (no gone read either)', $report === null);
+[$pings, $report] = $run_check($url + ['postquality_workflow_version_seen' => ['version' => 11, 'via' => 'test', 'at' => 1]], ['response' => ['code' => 200]]);
+check('a report meanwhile stored: no ping', $pings === []);
+[$pings] = $run_check($url, ['response' => ['code' => 200]], false);
+check('no longer licensed when the event runs: no ping', $pings === []);
+[$pings] = $run_check([], ['response' => ['code' => 200]]);
+check('no saved URL when the event runs: no ping', $pings === []);
 
 harness_exit();

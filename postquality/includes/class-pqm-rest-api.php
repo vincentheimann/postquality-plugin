@@ -337,31 +337,46 @@ class PostQuality_REST_API {
         $command = (string) $request->get_param( 'command' );
         $refusal = PostQuality_Features::why_not( $command );
 
-        return null === $refusal ? true : self::gate_error( $command, $refusal );
+        // Inserting a stored result calls no workflow, so a command held for
+        // its workflow (bug 177) is still inserted.
+        return null === $refusal || 'workflow' === $refusal ? true : self::gate_error( $command, $refusal );
     }
 
     /**
      * The feature gate's refusal (CAP-1 / CAP-3): role copy for 'role',
-     * the upgrade copy for 'plan'; 403 either way.
+     * the n8n workflow copy for 'workflow' (bug 177), the upgrade copy for
+     * 'plan'; 403 each.
      */
     private static function gate_error( string $command, string $refusal ): WP_Error {
         $label = PostQuality_Features::label( $command );
 
-        return new WP_Error(
-            'pqm_feature_gated',
-            'role' === $refusal
+        if ( 'role' === $refusal ) {
+            $message = sprintf(
+                /* translators: %s: agent command label, e.g. "Rewrite" */
+                __( '%s is not available for your role. Ask an administrator to extend it.', 'postquality' ),
+                $label
+            );
+        } elseif ( 'workflow' === $refusal ) {
+            $message = current_user_can( 'postquality_manage_settings' )
                 ? sprintf(
-                    /* translators: %s: agent command label, e.g. "Rewrite" */
-                    __( '%s is not available for your role. Ask an administrator to extend it.', 'postquality' ),
+                    /* translators: %s: agent command label, e.g. "Sources" */
+                    __( '%s needs the Pro workflow, and your n8n workflow is still the Free one. Update it on the PostQuality → n8n Workflow page, then try again.', 'postquality' ),
                     $label
                 )
                 : sprintf(
-                    /* translators: %s: agent command label, e.g. "Rewrite" */
-                    __( '%s is a Pro agent. Upgrade to unlock it — Review and Takeaways stay free.', 'postquality' ),
+                    /* translators: %s: agent command label, e.g. "Sources" */
+                    __( '%s needs the Pro workflow, and the n8n workflow is still the Free one. Ask an administrator to update it, then try again.', 'postquality' ),
                     $label
-                ),
-            [ 'status' => 403 ]
-        );
+                );
+        } else {
+            $message = sprintf(
+                /* translators: %s: agent command label, e.g. "Rewrite" */
+                __( '%s is a Pro agent. Upgrade to unlock it — Review and Takeaways stay free.', 'postquality' ),
+                $label
+            );
+        }
+
+        return new WP_Error( 'pqm_feature_gated', $message, [ 'status' => 403 ] );
     }
 
     /**
@@ -1192,6 +1207,8 @@ class PostQuality_REST_API {
                 'quota'               => $can_trigger ? PostQuality_Features::quota_state() : null,
                 'gated_commands'      => PostQuality_Features::gated_commands(),
                 'hidden_commands'     => PostQuality_Features::hidden_commands(),
+                // Bug 177: paid commands held for the n8n workflow (Pro build; [] on Free).
+                'held_commands'       => PostQuality_Features::held_commands(),
                 // Ticket 32: the not-connected notice and disabled Run
                 // buttons — the same two flags as GET /dashboard.
                 'connected'           => ! empty( $settings['n8n_webhook_url'] ),

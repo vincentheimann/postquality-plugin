@@ -707,6 +707,21 @@ check('PostQuality_License::LAPSED_OPTION stays defined on Free: uninstall() del
     defined('PostQuality_License::LAPSED_OPTION') && PostQuality_License::LAPSED_OPTION === 'postquality_license_lapsed'
     && str_contains((string) file_get_contents($free . '/includes/class-pqm-activator.php'), 'delete_option( PostQuality_License::LAPSED_OPTION );'));
 
+/* ─── Row: the workflow hold and the one check at the move to Pro are Pro code (bug 177) ─── */
+echo "Row — the Free build has no workflow hold, no notice, no hook; its uninstall still deletes the move-to-Pro record (bug 177)\n";
+check('no note_pro, workflow_notice, check_ping__premium_only, workflow_is_free, CHECK_HOOK, check_workflow() or the notice sentence in the Free tree (the REST refusal copy, unreachable there, stays)',
+    !array_filter($ours, static fn($path) => (bool) preg_match('/note_pro|workflow_notice|check_ping__|workflow_is_free|CHECK_HOOK|function check_workflow\(|Review and Takeaways keep working/', (string) file_get_contents($path))));
+check('no admin_init or postquality_check_workflow hook is registered for it', !array_filter($GLOBALS['free_actions'] ?? [], static fn($a) => $a[0] === 'postquality_check_workflow' || ($a[0] === 'admin_init' && is_array($a[1]) && str_contains(implode('::', $a[1]), 'note_pro'))));
+$GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$GLOBALS['tw']['caps'] = ['postquality_run_free_agents'];
+check('a stored Free report holds nothing: why_not() is never workflow, held_commands() is []',
+    PostQuality_Features::held_commands() === [] && PostQuality_Features::why_not('review') === null && PostQuality_Features::why_not('takeaways') === null
+    && !in_array('workflow', array_map(['PostQuality_Features', 'why_not'], array_keys(PostQuality_Features::registry())), true));
+unset($GLOBALS['tw']['options']['postquality_workflow_version_seen']);
+check('PostQuality_License::PRO_CHECK_OPTION stays defined on Free and uninstall() deletes it: a record a former Pro install left',
+    defined('PostQuality_License::PRO_CHECK_OPTION') && PostQuality_License::PRO_CHECK_OPTION === 'postquality_pro_check'
+    && str_contains((string) file_get_contents($free . '/includes/class-pqm-activator.php'), 'delete_option( PostQuality_License::PRO_CHECK_OPTION );'));
+
 /* ─── Row: both builds installed (Freemius dual activation) ──────────── */
 echo "Row — the other build's main file loaded beside a live SDK: set_basename, nothing redeclared\n";
 $probe = $tmp . '/dual-activation-probe.php';

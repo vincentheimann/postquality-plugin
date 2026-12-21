@@ -37,6 +37,8 @@ function wp_date($format, $ts = null) {
 }
 function wp_timezone() { return new DateTimeZone('Europe/Zurich'); }
 function apply_filters($tag, $value) { return $value; }
+/* Bug 177: the stored workflow report the Pro gate reads (the real reader is in pqm-functions.php, not loaded here). */
+function postquality_workflow_report() { return $GLOBALS['tw']['report'] ?? null; }
 function get_role($r) { return null; }
 function get_post($id) {
     return (object)['ID' => $id, 'post_type' => 'post', 'post_status' => 'publish', 'post_title' => 'Test Post']; // bug 153: the trigger runs posts only
@@ -285,6 +287,31 @@ reset_world(editor_caps(), ['month' => '2026-10', 'count' => 0]);
 $r = trigger('sources');
 check('plan refusal for sources on a free site: 403 "Sources is a Pro agent…"', is_wp_error($r) && ($r->get_error_data()['status'] ?? 0) === 403
     && str_starts_with($r->get_error_message(), 'Sources is a Pro agent.'));
+
+/* ─── Bug 177: a paid command sent to a licensed site whose stored report says Free ── */
+echo "Extra — held for the workflow: refused 403 before any webhook, quota or row (bug 177)\n";
+postquality_fs()->pro = true;
+$GLOBALS['tw']['report'] = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+foreach ([
+    'manager' => [editor_caps() + ['postquality_manage_settings' => true], 'Sources needs the Pro workflow, and your n8n workflow is still the Free one. Update it on the PostQuality → n8n Workflow page, then try again.'],
+    'other'   => [editor_caps(), 'Sources needs the Pro workflow, and the n8n workflow is still the Free one. Ask an administrator to update it, then try again.'],
+] as $who => [$caps, $copy]) {
+    reset_world($caps, ['month' => '2026-10', 'count' => 3]);
+    $r = trigger('sources');
+    check("$who: 403 pqm_feature_gated with the workflow copy", is_wp_error($r) && $r->get_error_code() === 'pqm_feature_gated' && ($r->get_error_data()['status'] ?? 0) === 403 && $r->get_error_message() === $copy);
+    check("$who: no webhook call, no quota spent, no row", $GLOBALS['tw']['webhook_calls'] === 0 && stored_count() === 3 && processing_rows() === []);
+}
+reset_world(author_caps(), ['month' => '2026-10', 'count' => 3]);
+$r = trigger('sources');
+check('a role that may not run it is refused for its role first', is_wp_error($r) && str_starts_with($r->get_error_message(), 'Sources is not available for your role.'));
+reset_world(editor_caps(), ['month' => '2026-10', 'count' => 3]);
+$r = trigger('review');
+check('review still runs on the same site', !is_wp_error($r) && $GLOBALS['tw']['webhook_calls'] === 1);
+$GLOBALS['tw']['report'] = null; // Update workflow deleted the report: released
+reset_world(editor_caps(), ['month' => '2026-10', 'count' => 3]);
+$r = trigger('sources');
+check('released: sources runs once the report is gone', !is_wp_error($r) && $GLOBALS['tw']['webhook_calls'] === 1);
+postquality_fs()->pro = false;
 
 /* ─── Story 11: the trigger message names the label and tells the truth ── */
 echo "Extra — trigger message on 2xx and non-2xx

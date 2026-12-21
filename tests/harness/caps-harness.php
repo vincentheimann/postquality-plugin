@@ -59,6 +59,8 @@ function current_user_can($cap) {
     return $role instanceof WP_Role && !empty($role->capabilities[$cap]);
 }
 function postquality_get_settings() { return []; }
+/* Bug 177: the stored workflow report the Pro gate reads (the real reader is in pqm-functions.php, not loaded here). */
+function postquality_workflow_report() { return $GLOBALS['tw']['report'] ?? null; }
 function apply_filters($tag, $value) {
     if ($tag === 'postquality_is_pro' && $GLOBALS['tw']['filter_pro'] !== null) {
         return $GLOBALS['tw']['filter_pro'];
@@ -249,6 +251,39 @@ foreach ($expected_split as [$role_name, $is_pro, $exp_hidden, $exp_gated]) {
     sort($all);
     check("$role_name $plan hidden + gated + allowed = registry", $union === $all);
 }
+
+/* Bug 177: the third reason, `workflow` — a licensed site whose stored report says Free holds its paid commands. */
+echo "Row 4b — role → plan → workflow; free-tier commands never held; the report decides, nothing else\n";
+$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+foreach (['administrator', 'editor', 'author', 'contributor'] as $role_name) {
+    foreach ([false, true] as $is_pro) {
+        foreach ([null, ['version' => 11, 'via' => 'test', 'at' => 1], $free_report] as $report) {
+            reset_world(['administrator', 'editor', 'author', 'contributor'], $is_pro, $role_name);
+            PostQuality_Features::register_capabilities();
+            $GLOBALS['tw']['report'] = $report;
+            $held = $is_pro && ($report['variant'] ?? '') === 'free';
+            $ok   = true;
+            foreach ($registry_commands as $command) {
+                $paid = in_array($command, $paid_commands, true);
+                $role = in_array($role_name, ['contributor'], true) || ($paid && $role_name === 'author');
+                $want = $role ? 'role' : ($paid && !$is_pro ? 'plan' : ($paid && $held ? 'workflow' : null));
+                $ok = $ok && PostQuality_Features::why_not($command) === $want;
+            }
+            $label = "$role_name " . ($is_pro ? 'pro' : 'free') . ' report ' . ($report === null ? 'none' : ($report['variant'] ?? 'pro'));
+            check("$label: why_not() over the 8 commands follows role, plan, workflow", $ok);
+            $exp_held = $held && !in_array($role_name, ['author', 'contributor'], true) ? $paid_commands : [];
+            check("$label: held_commands() = [" . implode(',', $exp_held) . ']', PostQuality_Features::held_commands() === $exp_held);
+            check("$label: held ∩ hidden ∩ gated pairwise empty", array_intersect(PostQuality_Features::held_commands(), PostQuality_Features::hidden_commands()) === []
+                && array_intersect(PostQuality_Features::held_commands(), PostQuality_Features::gated_commands()) === []);
+        }
+    }
+}
+reset_world(['administrator'], true, 'administrator');
+PostQuality_Features::register_capabilities();
+$GLOBALS['tw']['report'] = $free_report;
+check('held: why_not(sources) = workflow, can() false; review and takeaways stay allowed', PostQuality_Features::why_not('sources') === 'workflow' && !PostQuality_Features::can('sources') && PostQuality_Features::can('review') && PostQuality_Features::can('takeaways'));
+$GLOBALS['tw']['report'] = null; // Update workflow deletes the report: released on the next read
+check('released: the report gone, held_commands() empty and sources allowed', PostQuality_Features::held_commands() === [] && PostQuality_Features::can('sources'));
 
 /* ─── Row 6 (story 14): the registry is the command whitelist ────────── */
 echo "Row 6 — registry = the 8 commands with their tiers; unknown commands fail closed\n";
@@ -470,9 +505,9 @@ check('uninstall deletes the leftover pqm_view_as meta for all users',
     in_array(['user', 0, 'pqm_view_as', '', true], $GLOBALS['tw_metadata_deletes'], true));
 /* Story 44: the cleanup moved from uninstall.php into PostQuality_Activator::uninstall(), unchanged. */
 check('uninstall drops the reviews table under both names (story 91)', $GLOBALS['wpdb']->queries === ['DROP TABLE IF EXISTS `wp_postquality_reviews`', 'DROP TABLE IF EXISTS `wp_pqm_reviews`']);
-check('uninstall deletes every option under both prefixes, new name then old, the names-version flag (story 91) and the lapse record (bug 93)',
+check('uninstall deletes every option under both prefixes, new name then old, the names-version flag (story 91) and the lapse record (bug 93) and the move-to-Pro check record (bug 177)',
     $GLOBALS['tw_option_deletes'] === array_merge(...array_map(static fn($o) => [$o, str_replace('postquality_', 'pqm_', $o)], ['postquality_settings', 'postquality_db_version', 'postquality_workflow_version_seen',
-        'postquality_cron_nudge_dismissed', 'postquality_caps_version', 'postquality_setup_progress', 'postquality_n8n_api', 'postquality_n8n_setup', 'postquality_n8n_leftovers', 'postquality_n8n_provisioning', 'postquality_ping'])) + [22 => 'postquality_names_version', 23 => 'postquality_license_lapsed']);
+        'postquality_cron_nudge_dismissed', 'postquality_caps_version', 'postquality_setup_progress', 'postquality_n8n_api', 'postquality_n8n_setup', 'postquality_n8n_leftovers', 'postquality_n8n_provisioning', 'postquality_ping'])) + [22 => 'postquality_names_version', 23 => 'postquality_license_lapsed', 24 => 'postquality_pro_check']);
 $GLOBALS['tw_option_deletes'] = [];
 $GLOBALS['tw_app_revoked'] = [];
 $GLOBALS['tw_cleared_hooks'] = []; // the cron check below counts this second run's clear
@@ -488,7 +523,7 @@ check('bug 144: uninstall deletes the per-user nudge dismissal (postquality_cron
 check('uninstall strips every cap of either prefix from every role', array_filter(array_map(
     static fn($role) => array_filter(array_keys($role->capabilities), static fn($c) => preg_match('/^(pqm|postquality)_/', $c)),
     $GLOBALS['tw']['roles'])) === []);
-check('uninstall clears the review cron', $GLOBALS['tw_cleared_hooks'] === ['postquality_cron_review_posts', 'pqm_cron_review_posts']);
+check('uninstall clears the one-time workflow check (bug 177) and the review cron', $GLOBALS['tw_cleared_hooks'] === ['postquality_check_workflow', 'postquality_cron_review_posts', 'pqm_cron_review_posts']);
 check('no uninstall.php left (WordPress would run it instead of the SDK hook)', !file_exists($base . '/uninstall.php'));
 
 harness_exit();

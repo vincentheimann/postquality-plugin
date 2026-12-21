@@ -166,6 +166,11 @@ class PostQuality_Admin
             return;
         }
 
+        // Bug 177: a licensed site whose workflow is still the Free one is told where it works.
+        if ( postquality_fs()->is__premium_only() ) {
+            self::workflow_notice__premium_only($screen->id);
+        }
+
         $state = self::welcome_state();
         if ($state === '') {
             return;
@@ -207,6 +212,64 @@ class PostQuality_Admin
             esc_url($setup_url),
             esc_html__('Set up the workflow', 'postquality')
         );
+    }
+
+    /**
+     * Bug 177, Pro build: on the Dashboard and Post Reviews, a manager is
+     * told the stored report says the n8n workflow is still the Free one,
+     * with a link to the fix the n8n Workflow page offers for this site.
+     * Not a first-run message (bug 144): it reads only the stored report.
+     */
+    private static function workflow_notice__premium_only(string $screen_id): void
+    {
+        if (!str_ends_with($screen_id, 'postquality-dashboard') && !str_ends_with($screen_id, 'postquality-posts')) {
+            return;
+        }
+        if (!current_user_can('postquality_manage_settings') || !PostQuality_Features::workflow_is_free__premium_only()) {
+            return;
+        }
+
+        $link = [
+            'update'   => __('Update workflow', 'postquality'),
+            'key'      => __('Enter your n8n API key', 'postquality'),
+            'reimport' => __('Re-import the workflow', 'postquality'),
+        ][self::workflow_page_state()['fix']] ?? __('See what to fix', 'postquality');
+
+        printf(
+            '<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+            esc_html__('Your n8n workflow is still the Free one: update it before Sources, SEO, Audit and Rewrite can run. Review and Takeaways keep working.', 'postquality'),
+            esc_url(admin_url('admin.php?page=postquality-workflow')),
+            esc_html($link)
+        );
+    }
+
+    /**
+     * Bug 177, Pro build, on admin_init: the first load that finds the site
+     * licensed notes the time (once, never repeated) and, when a URL is
+     * saved and no report says which workflow answers, schedules the one
+     * check (PostQuality_Cron::check_workflow(), a test ping that calls no AI).
+     */
+    public static function note_pro__premium_only(): void
+    {
+        if (get_option(PostQuality_License::PRO_CHECK_OPTION, false) !== false || !PostQuality_Features::is_pro()) {
+            return;
+        }
+
+        update_option(PostQuality_License::PRO_CHECK_OPTION, time(), true);
+        if ((string) postquality_get_settings()['n8n_webhook_url'] !== '' && postquality_workflow_report() === null
+            && !wp_next_scheduled(PostQuality_Cron::CHECK_HOOK)) {
+            wp_schedule_single_event(time(), PostQuality_Cron::CHECK_HOOK);
+        }
+    }
+
+    /**
+     * Bug 177: the one check's ping — the test ping without n8n's API and
+     * without a failure record (ping_webhook() records one; a check that
+     * gets no answer changes nothing the owner sees).
+     */
+    public static function check_ping__premium_only(string $url): array
+    {
+        return self::sent_ping($url, false);
     }
 
     /* ─── Assets ─────────────────────────────────────────────────────── */

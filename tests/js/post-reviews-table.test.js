@@ -499,6 +499,93 @@ test.each( [
 );
 
 test.each( [
+	[
+		'a manager is told to update the workflow',
+		true,
+		'Update the n8n workflow first: it is still the Free one.',
+		/^Not run yet — update the n8n workflow first\.$/,
+	],
+	[
+		'anyone else is told to ask an administrator',
+		false,
+		'Ask an administrator to update the n8n workflow first.',
+		/^Not run yet — ask an administrator to update the n8n workflow\.$/,
+	],
+] )(
+	'Details: a command held for the n8n workflow shows held, with no Run (bug 177): %s',
+	async ( _label, canManage, title, note ) => {
+		mockOpenTab = 'sources';
+		await open( `${ PAGE }&postquality_post=9`, {
+			items: [ item( 9, 'Linked post' ) ],
+			viewer: {
+				...VIEWER,
+				held_commands: [ 'sources', 'seo' ],
+				can_manage_settings: canManage,
+			},
+			reviews: [],
+		} );
+		const panel = document.getElementById( 'pqm-detail-9' );
+		const held = panel.querySelector( '.pqm-locked' );
+		expect( held ).not.toBeNull();
+		expect( held.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+		expect( held.getAttribute( 'title' ) ).toBe( title );
+		expect( held.textContent ).toContain( 'sources' );
+		expect( held.textContent ).toContain(
+			'(update the n8n workflow first)'
+		);
+		expect( held.textContent ).not.toContain( 'available with Pro' );
+		// No Run for the held command; the locked button is a no-op.
+		expect( buttonTexts( panel ).join( '|' ) ).not.toMatch(
+			/Run sources|Re-run sources/i
+		);
+		expect( panel.querySelector( '.pqm-detail-note' ).textContent ).toMatch(
+			note
+		);
+		const before = apiFetch.mock.calls.length;
+		await act( async () => {
+			held.click();
+		} );
+		expect( apiFetch.mock.calls.length ).toBe( before );
+	}
+);
+
+test( 'Details: a held command still offers Insert into Post beside the held button (bug 177)', async () => {
+	mockOpenTab = 'sources';
+	await open( `${ PAGE }&postquality_post=9`, {
+		items: [ item( 9, 'Linked post' ) ],
+		viewer: { ...VIEWER, held_commands: [ 'sources' ] },
+		reviews: [
+			{
+				id: 3,
+				command: 'sources',
+				status: 'ship',
+				overall_score: 80,
+				result_data: { rewritten_sources: [ 'Source one.' ] },
+				reviewed_at: '2026-12-10 10:00:00',
+				reviewed_at_display: '2026-12-10 10:00',
+			},
+		],
+	} );
+	const panel = document.getElementById( 'pqm-detail-9' );
+	expect( panel.querySelector( '.pqm-locked' ) ).not.toBeNull();
+	expect( buttonTexts( panel ).join( '|' ) ).toContain( 'Insert into Post' );
+} );
+
+test( 'Details: a held command is not the plan-locked one, and a post the viewer cannot edit gets neither (bug 177)', async () => {
+	mockOpenTab = 'sources';
+	await open( `${ PAGE }&postquality_post=9`, {
+		items: [ item( 9, 'Linked post', { edit_link: null } ) ],
+		viewer: { ...VIEWER, held_commands: [ 'sources' ] },
+		reviews: [],
+	} );
+	const panel = document.getElementById( 'pqm-detail-9' );
+	expect( panel.querySelector( '.pqm-locked' ) ).toBeNull();
+	expect( panel.querySelector( '.pqm-detail-note' ).textContent ).toBe(
+		'Not run yet.'
+	);
+} );
+
+test.each( [
 	[ 'a post the viewer can read: its outcome toast', true ],
 	[ 'a post the viewer cannot read: no GET /reviews, no toast', false ],
 ] )(
