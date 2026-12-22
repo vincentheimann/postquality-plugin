@@ -29,7 +29,19 @@ context:
 
 ## Plan Change Log
 
-## Review triage
+## Review Triage Log
+
+Quick lens (Opus, 2026-12-22), no blocking defect; the lens recomputed every limit and the cascade.
+
+- Patched: the stylesheet comment no longer said the Agents run limit assumes the Yoast column.
+- Patched: the release-notes line said Updated gives way "first"; Agents run still leaves first.
+- Recorded, accepted limit: a browser with container queries but without `:has()` (Firefox 110 to 120, ESR 115 included) drops the 87.5em rule, so Yoast and Updated both show between about 76.5em and the page's 1200px cap and the Post column is squeezed (about 100px at a 1100px container). Before this story Yoast was hidden there. These versions are outside `@wordpress/browserslist-config`; no extra CSS was added for them.
+- Recorded: no automated check covers the stylesheet's behaviour.
+
+## Local look
+
+- On the site (The Brain Marketer, Yoast SEO 28.6): not done. The Free build installs under a new slug and stops at the Freemius opt-in screen; the walker did not skip it, restored the site and proved it unchanged. The owner's look (hitl) at 1366 and 1440 px stays open.
+- On a static page in headless Chrome (the component's own markup from a Jest render, WordPress's admin stylesheets, the built plugin stylesheet, the container width set directly; no admin menu, no components styling, no script): with the Yoast column, Updated is hidden at or below 1225px (87.5em) and shown from 1226px, Yoast hidden at or below 1057px (75.5em) and shown from 1058px, Agents run hidden at 1463px, Last reviewed at 910px. Without the Yoast column, Updated is hidden at or below 1071px (76.5em), as before. At 1063, 1149 and 1223px (windows of 1280, 1366, 1440 by the ticket's arithmetic) Yoast and Last reviewed show and Updated does not; at 1319px Updated shows too; at 1703px all show. The Post column stayed above 306px between 1040 and 1240px and nothing scrolled sideways. Not checked there: the window-to-container figures, the help popover, the real page.
 
 ## Verification
 

@@ -12,4 +12,4 @@
 
 **Notices now show inside the window.** The short notices in the corner of Post Reviews and the Dashboard ("Review requested", the outcome of a run, Insert into Post's confirmation) were drawn below and to the right of the window, so only screen readers got them. They now show at the bottom right. Nothing to do.
 
-**On Post Reviews, Yoast's scores now stay visible on laptop screens.** When the window narrows and Yoast SEO is active, the Updated column now gives way first and the Yoast SEO column (with its help button) stays down to a narrower window. Sites without Yoast SEO see no change. Nothing to do.
+**On Post Reviews, Yoast's scores now stay visible on laptop screens.** When the window narrows and Yoast SEO is active, the Updated column now gives way before the Yoast SEO column, which (with its help button) stays down to a narrower window. Sites without Yoast SEO see no change. Nothing to do.
