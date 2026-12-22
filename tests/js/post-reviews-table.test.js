@@ -1223,6 +1223,13 @@ test( 'a titled post, and one titled "0", are shown as they are', async () => {
 	expect( selectBoxes() ).toEqual( [ 'Select: My post', 'Select: 0' ] );
 } );
 
+test( 'a title with surrounding spaces is returned exactly as given', async () => {
+	await open( PAGE, { items: [ item( 3, ' My post ' ) ] } );
+
+	expect( titleCell().querySelector( 'a' ).textContent ).toBe( ' My post ' );
+	expect( selectBoxes() ).toEqual( [ 'Select:  My post ' ] );
+} );
+
 test( 'the bulk report names an untitled post "(no title)", a titled one as before', async () => {
 	await open( PAGE, {
 		items: [ item( 3, '' ), item( 4, 'My post' ), item( 5, '   ' ) ],
