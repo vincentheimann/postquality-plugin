@@ -6,7 +6,7 @@
  * Review. Classic Editor: unsaved changes start no run and ask for a save.
  * A post that is not published or pending offers no action and still shows
  * its past review. The other rows: the result, a run in progress on load
- * (it lands, or the wait gives up), a failed run, a post never reviewed, a
+ * (it lands, or the server returns it failed after 15 minutes), a failed run, a post never reviewed, a
  * refused start, not connected, the quota, a viewer who may not run Review.
  * The WordPress-provided externals (api-fetch, components, data, url) are
  * not installed here: they are mocked; `core/editor` is a plain object the
@@ -17,7 +17,10 @@ import { createRoot } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 
 import MetaBox from '../../src/meta-box/meta-box';
-import { GIVE_UP_AFTER, POLL_INTERVAL } from '../../src/kit/use-polling';
+import { POLL_INTERVAL } from '../../src/kit/use-polling';
+// The setup dialog's limit; the meta box has none (bug 142), so it only sets
+// how long a run must stay in flight to prove that.
+import { GIVE_UP_AFTER } from '../../src/kit/use-review-wait';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
 jest.mock( '@wordpress/url', () => ( { addQueryArgs: ( path ) => path } ), {
@@ -390,17 +393,26 @@ test( 'running on load: the running note in the status region, then the result r
 	expect( action().disabled ).toBe( false );
 } );
 
-test( "running on load, a stale run: the wait gives up with the kit's give-up message", async () => {
+test( 'running on load, a run past 15 minutes: the server returns it failed with its reason, shown as the failure (bug 142)', async () => {
 	const now = Date.parse( '2026-11-09T10:00:00Z' );
 	jest.useFakeTimers();
 	jest.setSystemTime( now );
-	await mount( {}, [ processing( gmt( now - GIVE_UP_AFTER - 60 * 1000 ) ) ] );
-	expect( status() ).toContain( 'Review is running in n8n' );
+	await mount( {}, [
+		{
+			command: 'review',
+			status: 'error',
+			overall_score: 0,
+			result_data: {
+				error: 'n8n did not call back within 15 minutes. Run the command again.',
+			},
+			reviewed_at: gmt( now - 16 * 60 * 1000 ),
+			reviewed_at_display: '',
+		},
+	] );
 
-	await wait( POLL_INTERVAL );
-
-	expect( status() ).toBe(
-		'Review is still running in n8n — results will appear when it finishes.'
+	expect( status() ).not.toContain( 'is running in n8n' );
+	expect( text() ).toContain(
+		'Review could not complete: n8n did not call back within 15 minutes. Run the command again.'
 	);
 	expect( action().disabled ).toBe( false );
 } );
@@ -620,7 +632,7 @@ test( 'a run started over a past result: only the running note shows while the n
 	expect( action().disabled ).toBe( true );
 } );
 
-test( 'a never-reviewed post whose run gives up: the give-up message, never "Not reviewed yet."', async () => {
+test( 'a run still in flight past 3 minutes keeps reading Running: no client give-up (bug 142)', async () => {
 	const now = Date.parse( '2026-11-09T10:00:00Z' );
 	jest.useFakeTimers();
 	jest.setSystemTime( now );
@@ -629,14 +641,11 @@ test( 'a never-reviewed post whose run gives up: the give-up message, never "Not
 
 	await clickAction();
 	expect( status() ).toContain( 'Review is running in n8n' );
-	expect( text() ).not.toContain( 'Not reviewed yet.' );
 
 	await wait( GIVE_UP_AFTER + 2 * POLL_INTERVAL );
 
-	expect( status() ).toBe(
-		'Review is still running in n8n — results will appear when it finishes.'
-	);
+	expect( status() ).toContain( 'Review is running in n8n' );
+	expect( status() ).not.toContain( 'still running' );
 	expect( text() ).not.toContain( 'Not reviewed yet.' );
-	expect( action().textContent ).toBe( 'Re-run Review' );
-	expect( action().disabled ).toBe( false );
+	expect( action().disabled ).toBe( true );
 } );

@@ -701,6 +701,14 @@ class PostQuality_REST_API {
 
             $review['overall_score']       = (int) ( $review['overall_score'] ?? 0 );
             $review['reviewed_at_display'] = self::display_date( (string) ( $review['reviewed_at'] ?? '' ) );
+
+            // Bug 142: a placeholder past the limit reads as a failed run, nothing is written.
+            if ( PostQuality_DB::is_expired( $review ) ) {
+                $review['status']      = 'error';
+                $review['result_data'] = [
+                    'error' => __( 'n8n did not call back within 15 minutes. Run the command again.', 'postquality' ),
+                ];
+            }
         }
         unset( $review );
 
@@ -1047,7 +1055,8 @@ class PostQuality_REST_API {
      * Story 171 (the first-review picker): `orderby=date` (newest first with
      * `order=desc`), `post_status=publish` (published only), `search` (the
      * decoded title holds the text, case and accents ignored), `in_flight`
-     * (a command: only posts whose latest row of it is `processing`) and
+     * (a command: only posts whose latest row of it is `processing` and
+     * younger than 15 minutes, bug 142) and
      * `editable` (only posts the viewer may edit). A request naming none of
      * `search` / `editable` pages in SQL as before. With either, the rows
      * are read in batches of 100 and kept in PHP until `per_page` fill, then
@@ -1180,8 +1189,9 @@ class PostQuality_REST_API {
                 'latest_reviewed'         => $reviewed,
                 'latest_reviewed_display' => self::display_date( $reviewed ),
                 'commands'                => $commands[ $post_id ] ?? [],
-                // Commands whose latest row is still `processing` (story
-                // 5.4): the polling and auto-resume signal, server-derived.
+                // Commands whose latest row is still `processing` and younger
+                // than 15 minutes (story 5.4, bug 142): the polling and
+                // auto-resume signal, server-derived.
                 'in_flight'               => $in_flight[ $post_id ] ?? [],
                 'wp_post_status'          => (string) ( $row['wp_post_status'] ?? '' ),
                 'yoast'                   => $yoast_active ? [

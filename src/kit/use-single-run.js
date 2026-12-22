@@ -2,7 +2,7 @@
  * useSingleRun (story 5.8) — the single-run plumbing shared by Post
  * Reviews and the Dashboard queue: the list refetch trigger, the post
  * that stays busy from the click until the post-trigger refetch resolves,
- * polling (usePolling), the run toasts (requested / outcome / give-up) and
+ * polling (usePolling), the run toasts (requested / outcome) and
  * the last failed single-run start (`startError`, ticket 32), which the
  * page shows as an inline Notice where the user clicked — never a toast.
  *
@@ -13,12 +13,7 @@
  */
 import { useCallback, useRef, useState } from '@wordpress/element';
 
-import {
-	giveUpMessage,
-	requestRun,
-	requestedMessage,
-	settledToast,
-} from './runs';
+import { requestRun, requestedMessage, settledToast } from './runs';
 import { useToasts } from './toasts';
 import usePolling from './use-polling';
 
@@ -90,25 +85,19 @@ export default function useSingleRun( items, listKey, callbacks = {} ) {
 		[ addToast ]
 	);
 
-	const onGiveUp = useCallback(
-		( postId, command ) => addToast( giveUpMessage( command ), 'info' ),
-		[ addToast ]
-	);
-
-	const { awaited, restart } = usePolling( items, listKey, {
+	const { awaited, arm } = usePolling( items, listKey, {
 		onTick: refetch,
 		onSettled,
-		onGiveUp,
 	} );
 
 	// One trigger path for single and bulk runs (D4 / F6): requestRun()
 	// asks the server, which writes the processing row on an n8n 2xx; a
-	// success re-arms polling and refetches — rows switch to Processing.
+	// success arms the wait at once and refetches — rows switch to Processing.
 	// Resolves `{ ok, message }`; never rejects.
 	const startRun = ( postId, command ) =>
 		requestRun( postId, command ).then( ( outcome ) => {
 			if ( outcome.ok ) {
-				restart( postId, command );
+				arm( postId, command );
 				if ( latest.current.onStarted ) {
 					latest.current.onStarted( postId, command );
 				}
