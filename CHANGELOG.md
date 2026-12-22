@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.2.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.1.0...v4.2.0) (2026-12-22)
+
+
+### Features
+
+* **admin:** Yoast's scores outlast the Updated column on Post Reviews (story 182) ([5c48308](https://github.com/vincentheimann/postquality-plugin/commit/5c483082272e5768cbde1536c6d3c3c1a3caf691))
+* **n8n:** Start over dialog reads at a glance, n8n box starts unticked ([06be807](https://github.com/vincentheimann/postquality-plugin/commit/06be80727e53382df995edae4d9f1829f518327a))
+* **n8n:** the Anthropic credential in n8n names its site (story 168) ([8c06a71](https://github.com/vincentheimann/postquality-plugin/commit/8c06a719f92bb78fa0aa15f602ecc1d617b46925))
+* **n8n:** the n8n API key hint names the scopes the setup needs (story 169) ([1c81179](https://github.com/vincentheimann/postquality-plugin/commit/1c811795fb791bcbd2c140034f916d1a1795b18a))
+* **post-reviews:** a missing Yoast score says why and what to do (story 173) ([8e77eb8](https://github.com/vincentheimann/postquality-plugin/commit/8e77eb8b8e01812d91fa7d14b822f14b69de35a2))
+* **post-reviews:** show each post's date and author (story 176) ([cd7e388](https://github.com/vincentheimann/postquality-plugin/commit/cd7e388ce8cde278717310a770e4dc226dbb1845))
+* **setup:** skipping the first review is announced to screen readers (story 180) ([dadcc71](https://github.com/vincentheimann/postquality-plugin/commit/dadcc71a7e74f1c8b85ec2bf7066ee58ce35bd8e))
+* **setup:** the Anthropic key hint says which Console options to choose (story 170) ([24bcdab](https://github.com/vincentheimann/postquality-plugin/commit/24bcdabcfe5d03181135d4f623eadba0f80f4124))
+* **setup:** the first review can be skipped in the setup guide (story 172) ([f9907bf](https://github.com/vincentheimann/postquality-plugin/commit/f9907bfbb92b8768a767816e4393e6adb9c75f0f))
+* **setup:** the first-review picker finds any post and shows its date (story 171) ([69c2428](https://github.com/vincentheimann/postquality-plugin/commit/69c2428dbfe937f06e75217112a2c77f6745a91e))
+
+
+### Bug Fixes
+
+* **admin:** a post with an empty title reads "(no title)" on Post Reviews and the Dashboard (bug 184) ([1404661](https://github.com/vincentheimann/postquality-plugin/commit/1404661df03060f1401938898db1ff59ea251159))
+* **admin:** leaving Settings with unsaved changes asks first (bug 174) ([45cd6b1](https://github.com/vincentheimann/postquality-plugin/commit/45cd6b17cb5e6c0744edaca1aed01ffef1467615))
+* **admin:** notices show inside the window instead of off its corner (bug 183) ([6a87537](https://github.com/vincentheimann/postquality-plugin/commit/6a87537a3083714c87cdd4481c3c2a3cd7258786))
+* **admin:** the Updated date stays on one line and the picker's highlighted row is readable ([ba24786](https://github.com/vincentheimann/postquality-plugin/commit/ba2478627080c34d9b891c20625d0002f561934e))
+* **gate:** a Pro site on the Free workflow is told, and its paid commands wait (bug 177) ([e0f10ed](https://github.com/vincentheimann/postquality-plugin/commit/e0f10ed724c848da353d5f0a3c30b5bd3566f7c9))
+* **post-reviews:** every sort ends on the post ID, so a post sits on one page only (bug 179) ([a2d997e](https://github.com/vincentheimann/postquality-plugin/commit/a2d997e3ba4747b12a15da9b550f34f5b050a915))
+* **rest:** a save-review call without a result answers 400 instead of crashing (bug 155) ([9dad719](https://github.com/vincentheimann/postquality-plugin/commit/9dad7191f27dc59f114834efac71a387f01fdb51))
+* **reviews:** a run that never reports back ends as failed after 15 minutes, and History lists each run once (bug 142) ([046394b](https://github.com/vincentheimann/postquality-plugin/commit/046394b2f112581fe3de19c1c8b5c88aa7b0b1b3))
+* **setup:** n8n connection errors point to "Set up by hand", the section the page shows (bug 124) ([cc4d5f5](https://github.com/vincentheimann/postquality-plugin/commit/cc4d5f5a53779687889208a33ecf89f5f5ed5adc))
+* **workflow:** a command the workflow has no step for reports back instead of leaving its row running (bug 178) ([9dd5dcd](https://github.com/vincentheimann/postquality-plugin/commit/9dd5dcd1b39a1b23cf0cae60a32ac1c97c79c768))
+* **workflow:** the score report shows a dash for a missing score, and a failure without details says to run again (bug 165) ([d7821ab](https://github.com/vincentheimann/postquality-plugin/commit/d7821abe883149defd055ec51edf0593876a6ed7))
+
 ## [4.1.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.0.9...v4.1.0) (2026-12-10)
 
 
