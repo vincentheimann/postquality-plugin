@@ -41,7 +41,7 @@ context: ['{project-root}/memory/lifecycle.md', '{project-root}/memory/admin-ui-
 
 ## Code Map
 
-- `package.json` -- L226 `@wordpress/eslint-plugin` `^28.1.0` → `^30.0.1`; L228 `@wordpress/scripts` `^37.1.0` → `^38.0.1`.
+- `package.json` -- L16 `@wordpress/eslint-plugin` `^28.1.0` → `^30.0.1`; L18 `@wordpress/scripts` `^37.1.0` → `^38.0.1`.
 - `package-lock.json` -- regenerated; about 1,970 lines change and 73 fewer `node_modules/` entries (rehearsal).
 - `memory/lifecycle.md` -- the Build row (L12): scripts 38.x and eslint-plugin 30.x, check date.
 - `memory/admin-ui-rebuild.md` -- L18 "Build tooling (chore 103…)" bullet: "scripts 37" wording.
@@ -85,6 +85,12 @@ The five warnings to confirm at build time (`@wordpress/i18n-no-concatenation`, 
 ## Plan Change Log
 
 ## Review Triage Log
+
+Quick lens (Opus, 2026-12-22): no blocking defect. It parsed both lock files (83 added or changed entries, all from registry.npmjs.org with sha512 integrity, no new package name, no new install script or bin), reran lint and the 353 tests, re-hashed the 8 built files, and checked the publish date of all 80 new versions.
+
+- Patched: the two memory inaccuracies (`@wordpress/element` 10.4.1, not 10.1.0; "scripts 37" as current state; the 38.0.0 note widened) and the Code Map line numbers (L16 and L18, checked against `package.json`).
+- Recorded, the owner decides the merge date: six transitive versions were published within 72 hours of the lock. serialize-javascript 7.1.6 (2026-12-22T12:33Z, about four hours before the lock; pulled in by copy-webpack-plugin 14, so it runs in `npm run build`, CI and the release's build job), browserslist 4.30.0, baseline-browser-mapping 2.11.46 and electron-to-chromium 1.5.514 run in the build; tldts-core and tldts-icann 7.6.10 only on the unused e2e path. The lens read the 7.1.5 → 7.1.6 diff (index.js escaper rewritten as a linear scan; no new require, network call, env read or eval) and the lock's integrity equals the registry's. Session recommendation: merge after 2026-12-25T12:34Z (72 hours after the newest publish), and re-run `npm audit` then.
+- Recorded: CI's four jobs run on the draft PR.
 
 ## Design Notes
 
