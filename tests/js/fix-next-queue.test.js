@@ -202,4 +202,10 @@ test( 'a titled post keeps its title in the heading and the button names', () =>
 	expect( rowParts( 0 ).review.getAttribute( 'aria-label' ) ).toBe(
 		'Review: Post 1'
 	);
+	expect(
+		document
+			.querySelectorAll( '.pqm-queue-row' )[ 0 ]
+			.querySelector( 'button[aria-label^="Open in Editor"]' )
+			.getAttribute( 'aria-label' )
+	).toBe( 'Open in Editor: Post 1' );
 } );

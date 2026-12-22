@@ -87,6 +87,11 @@ Built 2026-12-22 as planned. Differences: (1) `post-reviews-table.test.js`'s `Mo
 
 ## Review Triage Log
 
+- **Quick lens (Opus, 2026-12-22):** no defect. It reran 352 tests and two mutants: old behaviour, 8 tests fail; trim dropped (`title.trim()` returned), 5 fail.
+  - Patched: (1) a test pins that a real title is returned exactly as given (`' My post '` link text and `'Select:  My post '`); it fails with `postTitle` returning `title.trim()`. (2) the titled queue row also asserts the editor button's accessible name `'Open in Editor: Post 1'`. (3) `memory/admin-ui-rebuild.md`, story 171's line: an empty title stays empty on the server and the screens print it through `postTitle()` (bug 184), not "(no title)" from the route.
+  - Rejected: a title made only of zero-width characters (U+200B and the like) still reads blank; WordPress's own Posts list does the same, and the ticket's rule is "empty or spaces".
+  - Recorded: the server's trigger-review success message carries the raw title, but no screen shows it.
+
 ## Design Notes
 
 **Helper** (end of `src/kit/copy.js`):
