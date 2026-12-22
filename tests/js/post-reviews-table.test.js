@@ -639,6 +639,163 @@ test.each( [
 	}
 );
 
+/* ─── Bug 142: the wait follows the server, every outcome shows once ─── */
+
+// Only the polling interval is faked; requests and toasts keep real timers.
+const fakeIntervalOnly = () =>
+	jest.useFakeTimers( {
+		doNotFake: [
+			'Date',
+			'hrtime',
+			'nextTick',
+			'performance',
+			'queueMicrotask',
+			'requestAnimationFrame',
+			'cancelAnimationFrame',
+			'requestIdleCallback',
+			'cancelIdleCallback',
+			'setImmediate',
+			'clearImmediate',
+			'setTimeout',
+			'clearTimeout',
+		],
+	} );
+const toasts = () => document.querySelector( '.mock-toasts' ).textContent;
+const detailsToggle = () => document.querySelector( '.pqm-details-toggle' );
+
+test( 'a result stored before the first refetch: one outcome toast, though no list ever showed the run in flight', async () => {
+	fakeIntervalOnly();
+	await open( `${ PAGE }&postquality_post=3`, {
+		items: [ item( 3, 'First post' ) ],
+	} );
+	const base = apiFetch.getMockImplementation();
+	apiFetch.mockImplementation( ( args ) =>
+		args.path.endsWith( '/trigger-review' )
+			? Promise.resolve( { success: true } )
+			: base( args )
+	);
+	expect( toasts() ).toBe( '' );
+
+	const rerun = [ ...document.querySelectorAll( 'button' ) ].find( ( b ) =>
+		/^Re-run review$/i.test( b.textContent )
+	);
+	await act( async () => {
+		rerun.click();
+	} );
+	await settle();
+	await act( async () => {
+		jest.advanceTimersByTime( POLL_INTERVAL );
+	} );
+	await settle();
+
+	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+
+	// Later refreshes show it no more.
+	await act( async () => {
+		jest.advanceTimersByTime( 3 * POLL_INTERVAL );
+	} );
+	await settle();
+	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+} );
+
+test( 'reload after an outcome: nothing in flight on mount, no toast', async () => {
+	await open( PAGE, { items: [ item( 3, 'First post' ) ] } );
+	await settle();
+
+	expect( toasts() ).toBe( '' );
+} );
+
+/**
+ * Let `ms` pass for the page: the fake interval fires and `Date.now()` moves
+ * too (the removed 3-minute give-up measured its time with it, so a test that
+ * leaves the clock real proves nothing about it).
+ *
+ * @param {number} ms Milliseconds to pass.
+ */
+async function pass( ms ) {
+	for ( let t = 0; t < ms; t += POLL_INTERVAL ) {
+		clock.offset += POLL_INTERVAL;
+		await act( async () => {
+			jest.advanceTimersByTime( POLL_INTERVAL );
+		} );
+	}
+}
+const clock = { offset: 0 };
+let realNow;
+
+beforeEach( () => {
+	clock.offset = 0;
+	realNow = Date.now.bind( Date );
+	jest.spyOn( Date, 'now' ).mockImplementation(
+		() => realNow() + clock.offset
+	);
+} );
+afterEach( () => {
+	Date.now.mockRestore();
+} );
+
+test( 'page open past 3 minutes: in_flight still lists the run, so it reads Processing, Details stays off, no "still running"; then one outcome toast', async () => {
+	fakeIntervalOnly();
+	let flying = [ 'review' ];
+	await open( PAGE, {
+		items: () => [ item( 3, 'First post', { in_flight: flying } ) ],
+	} );
+	expect( detailsToggle().disabled ).toBe( true );
+
+	await pass( 4 * 60 * 1000 );
+	await settle();
+
+	expect( detailsToggle().disabled ).toBe( true );
+	expect( document.body.textContent ).toContain( 'Processing' );
+	expect( toasts() ).not.toContain( 'still running' );
+	expect( toasts() ).toBe( '' );
+
+	// The server ends it: the list no longer has it in flight.
+	flying = [];
+	await pass( POLL_INTERVAL );
+	await settle();
+
+	expect( detailsToggle().disabled ).toBe( false );
+	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+} );
+
+test( 'expiry: the run leaves in_flight and GET /reviews returns it failed, so the failure shows once and not again', async () => {
+	fakeIntervalOnly();
+	window.postqualityCommandLabels = { review: 'Review' };
+	const reason =
+		'n8n did not call back within 15 minutes. Run the command again.';
+	let flying = [ 'review' ];
+	const reviews = [];
+	await open( PAGE, {
+		items: () => [ item( 3, 'First post', { in_flight: flying } ) ],
+		reviews,
+	} );
+
+	await pass( 4 * 60 * 1000 );
+	await settle();
+	expect( toasts() ).toBe( '' );
+
+	flying = [];
+	reviews.push( {
+		id: 5,
+		command: 'review',
+		status: 'error',
+		overall_score: 0,
+		result_data: { error: reason },
+		reviewed_at: '2026-11-01 10:00:00',
+		reviewed_at_display: '2026-11-01 10:00',
+	} );
+	await pass( POLL_INTERVAL );
+	await settle();
+	await pass( 3 * POLL_INTERVAL );
+	await settle();
+	delete window.postqualityCommandLabels;
+
+	expect(
+		toasts().split( `Review could not complete: ${ reason }` ).length - 1
+	).toBe( 1 );
+} );
+
 /* ─── Bug 141: a failed run counts and says why ─────────────────────── */
 
 const chip = ( label ) =>

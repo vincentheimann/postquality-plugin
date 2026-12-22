@@ -15,16 +15,16 @@
  * `onSettled( postId, command )` fires once. A change of `listKey` (the
  * user navigated: filter, sort, page) resets tracking and forgets.
  *
- * Each post+command is awaited for at most three minutes; after that
- * `onGiveUp` fires and the post is no longer *actively awaited* (the
- * Details toggle returns), while the entry stays known so a stale
- * placeholder is never re-armed by every refetch. A new trigger for that
- * post calls `restart()` so the next list response arms it afresh.
+ * There is no client-side limit (bug 142): the server ends a run in
+ * flight 15 minutes after it started (PostQuality_DB::RUN_TIMEOUT), so only
+ * the server's `in_flight` ends the wait. A new trigger calls
+ * `arm( postId, command )` at the accepted start, so the next list response
+ * without that run settles it, even when the result was stored before the
+ * first refetch ever listed it in flight.
  */
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 
 export const POLL_INTERVAL = 3000;
-export const GIVE_UP_AFTER = 3 * 60 * 1000;
 
 const keyOf = ( postId, command ) => `${ postId }:${ command }`;
 
@@ -41,17 +41,15 @@ function sameSet( a, b ) {
 }
 
 /**
- * Post ids with at least one entry still awaited (not given up).
+ * Post ids with at least one tracked entry.
  *
- * @param {Map} tracked Tracked entries, key → `{ postId, gaveUp, … }`.
+ * @param {Map} tracked Tracked entries, key → `{ postId, command }`.
  * @return {Set<number>} Awaited post ids.
  */
 function awaitedPosts( tracked ) {
 	const set = new Set();
 	tracked.forEach( ( entry ) => {
-		if ( ! entry.gaveUp ) {
-			set.add( entry.postId );
-		}
+		set.add( entry.postId );
 	} );
 	return set;
 }
@@ -59,13 +57,12 @@ function awaitedPosts( tracked ) {
 /**
  * @param {Array|null} items    Current list items (`post_id`, `in_flight`).
  * @param {string}     listKey  Identity of the query the items answer; a change resets tracking.
- * @param {Object}     handlers `onTick()`, `onSettled( postId, command )`, `onGiveUp( postId, command )`.
- * @return {{awaited: Set<number>, restart: (postId: number, command: string) => void}} Actively awaited post ids; `restart( postId, command )` re-arms a key after a new trigger.
+ * @param {Object}     handlers `onTick()`, `onSettled( postId, command )`.
+ * @return {{awaited: Set<number>, arm: (postId: number, command: string) => void}} Actively awaited post ids; `arm( postId, command )` tracks a run at its accepted start.
  */
 export default function usePolling( items, listKey, handlers ) {
-	const tracked = useRef( new Map() ); // key → { postId, command, startedAt, gaveUp }
+	const tracked = useRef( new Map() ); // key → { postId, command }
 	const trackedKey = useRef( listKey );
-	const givenUp = useRef( new Set() ); // keys already given up: never re-armed by navigation or reload-less refetches
 	const [ awaited, setAwaited ] = useState( () => new Set() );
 
 	// Latest handlers without re-arming the interval on every render.
@@ -84,7 +81,7 @@ export default function usePolling( items, listKey, handlers ) {
 		}
 
 		if ( trackedKey.current !== listKey ) {
-			tracked.current.clear(); // the user navigated: forget, never "complete" (given-up keys stay given up)
+			tracked.current.clear(); // the user navigated: forget, never "complete"
 			trackedKey.current = listKey;
 		}
 
@@ -94,7 +91,6 @@ export default function usePolling( items, listKey, handlers ) {
 				new Set( item.in_flight || [] ),
 			] )
 		);
-		const now = Date.now();
 		const settled = [];
 
 		tracked.current.forEach( ( entry, key ) => {
@@ -110,16 +106,8 @@ export default function usePolling( items, listKey, handlers ) {
 		listed.forEach( ( flights, postId ) => {
 			flights.forEach( ( command ) => {
 				const key = keyOf( postId, command );
-				if (
-					! tracked.current.has( key ) &&
-					! givenUp.current.has( key )
-				) {
-					tracked.current.set( key, {
-						postId,
-						command,
-						startedAt: now,
-						gaveUp: false,
-					} );
+				if ( ! tracked.current.has( key ) ) {
+					tracked.current.set( key, { postId, command } );
 				}
 			} );
 		} );
@@ -138,23 +126,7 @@ export default function usePolling( items, listKey, handlers ) {
 		}
 
 		const id = setInterval( () => {
-			const now = Date.now();
-			const expired = [];
-
-			tracked.current.forEach( ( entry, key ) => {
-				if ( ! entry.gaveUp && now - entry.startedAt > GIVE_UP_AFTER ) {
-					entry.gaveUp = true;
-					givenUp.current.add( key );
-					expired.push( entry );
-				}
-			} );
-
-			publish();
-			expired.forEach( ( entry ) =>
-				latest.current.onGiveUp( entry.postId, entry.command )
-			);
-
-			if ( awaitedPosts( tracked.current ).size > 0 ) {
+			if ( tracked.current.size > 0 ) {
 				latest.current.onTick();
 			}
 		}, POLL_INTERVAL );
@@ -162,16 +134,18 @@ export default function usePolling( items, listKey, handlers ) {
 		return () => clearInterval( id );
 	}, [ awaited, publish ] );
 
-	// A new trigger for a known (possibly given-up) key: drop it so the
-	// next list response arms it with a fresh start time.
-	const restart = useCallback(
+	// A new trigger, at its accepted start: track the key at once, so the
+	// next list response that does not list it in flight settles it.
+	const arm = useCallback(
 		( postId, command ) => {
-			tracked.current.delete( keyOf( postId, command ) );
-			givenUp.current.delete( keyOf( postId, command ) );
+			tracked.current.set( keyOf( postId, command ), {
+				postId,
+				command,
+			} );
 			publish();
 		},
 		[ publish ]
 	);
 
-	return { awaited, restart };
+	return { awaited, arm };
 }

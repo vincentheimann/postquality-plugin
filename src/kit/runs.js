@@ -242,23 +242,6 @@ export function requestedMessage( command ) {
 }
 
 /**
- * Toast copy when polling gives up on a run (it may still finish later).
- *
- * @param {string} command Command key.
- * @return {string} Translated message.
- */
-export function giveUpMessage( command ) {
-	return sprintf(
-		/* translators: %s: agent command label, e.g. "Review" */
-		__(
-			'%s is still running in n8n — results will appear when it finishes.',
-			'postquality'
-		),
-		commandLabel( command )
-	);
-}
-
-/**
  * Toast for a run that just left `in_flight`, from its stored row. The
  * post editor's meta box announces its `content` (story 109).
  *

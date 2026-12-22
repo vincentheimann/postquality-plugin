@@ -12,7 +12,8 @@ import { createRoot } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 
 import FirstReview from '../../src/setup/first-review';
-import { GIVE_UP_AFTER, POLL_INTERVAL } from '../../src/kit/use-polling';
+import { POLL_INTERVAL } from '../../src/kit/use-polling';
+import { GIVE_UP_AFTER } from '../../src/kit/use-review-wait';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
 jest.mock(

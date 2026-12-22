@@ -55,7 +55,7 @@ let root;
 /**
  * Render the queue: post 1 runs Key Takeaways (awaited by the polling
  * hook), post 2 runs a review beside Key Takeaways and is not awaited (the
- * hook gave up, or the page was reloaded), so only the server's in_flight
+ * page was reloaded), so only the server's in_flight
  * can make it read Processing; post 3's Review start is pending with
  * nothing in flight yet.
  */

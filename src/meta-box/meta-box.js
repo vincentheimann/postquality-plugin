@@ -30,7 +30,6 @@ import ReviewSummary, {
 import {
 	POSTS_PATH,
 	canRender,
-	giveUpMessage,
 	isConnected,
 	outcomeToast,
 	requestRun,
@@ -78,7 +77,7 @@ export default function MetaBox( {
 	const [ row, setRow ] = useState( null );
 	const [ loaded, setLoaded ] = useState( false );
 	const [ loadError, setLoadError ] = useState( false );
-	// idle → saving → starting → waiting → idle | gaveup
+	// idle → saving → starting → waiting → idle
 	const [ phase, setPhase ] = useState( 'idle' );
 	const [ startError, setStartError ] = useState( '' );
 	const [ needsSave, setNeedsSave ] = useState( false );
@@ -120,7 +119,6 @@ export default function MetaBox( {
 				setOutcome( outcomeToast( 'review', latest ).content );
 			}
 		},
-		onGiveUp: () => setPhase( 'gaveup' ),
 	} );
 
 	if ( loadError ) {
@@ -213,11 +211,6 @@ export default function MetaBox( {
 			{ /* The box's one live region: the run's progress and outcome. */ }
 			<div className="pqm-meta-box-status" role="status">
 				{ phase === 'waiting' && <RunningNote command="review" /> }
-				{ phase === 'gaveup' && (
-					<p className="pqm-muted pqm-detail-note">
-						{ giveUpMessage( 'review' ) }
-					</p>
-				) }
 				{ outcome && <VisuallyHidden>{ outcome }</VisuallyHidden> }
 			</div>
 			{ /* While a run is awaited, only the running note shows (the Review tab's rule). */ }

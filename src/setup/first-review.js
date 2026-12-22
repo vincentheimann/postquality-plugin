@@ -4,10 +4,11 @@
  * through the one trigger path (requestRun(), POST /trigger-review: gate,
  * quota, the `processing` row); the wait is the kit's useReviewWait (story
  * 109): it polls GET /reviews/{id} at the kit's pace until the post's newest
- * review row leaves `processing`, and gives up three minutes (the kit's
- * limit) after the run started — counted from the `processing` row's
- * `reviewed_at`, so a reopened dialog does not wait afresh for a run that
- * started long ago (story 2, goal b). Giving up names where the review went
+ * review row leaves `processing`, and gives up three minutes (the wait's
+ * own limit, kept here for its diagnostic; the 15-minute rule of bug 142
+ * applies to the post like any other) after the run started, counted from
+ * the `processing` row's `reviewed_at`, so a reopened dialog does not wait
+ * afresh for a run that started long ago (story 2, goal b). Giving up names where the review went
  * and the site address n8n must reach to send the result back. A scored
  * result calls `onComplete` (POST /setup { complete: true }); a failed run
  * says where to look and leaves the step open.
