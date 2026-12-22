@@ -132,15 +132,21 @@
 }
 
 /* Toasts: fixed bottom-right (mockup). SnackbarList announces its own
-   notices (speak()), so this wrapper is not a live region. */
+   notices (speak()), so this wrapper is not a live region. WordPress's list
+   is position: absolute; width: 100%, which leaves this fixed wrapper with
+   no size and the list hanging off the window's corner (bug 183): the list
+   takes part in the wrapper's flow instead. The wrapper lets clicks through,
+   as WordPress's list does; each snackbar takes its own. */
 .pqm-toasts {
 	position: fixed;
 	right: 18px;
 	bottom: 18px;
 	z-index: 100000;
+	pointer-events: none;
 }
 
 .pqm-toasts .components-snackbar-list {
+	position: static;
 	width: auto;
 	max-width: 420px;
 }
