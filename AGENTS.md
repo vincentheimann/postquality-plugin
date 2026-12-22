@@ -52,7 +52,7 @@ WordPress plugin for professional bloggers in any niche: it triggers Claude agen
 ## Known pitfalls
 
 - Disabled form controls don't POST: a sanitizer that reads a disabled knob must fall back to the stored value, not the default, or saving silently resets it (locked temperature/effort knobs, 2026-07-24).
-- Workflows imported before 2026-07-22 route `ping` to the Error Fallback; the template-version handshake on the n8n Workflow page is how users learn to re-download.
+- Workflows imported before 2026-07-22 have no step for `ping`, so it gets no answer (the run stops at Route Command and never reaches the Error Fallback; bug 178); the template-version handshake on the n8n Workflow page is how users learn to re-download.
 - The former companion "Post Quality API" plugin was retired 2026-07-23; this plugin's `post-quality/v1/post-score` endpoint is canonical. Do not re-create the standalone plugin.
 - Prefer a clarifying question to a large speculative change; use subagents for research and exploration to keep the main context clean.
 - Before proposing a change to an external system's settings (GitHub repo or Actions, n8n, hosting), read the current value through its API and confirm the mechanism in the tool's docs or source; never ask to apply a combination the documentation does not state as valid (`memory/lessons.md` 2026-10-08).
