@@ -149,3 +149,17 @@ export const HELD_NOTE_OTHER = __(
 
 /** Link to the post's editor — the detail panel and the Fix-next queue. */
 export const OPEN_IN_EDITOR = __( 'Open in Editor', 'postquality' );
+
+/**
+ * A post's title as the screens show it (bug 184): a title that is empty,
+ * spaces only, or missing reads "(no title)", as WordPress's Posts list
+ * does. A real title is returned exactly as given.
+ *
+ * @param {string|null|undefined} title Post title, already entity-decoded by the server.
+ * @return {string} The title, or the translated "(no title)".
+ */
+export function postTitle( title ) {
+	return typeof title === 'string' && title.trim()
+		? title
+		: __( '(no title)', 'postquality' );
+}

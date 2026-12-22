@@ -16,6 +16,7 @@ import { Button, Modal, Notice } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+import { postTitle } from '../kit/copy';
 import { isConnected } from '../kit/runs';
 
 /**
@@ -28,7 +29,7 @@ function outcomeLine( result ) {
 	return sprintf(
 		/* translators: 1: post title; 2: outcome, e.g. "Review requested" or the server's refusal message */
 		__( '%1$s: %2$s', 'postquality' ),
-		result.title,
+		postTitle( result.title ),
 		result.ok ? __( 'Review requested', 'postquality' ) : result.message
 	);
 }

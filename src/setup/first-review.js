@@ -24,7 +24,7 @@ import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
-import { statusLabel } from '../kit/copy';
+import { postTitle, statusLabel } from '../kit/copy';
 import {
 	POSTS_PATH,
 	failureMessage,
@@ -75,7 +75,7 @@ const RUNNING_PATH = addQueryArgs( POSTS_PATH, {
  */
 const toOption = ( item ) => ( {
 	value: String( item.post_id ),
-	label: item.title || __( '(no title)', 'postquality' ),
+	label: postTitle( item.title ),
 	published: item.published_display || '',
 	author: item.author || '',
 } );

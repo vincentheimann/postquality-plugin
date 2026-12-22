@@ -647,12 +647,13 @@ test( 'clearing the text brings the newest list back', async () => {
 	expect( optionIds() ).toEqual( [ '11', '12' ] );
 } );
 
-test( 'the option label is the decoded title alone; an untitled post reads "(no title)"; the date stays in the row', async () => {
+test( 'the option label is the decoded title alone; an untitled or space-only post reads "(no title)"; the date stays in the row', async () => {
 	await mount( {
 		[ `GET ${ POSTS }` ]: {
 			items: [
 				post( { post_id: 1, title: 'A & B', published_display: 'D1' } ),
 				post( { post_id: 2, title: '', published_display: 'D2' } ),
+				post( { post_id: 3, title: '   ', published_display: 'D3' } ),
 			],
 		},
 	} );
@@ -662,6 +663,7 @@ test( 'the option label is the decoded title alone; an untitled post reads "(no 
 		);
 	expect( row( 1 ).textContent ).toBe( 'A & B' );
 	expect( row( 2 ).textContent ).toBe( '(no title)' );
+	expect( row( 3 ).textContent ).toBe( '(no title)' );
 	expect(
 		document.querySelector( '[data-option="1"]' ).textContent
 	).toContain( 'Published D1' );

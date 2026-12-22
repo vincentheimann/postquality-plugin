@@ -65,7 +65,7 @@ import { Fragment, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs, getQueryArgs, removeQueryArgs } from '@wordpress/url';
 
-import { STATUS_NONE } from './kit/copy';
+import { STATUS_NONE, postTitle } from './kit/copy';
 import NotConnectedNotice from './kit/not-connected-notice';
 import ProgressPills from './kit/progress-pills';
 import { POSTS_PATH, canRender, inFlight, isConnected } from './kit/runs';
@@ -265,7 +265,7 @@ function PostRow( {
 							aria-label={ sprintf(
 								/* translators: %s: post title */
 								__( 'Select: %s', 'postquality' ),
-								item.title
+								postTitle( item.title )
 							) }
 							checked={ isSelected }
 							disabled={ inFlight( item ) }
@@ -277,9 +277,11 @@ function PostRow( {
 			<td className="pqm-cell-title">
 				<strong>
 					{ item.edit_link ? (
-						<a href={ item.edit_link }>{ item.title }</a>
+						<a href={ item.edit_link }>
+							{ postTitle( item.title ) }
+						</a>
 					) : (
-						item.title
+						postTitle( item.title )
 					) }
 					{ /* Core's own post-state markup, as the Posts list renders "— Draft". */ }
 					{ item.wp_post_status === 'pending' && (

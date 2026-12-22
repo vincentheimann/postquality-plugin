@@ -162,3 +162,44 @@ test( 'a failed post (bug 141): "Could not complete" with the score badge "—",
 		document.querySelector( '.pqm-queue-row .pqm-score-badge' ).textContent
 	).toBe( '—' );
 } );
+
+// Bug 184: an untitled post is named "(no title)" in the queue.
+test.each( [ [ '' ], [ '   ' ] ] )(
+	'an untitled post (%j) has the heading and button names "(no title)"',
+	( title ) => {
+		document.body.innerHTML = '<div id="root"></div>';
+		act( () => {
+			root = createRoot( document.getElementById( 'root' ) );
+			root.render(
+				<FixNextQueue
+					items={ [ { ...row( 7, [] ), title } ] }
+					canReview
+					isBusy={ () => false }
+					isStarting={ () => false }
+					onReview={ () => {} }
+					startError={ null }
+					onDismissStartError={ () => {} }
+				/>
+			);
+		} );
+
+		expect(
+			document.querySelector( '.pqm-queue-title strong' ).textContent
+		).toBe( '(no title)' );
+		expect(
+			[ ...document.querySelectorAll( 'button' ) ].map( ( b ) =>
+				b.getAttribute( 'aria-label' )
+			)
+		).toEqual( [ 'Review: (no title)', 'Open in Editor: (no title)' ] );
+	}
+);
+
+test( 'a titled post keeps its title in the heading and the button names', () => {
+	render();
+	expect(
+		document.querySelector( '.pqm-queue-title strong' ).textContent
+	).toBe( 'Post 1' );
+	expect( rowParts( 0 ).review.getAttribute( 'aria-label' ) ).toBe(
+		'Review: Post 1'
+	);
+} );

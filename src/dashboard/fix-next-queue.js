@@ -11,7 +11,7 @@
 import { Button, Notice } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { OPEN_IN_EDITOR, commandLabel } from '../kit/copy';
+import { OPEN_IN_EDITOR, commandLabel, postTitle } from '../kit/copy';
 import { inFlight } from '../kit/runs';
 import ScoreBadge from '../kit/score-badge';
 import StatusBadge from '../kit/status-badge';
@@ -43,7 +43,7 @@ export default function FixNextQueue( {
 					<li key={ item.post_id } className="pqm-queue-row">
 						<ScoreBadge score={ item.latest_score } />
 						<span className="pqm-queue-title">
-							<strong>{ item.title }</strong>
+							<strong>{ postTitle( item.title ) }</strong>
 							<span className="pqm-muted pqm-queue-meta">
 								{ item.latest_reviewed_display
 									? sprintf(
@@ -76,7 +76,7 @@ export default function FixNextQueue( {
 									aria-label={ sprintf(
 										/* translators: %s: post title */
 										__( 'Review: %s', 'postquality' ),
-										item.title
+										postTitle( item.title )
 									) }
 									onClick={ () => onReview( item.post_id ) }
 								>
@@ -93,7 +93,7 @@ export default function FixNextQueue( {
 											'Open in Editor: %s',
 											'postquality'
 										),
-										item.title
+										postTitle( item.title )
 									) }
 								>
 									{ OPEN_IN_EDITOR }
