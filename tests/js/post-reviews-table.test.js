@@ -100,7 +100,10 @@ jest.mock(
 				</span>
 			);
 		},
-		Modal: () => null,
+		// Rendered only while open, so the bulk confirmation can be clicked (bug 184).
+		Modal: ( { children } ) => (
+			<div className="mock-modal">{ children }</div>
+		),
 		Notice: ( { status, children } ) => (
 			<div className={ 'mock-notice-' + status }>{ children }</div>
 		),
@@ -1180,4 +1183,78 @@ test( 'the open detail row spans every column, the new one included (7 + the bul
 	const headers = document.querySelectorAll( 'thead th' ).length;
 	expect( Number( cell.getAttribute( 'colspan' ) ) ).toBe( headers );
 	expect( headers ).toBe( 8 );
+} );
+
+// Bug 184: a post with an empty title is named "(no title)" everywhere the table prints it.
+const titleCell = () => document.querySelector( '.pqm-cell-title' );
+
+test.each( [ [ '' ], [ '   ' ], [ null ] ] )(
+	'an untitled post (%j) reads "(no title)": link, same editor address, named checkbox',
+	async ( title ) => {
+		await open( PAGE, { items: [ item( 3, title ) ] } );
+
+		const link = titleCell().querySelector( 'a' );
+		expect( link.textContent ).toBe( '(no title)' );
+		expect( link.getAttribute( 'href' ) ).toBe(
+			'/wp-admin/post.php?post=3&action=edit'
+		);
+		expect( selectBoxes() ).toEqual( [ 'Select: (no title)' ] );
+	}
+);
+
+test( 'an untitled post the viewer cannot edit reads "(no title)" as plain text', async () => {
+	await open( PAGE, {
+		items: [ item( 9, '   ', { edit_link: null } ) ],
+	} );
+
+	expect( titleCell().querySelector( 'a' ) ).toBeNull();
+	expect( titleCell().querySelector( 'strong' ).textContent ).toBe(
+		'(no title)'
+	);
+} );
+
+test( 'a titled post, and one titled "0", are shown as they are', async () => {
+	await open( PAGE, {
+		items: [ item( 3, 'My post' ), item( 4, '0' ) ],
+	} );
+
+	const links = [ ...document.querySelectorAll( '.pqm-cell-title a' ) ];
+	expect( links.map( ( a ) => a.textContent ) ).toEqual( [ 'My post', '0' ] );
+	expect( selectBoxes() ).toEqual( [ 'Select: My post', 'Select: 0' ] );
+} );
+
+test( 'the bulk report names an untitled post "(no title)", a titled one as before', async () => {
+	await open( PAGE, {
+		items: [ item( 3, '' ), item( 4, 'My post' ), item( 5, '   ' ) ],
+	} );
+	const base = apiFetch.getMockImplementation();
+	apiFetch.mockImplementation( ( args ) =>
+		args.path.endsWith( '/trigger-review' )
+			? Promise.resolve( { success: true } )
+			: base( args )
+	);
+
+	await act( async () => {
+		document.querySelector( '.pqm-col-select input' ).click();
+	} );
+	await act( async () => {
+		[ ...document.querySelectorAll( 'button' ) ]
+			.find( ( b ) => /^Review selected/.test( b.textContent ) )
+			.click();
+	} );
+	await act( async () => {
+		document
+			.querySelector( '.mock-modal .pqm-confirm-actions button + button' )
+			.click();
+	} );
+	await settle();
+
+	const lines = [
+		...document.querySelectorAll( '.mock-notice-success li' ),
+	].map( ( li ) => li.textContent );
+	expect( lines ).toEqual( [
+		'(no title): Review requested',
+		'My post: Review requested',
+		'(no title): Review requested',
+	] );
 } );
