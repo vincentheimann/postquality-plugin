@@ -3,7 +3,7 @@ title: 'Notices render off screen, so a run\'s confirmation and outcome are not 
 type: 'bugfix'
 ticket: 183
 created: '2026-12-22'
-status: 'built'
+status: done
 baseline_revision: 'dadcc71a7e74f1c8b85ec2bf7066ee58ce35bd8e'
 route: 'oneshot'
 route_source: 'auto'

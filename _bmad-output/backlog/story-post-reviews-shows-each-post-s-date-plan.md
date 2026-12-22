@@ -3,7 +3,7 @@ title: "Post Reviews shows each post's date"
 type: 'feature'
 ticket: 176
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: '4340fbcb1f840a14428b72de403d9361ffae001e'
 route: 'full'
 route_source: 'auto'

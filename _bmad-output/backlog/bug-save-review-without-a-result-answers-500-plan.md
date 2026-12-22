@@ -3,7 +3,7 @@ title: 'A save-review call without a result answers 400, not 500'
 type: 'bugfix'
 ticket: 155
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: 'ba24786'
 route: 'full'
 route_source: 'auto'

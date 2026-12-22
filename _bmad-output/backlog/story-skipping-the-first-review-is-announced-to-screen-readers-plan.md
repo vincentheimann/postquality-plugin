@@ -3,7 +3,7 @@ title: 'Skipping the first review is announced to screen readers'
 type: 'feature'
 ticket: 180
 created: '2026-12-22'
-status: 'built'
+status: done
 baseline_revision: 'a6db9022aefedd86a6fb5712d851e4bfd8cb1797'
 route: 'oneshot'
 route_source: 'auto'
