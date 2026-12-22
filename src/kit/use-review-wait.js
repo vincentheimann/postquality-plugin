@@ -3,19 +3,24 @@
  * for one post's Review: while `waiting`, it polls GET /reviews/{id} at
  * the kit's pace until the post's newest Review row leaves `processing`,
  * then calls `onSettled( row )` once with that row (done or failed: the
- * caller reads it). It gives up GIVE_UP_AFTER after the run started —
- * counted from the `processing` row's `reviewed_at`, so a run that started
- * long ago gives up at the first poll instead of waiting afresh (story 2,
- * goal b) — and calls `onGiveUp()`. A missed poll is retried on the next
- * tick. Shared by the setup dialog's first review and the post editor's
- * meta box; Post Reviews and the Dashboard watch a list instead
- * (use-polling.js).
+ * caller reads it). A caller that passes `onGiveUp` gets a limit: it gives
+ * up GIVE_UP_AFTER after the run started — counted from the `processing`
+ * row's `reviewed_at`, so a run that started long ago gives up at the first
+ * poll instead of waiting afresh (story 2, goal b) — and calls
+ * `onGiveUp()`. Without `onGiveUp` the wait has no limit of its own: the
+ * server ends a run in flight after 15 minutes by returning it as failed
+ * (bug 142). A missed poll is retried on the next tick. Shared by the
+ * setup dialog's first review (limited: its diagnostic) and the post
+ * editor's meta box (unlimited); Post Reviews and the Dashboard watch a
+ * list instead (use-polling.js).
  */
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef } from '@wordpress/element';
 
 import { reviewsPath } from './runs';
-import { GIVE_UP_AFTER, POLL_INTERVAL } from './use-polling';
+import { POLL_INTERVAL } from './use-polling';
+
+export const GIVE_UP_AFTER = 3 * 60 * 1000;
 
 /**
  * When a run started, in ms, from its `processing` row's `reviewed_at`
@@ -36,7 +41,7 @@ function runStart( row ) {
 /**
  * @param {number}  postId   Post whose Review to wait for.
  * @param {boolean} waiting  Whether to wait now; turning it off stops the polls.
- * @param {Object}  handlers `onSettled( row )` with the newest Review row once it left `processing`; `onGiveUp()` when the limit passed.
+ * @param {Object}  handlers `onSettled( row )` with the newest Review row once it left `processing`; optional `onGiveUp()`, which turns the limit on, when it passed.
  */
 export default function useReviewWait( postId, waiting, handlers ) {
 	// Latest handlers without restarting the polling effect.
@@ -53,7 +58,8 @@ export default function useReviewWait( postId, waiting, handlers ) {
 		let startRead = false;
 		let stopped = false;
 
-		const expired = () => Date.now() - startedAt > GIVE_UP_AFTER;
+		const limited = typeof latest.current.onGiveUp === 'function';
+		const expired = () => limited && Date.now() - startedAt > GIVE_UP_AFTER;
 		const giveUp = () => {
 			stopped = true;
 			clearInterval( id );

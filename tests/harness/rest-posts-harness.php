@@ -305,6 +305,7 @@ check('in_flight query: latest row per post+command (MAX(id) join, bug 137) with
     && strpos($in_flight_sql, 'r1.id = r2.max_id') !== false
     && strpos($in_flight_sql, 'GROUP BY post_id, command') !== false
     && strpos($in_flight_sql, "r1.status = 'processing'") !== false
+    && strpos($in_flight_sql, 'r1.created_at > %s') !== false // bug 142: a placeholder past 15 minutes is not in flight
     && count($wpdb->results_sql) === 4);
 $limit = limit_args($wpdb);
 check('defaults reach the DB: per_page 20, offset 0', $limit !== null && $limit['args'] === [20, 0]);
@@ -1030,8 +1031,11 @@ check('D: per_page 20 stops the reading after the first batch', count($data['ite
 echo "Picker E: a running review\n";
 [, $wpdb] = pick_request(['in_flight' => 'review'], [[]]);
 $p = prepared_with($wpdb, "r1.command = %s");
-check("E: in_flight=review → p.ID IN (latest row per post+command is 'processing' for review), command prepared",
-    $p !== null && $p['args'] === ['review'] && strpos($p['sql'], 'MAX(id) AS max_id') !== false && strpos($p['sql'], "r1.status = 'processing'") !== false);
+$cutoffs = [PostQuality_DB::run_cutoff(), PostQuality_DB::run_cutoff(time() - 1)];
+check("E: in_flight=review → p.ID IN (latest row per post+command is 'processing' for review and younger than 15 minutes, bug 142), cutoff and command prepared",
+    $p !== null && in_array($p['args'][0] ?? null, $cutoffs, true) && ($p['args'][1] ?? null) === 'review' && count($p['args']) === 2
+    && strpos($p['sql'], 'MAX(id) AS max_id') !== false && strpos($p['sql'], "r1.status = 'processing'") !== false
+    && strpos($p['sql'], 'r1.created_at > %s') !== false);
 [, $wpdb] = pick_request(['in_flight' => 'bogus'], [[]]);
 check('E: an unknown command is ignored (only registry keys)', prepared_with($wpdb, 'r1.command = %s') === null);
 

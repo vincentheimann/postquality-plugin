@@ -334,8 +334,9 @@ function PostRow( {
 			</td>
 			<td className="pqm-cell-actions">
 				{ /* Closed + actively awaited: wait for the result (mockup);
-				     an open panel can always be hidden again. After the
-				     3-minute give-up the toggle returns. No Details for a
+				     an open panel can always be hidden again. The toggle
+				     returns when the server ends the run (a result, or failed
+				     after 15 minutes, bug 142). No Details for a
 				     post the viewer cannot read (bug 153). */ }
 				{ item.can_read && (
 					<Button

@@ -113,7 +113,7 @@ function fresh_wpdb(array $results_queue): PQM_Stub_WPDB {
 }
 
 /** One stored row as $wpdb returns it (strings, raw JSON). */
-function stored_row(int $id, string $command, string $score, string $status, string $result, string $reviewed_at): array {
+function stored_row(int $id, string $command, string $score, string $status, string $result, string $reviewed_at, ?string $created_at = null): array {
     return [
         'id'            => (string) $id,
         'post_id'       => '7',
@@ -122,7 +122,7 @@ function stored_row(int $id, string $command, string $score, string $status, str
         'status'        => $status,
         'result_data'   => $result,
         'reviewed_at'   => $reviewed_at,
-        'created_at'    => $reviewed_at,
+        'created_at'    => $created_at ?? $reviewed_at,
     ];
 }
 
@@ -137,7 +137,7 @@ check('/reviews/{id} gated by check_read_reviews (bug 153)', ($route['permission
 echo "Detail shape\n";
 $wpdb = fresh_wpdb([[
     stored_row(3, 'review', '72', 'ship', '{"structure":{"score":80},"top_edits":["Tighten the intro"]}', '2026-10-05 09:30:00'),
-    stored_row(2, 'takeaways', '0', 'processing', '{"summary":"Running asynchronously in n8n..."}', '2026-10-05 09:29:00'),
+    stored_row(2, 'takeaways', '0', 'processing', '{"summary":"Running asynchronously in n8n..."}', '2026-10-05 09:29:00', gmdate('Y-m-d H:i:s', time() - 60)), // bug 142: a fresh placeholder (the stub's clock is fixed, the age rule reads time())
     stored_row(1, 'review', '41', 'needs_revision', 'not json', '2026-09-01 08:00:00'),
 ]]);
 $res = PostQuality_REST_API::get_reviews_callback(new WP_REST_Request(['post_id' => '7']));
@@ -163,14 +163,51 @@ foreach ($wpdb->prepared as $q) {
     if (strpos($q['sql'], 'FROM %i WHERE post_id = %d') !== false) { $p = $q; }
 }
 check('query is FROM %i WHERE post_id = %d ... LIMIT %d', $p !== null && str_ends_with($p['sql'], ' LIMIT %d'));
-check('prepared with [wp_postquality_reviews, 7, 50]', $p !== null && $p['args'] === ['wp_postquality_reviews', 7, 50]);
+check('prepared with [table, 7, table, 7, 50]: the placeholder filter reads the same post', $p !== null && $p['args'] === ['wp_postquality_reviews', 7, 'wp_postquality_reviews', 7, 50]);
 
 /* Bug 137, fast failure: a placeholder and its error row stored in the same second.
    The stub runs no SQL, so the order is asserted on the query: by id alone, the order
    every other reader's MAX(id) pick follows, with no reviewed_at before it. */
 echo "Same-second rows (bug 137)\n";
 check('fast failure: newest id first and nothing else, so the error row leads its placeholder of the same second',
-    $p !== null && $p['sql'] === 'SELECT * FROM %i WHERE post_id = %d ORDER BY id DESC LIMIT %d');
+    $p !== null && str_ends_with($p['sql'], ' ORDER BY id DESC LIMIT %d') && !str_contains($p['sql'], 'reviewed_at'));
+
+/* Bug 142, the plan's matrix rows on the reading side. The stub runs no SQL: what a query drops is
+   asserted on its text (the Local walk runs it on MySQL); what the route does with the rows it gets is run. */
+echo "Placeholders (bug 142)\n";
+$history_sql = $p['sql'];
+check('placeholder + result, one command twice, two commands: a placeholder is returned only while it is the newest row of its post and command (MAX(id) per command), every other status is returned as stored',
+    str_contains($history_sql, "WHERE post_id = %d AND ( status <> 'processing' OR id IN ( SELECT MAX(id) FROM %i WHERE post_id = %d GROUP BY command ) )"));
+$limit_minutes = 15 * 60;
+check('RUN_TIMEOUT is 15 minutes, a literal', PostQuality_DB::RUN_TIMEOUT === $limit_minutes);
+$now = strtotime('2026-12-22 12:00:00 UTC');
+check('run_cutoff(): GMT, exactly 15:00 before $now', PostQuality_DB::run_cutoff($now) === '2026-12-22 11:45:00');
+$aged = static fn(int $seconds, string $status = 'processing') => ['status' => $status, 'created_at' => gmdate('Y-m-d H:i:s', $now - $seconds)];
+check('alone, 14:50 (890 s): not expired, still in flight', PostQuality_DB::is_expired($aged(890), $now) === false);
+check('alone, 15:10 (910 s): expired', PostQuality_DB::is_expired($aged(910), $now) === true);
+check('at the limit: created_at = run_cutoff($now) is expired', PostQuality_DB::is_expired(['status' => 'processing', 'created_at' => PostQuality_DB::run_cutoff($now)], $now) === true);
+check('one second later: still in flight', PostQuality_DB::is_expired($aged(899), $now) === false);
+check('only a placeholder expires: a stored result of any age is not', PostQuality_DB::is_expired($aged(99999, 'needs_revision'), $now) === false && PostQuality_DB::is_expired($aged(99999, 'error'), $now) === false);
+check('a row with no created_at never expires', PostQuality_DB::is_expired(['status' => 'processing'], $now) === false);
+$reason = 'n8n did not call back within 15 minutes. Run the command again.';
+fresh_wpdb([[
+    stored_row(30, 'rewrite', '0', 'processing', '{"summary":"Running"}', '2026-01-02 08:00:00', '2026-01-02 08:00:00'), // existing site: months old, newest of its command
+    stored_row(29, 'takeaways', '0', 'processing', '{"summary":"Running"}', '2026-12-22 11:59:00', gmdate('Y-m-d H:i:s', time() - 120)),
+    stored_row(28, 'review', '71', 'needs_revision', '{"top_edits":["x"]}', '2026-12-22 11:00:00'),
+]]);
+$before = $GLOBALS['wpdb']->inserted;
+$rows = PostQuality_REST_API::get_reviews_callback(new WP_REST_Request(['post_id' => '7']))->get_data();
+check('expired newest placeholder: returned as a failed run, status error, the reason in result_data.error',
+    $rows[0]['status'] === 'error' && $rows[0]['result_data'] === ['error' => $reason]);
+check('the failed run keeps its id, command and dates: the rest of the row is as stored',
+    $rows[0]['id'] === '30' && $rows[0]['command'] === 'rewrite' && $rows[0]['created_at'] === '2026-01-02 08:00:00');
+check('a fresh placeholder stays processing, a stored result is untouched', $rows[1]['status'] === 'processing' && $rows[1]['result_data'] === ['summary' => 'Running'] && $rows[2]['status'] === 'needs_revision' && $rows[2]['overall_score'] === 71);
+check('nothing is written, deleted or changed by reading', $GLOBALS['wpdb']->inserted === $before && $GLOBALS['wpdb']->inserted === []);
+fresh_wpdb([[
+    stored_row(32, 'review', '64', 'needs_revision', '{"top_edits":["y"]}', '2026-12-22 11:58:00'), // the late result of a run that expired, newer id
+]]);
+$rows = PostQuality_REST_API::get_reviews_callback(new WP_REST_Request(['post_id' => '7']))->get_data();
+check('late result: the result is the outcome, no failure shown', count($rows) === 1 && $rows[0]['status'] === 'needs_revision' && $rows[0]['result_data'] === ['top_edits' => ['y']]);
 
 /* Row: no reviews — 200 with an empty array */
 echo "No reviews\n";
@@ -524,9 +561,12 @@ check('picks the latest row per post+command as MAX(id), grouped per command, an
     && strpos($sql, ') r2 ON r1.id = r2.max_id') !== false);
 check('fast failure / fast success: no reviewed_at in the pick, so a result in its placeholder\'s second is the latest and nothing is in flight',
     strpos($sql, 'reviewed_at') === false);
-check('filters on the processing status of that latest row', strpos($sql, "WHERE r1.status = 'processing'") !== false);
-check('post ids prepared as %d placeholders',
-    $wpdb->prepared[0]['args'] === [7, 9, 11] && strpos($wpdb->prepared[0]['sql'], 'IN (%d,%d,%d)') !== false);
+check('filters on the processing status of that latest row, younger than 15 minutes (bug 142)', strpos($sql, "WHERE r1.status = 'processing' AND r1.created_at > %s") !== false);
+$args = $wpdb->prepared[0]['args'];
+check('post ids prepared as %d placeholders, then the GMT cutoff (RUN_TIMEOUT before now)',
+    array_slice($args, 0, 3) === [7, 9, 11] && count($args) === 4
+    && in_array($args[3], [PostQuality_DB::run_cutoff(), PostQuality_DB::run_cutoff(time() - 1)], true)
+    && strpos($wpdb->prepared[0]['sql'], 'IN (%d,%d,%d)') !== false);
 
 /* Row: empty id list — no query at all */
 echo "In flight, no posts\n";

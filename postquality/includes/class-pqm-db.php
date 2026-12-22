@@ -10,6 +10,32 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PostQuality_DB {
 
     /**
+     * Seconds a `processing` placeholder counts as a run in flight (bug
+     * 142). A literal: the harness worlds do not define MINUTE_IN_SECONDS.
+     */
+    const RUN_TIMEOUT = 15 * 60;
+
+    /**
+     * GMT datetime at or before which a placeholder is expired: exactly
+     * RUN_TIMEOUT seconds old counts as expired (bug 142). Compared with
+     * `created_at`, which save_review() writes in GMT.
+     */
+    public static function run_cutoff( ?int $now = null ): string {
+        return gmdate( 'Y-m-d H:i:s', ( $now ?? time() ) - self::RUN_TIMEOUT );
+    }
+
+    /**
+     * Whether a row is a `processing` placeholder older than the limit.
+     * Callers pass the post's newest row of the command; an older one is
+     * superseded, not expired.
+     */
+    public static function is_expired( array $row, ?int $now = null ): bool {
+        return 'processing' === ( $row['status'] ?? '' )
+            && ! empty( $row['created_at'] )
+            && (string) $row['created_at'] <= self::run_cutoff( $now );
+    }
+
+    /**
      * Get the full table name.
      */
     public static function table_name(): string {
@@ -59,7 +85,9 @@ class PostQuality_DB {
 
         return $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT * FROM %i WHERE post_id = %d ORDER BY id DESC LIMIT %d',
+                "SELECT * FROM %i WHERE post_id = %d AND ( status <> 'processing' OR id IN ( SELECT MAX(id) FROM %i WHERE post_id = %d GROUP BY command ) ) ORDER BY id DESC LIMIT %d",
+                $table,
+                $post_id,
                 $table,
                 $post_id,
                 $limit
@@ -121,8 +149,9 @@ class PostQuality_DB {
      * Which commands are still running for a batch of post IDs — the
      * server truth behind the Post Reviews polling and its auto-resume
      * (story 5.4). A command is in flight when its latest row for that
-     * post is the `processing` placeholder; a newer result row (any
-     * status, including the stored error) ends it. One query, joined on
+     * post is the `processing` placeholder and it is younger than
+     * RUN_TIMEOUT (bug 142); a newer result row (any status, including
+     * the stored error) ends it. One query, joined on
      * MAX(id) per post+command like latest_review_subquery(): the highest
      * id is the latest row, even when a result shares its placeholder's
      * second (bug 137).
@@ -148,11 +177,11 @@ class PostQuality_DB {
                 WHERE post_id IN ($placeholders)
                 GROUP BY post_id, command
             ) r2 ON r1.id = r2.max_id
-            WHERE r1.status = 'processing'
+            WHERE r1.status = 'processing' AND r1.created_at > %s
         ";
         $rows         = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
-            $wpdb->prepare( $sql, ...$post_ids ),
+            $wpdb->prepare( $sql, ...array_merge( $post_ids, [ self::run_cutoff() ] ) ),
             ARRAY_A
         ) ?: [];
 
@@ -271,7 +300,7 @@ class PostQuality_DB {
      *     @type int      $post_id    One post only (story 109). 0 = every post.
      *     @type string   $search     Story 171: a prefilter on the stored title (`LIKE %term%`, wildcards escaped); '' = none.
      *     @type string   $post_status Story 171: 'publish' keeps published posts only; '' = published and pending.
-     *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing`. '' = none.
+     *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing` and younger than 15 minutes (bug 142). '' = none.
      *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
      * Every orderby but 'priority' ends on `p.ID` in the sort's own direction (bug 179; 'date' is story 171, 'modified' story 176: `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry), so the order is total and a post sits on one page only.
      * }
@@ -341,7 +370,8 @@ class PostQuality_DB {
             $reviews_table   = self::table_name();
             $where_clauses[] = $wpdb->prepare(
                 // phpcs:ignore WordPress.DB.PreparedSQL
-                "p.ID IN ( SELECT r1.post_id FROM {$reviews_table} r1 INNER JOIN ( SELECT MAX(id) AS max_id FROM {$reviews_table} GROUP BY post_id, command ) r2 ON r1.id = r2.max_id WHERE r1.status = 'processing' AND r1.command = %s )",
+                "p.ID IN ( SELECT r1.post_id FROM {$reviews_table} r1 INNER JOIN ( SELECT MAX(id) AS max_id FROM {$reviews_table} GROUP BY post_id, command ) r2 ON r1.id = r2.max_id WHERE r1.status = 'processing' AND r1.created_at > %s AND r1.command = %s )",
+                self::run_cutoff(),
                 (string) $args['in_flight']
             );
         }
