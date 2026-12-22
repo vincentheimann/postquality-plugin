@@ -94,11 +94,14 @@
 
 /* Column priority: as the room shrinks, the columns other places already
    cover leave first, so Post never drops under its ~16em. Agents run
-   (the detail panel has a tab per agent), then Yoast SEO, then Updated,
-   then Last reviewed (the History tab). Breakpoints (story 176) are the
+   (the detail panel has a tab per agent) leaves first, then Updated (its
+   date is also on the WordPress Posts list), then Yoast SEO, then Last
+   reviewed (the History tab). Yoast outlasts Updated because no other
+   screen shows Yoast's scores (story 182). Without the Yoast column
+   (Yoast SEO not active) Updated keeps its older place, after Agents run
+   and before Last reviewed, with its own lower limit. Breakpoints are the
    visible widths + 20px padding per column + the 16em Post floor, with
-   the bulk and Yoast columns both on; without them, a column leaves a
-   little early. */
+   the bulk column on; without it, a column leaves a little early. */
 @container (max-width: 104.5em) {
 	.pqm-posts-table .pqm-col-progress,
 	.pqm-posts-table .pqm-cell-progress {
@@ -106,13 +109,22 @@
 	}
 }
 
+/* Yoast column present: Updated leaves here, before Yoast (story 182). */
 @container (max-width: 87.5em) {
+	.pqm-posts-table:has(.pqm-col-yoast) .pqm-col-updated,
+	.pqm-posts-table:has(.pqm-col-yoast) .pqm-cell-updated {
+		display: none;
+	}
+}
+
+@container (max-width: 75.5em) {
 	.pqm-posts-table .pqm-col-yoast,
 	.pqm-posts-table .pqm-cell-yoast {
 		display: none;
 	}
 }
 
+/* No Yoast column: Updated leaves at its own limit. */
 @container (max-width: 76.5em) {
 	.pqm-posts-table .pqm-col-updated,
 	.pqm-posts-table .pqm-cell-updated {
