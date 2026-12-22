@@ -3,7 +3,7 @@ title: 'The score report shows an unscored metric as a dash, and the no-details 
 type: 'bugfix'
 ticket: 165
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: 'ba24786'
 route: 'full'
 route_source: 'auto'

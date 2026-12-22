@@ -3,7 +3,7 @@ title: 'Yoast\'s scores and their help show on Post Reviews at laptop widths'
 type: 'feature'
 ticket: 182
 created: '2026-12-22'
-status: 'in-review'
+status: done
 route: 'oneshot'
 route_source: 'auto'
 context:

@@ -3,7 +3,7 @@ title: "Every Post Reviews sort ends on the post ID, so a post sits on one page 
 type: 'bugfix'
 ticket: 179
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: '1c81179'
 route: 'oneshot'
 route_source: 'auto'

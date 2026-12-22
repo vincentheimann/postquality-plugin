@@ -3,7 +3,7 @@ title: 'Processing placeholders linger in History and some outcomes never show'
 type: 'bugfix'
 ticket: 142
 created: '2026-12-22'
-status: 'built'
+status: done
 baseline_revision: 'a6db9022aefedd86a6fb5712d851e4bfd8cb1797'
 route: 'full'
 route_source: 'auto'

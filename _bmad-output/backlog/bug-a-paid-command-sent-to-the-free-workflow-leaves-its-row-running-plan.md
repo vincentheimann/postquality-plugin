@@ -3,7 +3,7 @@ title: 'A paid command sent to the Free workflow ends with an error the site sto
 type: 'bugfix'
 ticket: 178
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: '1c81179'
 route: 'full'
 route_source: 'auto'

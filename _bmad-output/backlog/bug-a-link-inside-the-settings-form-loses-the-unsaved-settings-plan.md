@@ -3,7 +3,7 @@ title: 'A link inside the Settings form loses the unsaved settings'
 type: 'bugfix'
 ticket: 174
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: '8e23e7a23db498715b90ff84b98ea43e2d54684c'
 route: 'full'
 route_source: 'auto'

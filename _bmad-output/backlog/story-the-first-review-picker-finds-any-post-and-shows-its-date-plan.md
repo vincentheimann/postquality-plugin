@@ -3,7 +3,7 @@ title: 'The first-review picker finds any post and shows its date'
 type: 'feature'
 ticket: 171
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: 'f9907bfbb92b8768a767816e4393e6adb9c75f0f'
 route: 'full'
 route_source: 'auto'

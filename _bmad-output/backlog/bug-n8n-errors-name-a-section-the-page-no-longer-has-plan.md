@@ -3,7 +3,7 @@ title: "The setup guide's n8n errors name the Set up by hand section"
 type: 'bugfix'
 ticket: 124
 created: '2026-12-21'
-status: 'built'
+status: done
 baseline_revision: 'ba24786'
 route: 'full'
 route_source: 'auto'
