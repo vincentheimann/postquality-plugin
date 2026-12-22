@@ -9,10 +9,15 @@
  */
 import { act } from 'react';
 import { createRoot } from '@wordpress/element';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 
 import SetupIsland from '../../src/setup';
+import { POLL_INTERVAL } from '../../src/kit/use-polling';
 
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ), {
+	virtual: true,
+} );
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
 jest.mock(
 	'@wordpress/url',
@@ -1254,25 +1259,38 @@ describe( 'The dialog and the page (story 67): opened from the status block, eve
 	} );
 } );
 
+const SKIPPED_LINE =
+	'Skipped — run the first review any time, here or from the n8n Workflow page.';
+const skippedState = ( base, values = {} ) => ( {
+	...base,
+	complete: true,
+	review_skipped: true,
+	steps: { ...base.steps, review: false },
+	blog_profile: 'general',
+	website_context: '',
+	brand_voice_preset: 'custom',
+	brand_voice: '',
+	profiles: [ { value: 'general', label: 'General', text: '' } ],
+	voice_presets: [ { value: 'custom', label: 'Custom', text: '' } ],
+	...values,
+} );
+const PUBLISHED_POSTS = {
+	'GET /post-quality/v1/posts': {
+		items: [
+			{
+				post_id: 5,
+				title: 'A published post',
+				wp_post_status: 'publish',
+				edit_link: 'post.php?post=5&action=edit',
+			},
+		],
+	},
+};
+
 describe( 'Story 172: the first review can be skipped', () => {
 	const SKIP_HINT =
 		'This step ticks itself when the first result arrives. Not now? Skip it: the setup is complete, and you can run the first review any time from this step or the n8n Workflow page.';
-	const SKIPPED_LINE =
-		'Skipped — run the first review any time, here or from the n8n Workflow page.';
 	const doneConfig = { profile: true, standards: true, schedule: true };
-	const skippedState = ( base, values = {} ) => ( {
-		...base,
-		complete: true,
-		review_skipped: true,
-		steps: { ...base.steps, review: false },
-		blog_profile: 'general',
-		website_context: '',
-		brand_voice_preset: 'custom',
-		brand_voice: '',
-		profiles: [ { value: 'general', label: 'General', text: '' } ],
-		voice_presets: [ { value: 'custom', label: 'Custom', text: '' } ],
-		...values,
-	} );
 	const skipPosts = () =>
 		posts().filter( ( p ) => p.data && p.data.review_skipped );
 
@@ -1417,18 +1435,7 @@ describe( 'Story 172: the first review can be skipped', () => {
 	test( 'G: the skipped step reopened: the skipped line, Next, no Skip', async () => {
 		await openDialog(
 			skippedState( provisionedSite() ),
-			{
-				'GET /post-quality/v1/posts': {
-					items: [
-						{
-							post_id: 5,
-							title: 'A published post',
-							wp_post_status: 'publish',
-							edit_link: 'post.php?post=5&action=edit',
-						},
-					],
-				},
-			},
+			PUBLISHED_POSTS,
 			'review'
 		);
 		expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
@@ -1477,5 +1484,112 @@ describe( 'Story 172: the first review can be skipped', () => {
 			'Done — the first result is in.'
 		);
 		expect( nav() ).not.toContain( '(skipped)' );
+	} );
+} );
+
+describe( 'Story 180: skipping the first review is announced', () => {
+	beforeEach( () => {
+		speak.mockClear();
+	} );
+
+	test( "1, 2: a saved Skip announces the reopened step's line once, politely, and not again when a later save changes the setup state", async () => {
+		const site = provisionedSite();
+		await openDialog( site, {
+			[ `POST ${ SETUP }` ]: ( data ) =>
+				skippedState(
+					site,
+					data.step
+						? { steps: { ...site.steps, [ data.step ]: true } }
+						: {}
+				),
+		} );
+		expect( speak ).not.toHaveBeenCalled();
+		await act( async () => {
+			button( 'Skip' ).click();
+		} );
+		expect( speak ).toHaveBeenCalledTimes( 1 );
+		expect( speak ).toHaveBeenCalledWith( SKIPPED_LINE, 'polite' );
+		// A later change of the setup state: skipping the Blog Profile step
+		// saves it, and save() sets the fresh state.
+		expect( heading() ).toBe( 'Step 4 of 6: Choose your Blog Profile' );
+		await act( async () => {
+			button( 'Skip' ).click();
+		} );
+		expect( posts().map( ( p ) => p.data ) ).toContainEqual( {
+			step: 'profile',
+			done: true,
+		} );
+		expect( heading() ).toBe( 'Step 5 of 6: Set your Editorial Standards' );
+		// And the skipped step shown again, redrawn from the fresh state.
+		await act( async () => {
+			navButton( 'Run your first review (skipped)' ).click();
+		} );
+		expect( heading() ).toBe( 'Step 3 of 6: Run your first review' );
+		expect( speak ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	test( '3: a skip that cannot be saved announces nothing', async () => {
+		await openDialog( provisionedSite(), {
+			[ `POST ${ SETUP }` ]: { reject: { message: 'No.' } },
+		} );
+		await act( async () => {
+			button( 'Skip' ).click();
+		} );
+		expect( speak ).not.toHaveBeenCalled();
+	} );
+
+	test( '4: reopening a skipped step announces nothing', async () => {
+		await openDialog(
+			skippedState( provisionedSite() ),
+			PUBLISHED_POSTS,
+			'review'
+		);
+		expect( document.querySelector( '.pqm-setup-done' ).textContent ).toBe(
+			SKIPPED_LINE
+		);
+		expect( speak ).not.toHaveBeenCalled();
+	} );
+
+	test( '4: running the first review later, until its result lands and the setup is saved, announces nothing for the skip', async () => {
+		jest.useFakeTimers();
+		try {
+			const site = provisionedSite();
+			await openDialog(
+				skippedState( site ),
+				{
+					...PUBLISHED_POSTS,
+					'POST /post-quality/v1/trigger-review': { success: true },
+					'GET /post-quality/v1/reviews/5': [
+						{
+							command: 'review',
+							status: 'needs_revision',
+							overall_score: 64,
+							result_data: { summary: 'ok' },
+							reviewed_at: '2099-01-01 00:00:00',
+						},
+					],
+					[ `POST ${ SETUP }` ]: () =>
+						skippedState( site, {
+							review_skipped: false,
+							first_result: true,
+							steps: { ...site.steps, review: true },
+						} ),
+				},
+				'review'
+			);
+			await act( async () => {
+				button( 'Run Review' ).click();
+			} );
+			await act( async () => {
+				jest.advanceTimersByTime( 2 * POLL_INTERVAL );
+			} );
+			// The result landed: onComplete saved { complete: true }.
+			expect( posts().map( ( p ) => p.data ) ).toContainEqual( {
+				complete: true,
+			} );
+			expect( speak ).not.toHaveBeenCalled();
+		} finally {
+			jest.useRealTimers();
+		}
 	} );
 } );

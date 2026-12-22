@@ -36,6 +36,7 @@
  * passes over it, the closing panel offers the first review, and a scored
  * review anywhere marks the step done.
  */
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -107,6 +108,18 @@ function stepDone( state, step ) {
 			return !! state.steps[ step.key ];
 	}
 }
+
+/**
+ * The skipped first-review line: the reopened step's status and the
+ * announcement on a saved Skip (story 180) share this one string.
+ *
+ * @return {string} The translated line.
+ */
+const skippedLine = () =>
+	__(
+		'Skipped — run the first review any time, here or from the n8n Workflow page.',
+		'postquality'
+	);
 
 /**
  * Whether the step is the skipped first review (story 172).
@@ -608,7 +621,16 @@ export default function SetupIsland() {
 										onClick={ () =>
 											save( {
 												review_skipped: true,
-											} ).then( ( ok ) => ok && next() )
+											} ).then( ( ok ) => {
+												if ( ok ) {
+													// Story 180: the click changes the step with no live region to say so.
+													speak(
+														skippedLine(),
+														'polite'
+													);
+													next();
+												}
+											} )
 										}
 										disabled={ saving }
 									>
@@ -688,10 +710,7 @@ function StepStatus( { step, state, done, canSkip } ) {
 					'postquality'
 				);
 	} else if ( skipped( state, step ) ) {
-		text = __(
-			'Skipped — run the first review any time, here or from the n8n Workflow page.',
-			'postquality'
-		);
+		text = skippedLine();
 	} else if ( canSkip ) {
 		text = __(
 			'This step ticks itself when the first result arrives. Not now? Skip it: the setup is complete, and you can run the first review any time from this step or the n8n Workflow page.',

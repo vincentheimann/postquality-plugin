@@ -13,6 +13,9 @@ import apiFetch from '@wordpress/api-fetch';
 
 import SetupIsland from '../../src/setup';
 
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ), {
+	virtual: true,
+} );
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
 jest.mock(
 	'@wordpress/url',
