@@ -3,7 +3,7 @@ title: 'Bug 136 — a release publishes with its notes, or stays a draft'
 type: 'bugfix'
 ticket: '136'
 created: '2026-12-08'
-status: 'built'
+status: done
 baseline_revision: 'f5814550ad248c8a97bcc285290ae39e846cefe5'
 route: 'full'
 route_source: 'auto'

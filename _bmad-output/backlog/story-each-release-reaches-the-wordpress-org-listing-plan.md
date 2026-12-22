@@ -3,7 +3,7 @@ title: 'Each release reaches the WordPress.org listing, and sites see the update
 type: 'feature'
 ticket: '96'
 created: '2026-12-08'
-status: 'built'
+status: done
 baseline_revision: '74268a8020d8f3b0ed92c03fd50c91ffc6468658'
 route: 'full'
 route_source: 'pinned'
