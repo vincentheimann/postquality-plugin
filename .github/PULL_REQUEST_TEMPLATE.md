@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- One paragraph. Link the issue or the ticket in _bmad-output/. -->
+<!-- One paragraph. Name the issue or the Jira key (PQM-n), and the plan in _bmad-output/ when there is one. -->
 
 ## Definition of Done
 
