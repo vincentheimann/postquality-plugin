@@ -311,5 +311,30 @@ $GLOBALS['tw']['n8n_answer'] = static fn($method, $url) => $method === 'DELETE' 
 $r = dispatch('/danger-zone/data', ['confirm' => HOST, 'remove_from_n8n' => true]);
 check('n8n refuses the workflow delete: the outcome names what stays in n8n (host and ids) as a warning, and the local deletion ran',
     status($r) === 200 && $r->get_data()['tone'] === 'warning' && str_contains($r->get_data()['message'], 'n8n kept some of what the plugin created on n8n.example.com (ids: wf1, c1, c2, c3)') && !isset($GLOBALS['tw']['options']['postquality_n8n_leftovers']));
+check('... and the outcome names no secret: neither the n8n API key nor the old webhook token', !str_contains(json_encode($r->get_data()), 'KEY-1234567890') && !str_contains(json_encode($r->get_data()), OLD_TOKEN));
+
+/* ─── Row 6: second-model review: odd confirmations, n8n unreachable ─── */
+echo "Row 6 — the typed host cannot be skipped with an odd value; n8n out of reach names what it kept, no secret\n";
+foreach (['/danger-zone/reviews', '/danger-zone/data'] as $route) {
+    foreach (['no confirm' => [], 'an empty confirm' => ['confirm' => ''], 'spaces only' => ['confirm' => '   '],
+        'an array holding the host' => ['confirm' => [HOST]], 'the host with a path' => ['confirm' => HOST . '/'],
+        'a longer host ending in it' => ['confirm' => 'evil' . HOST], 'a number' => ['confirm' => 0]] as $label => $params) {
+        fresh_site();
+        $before = snapshot();
+        $r = dispatch($route, $params + ['remove_from_n8n' => true]);
+        check("$route: $label → 400, nothing deleted, no call to n8n", status($r) === 400 && snapshot() === $before);
+    }
+}
+
+fresh_site();
+$GLOBALS['tw']['n8n_answer'] = static fn($method, $url) => new WP_Error('http_request_failed', 'cURL error 28: Operation timed out after 10001 milliseconds');
+$r = dispatch('/danger-zone/data', ['confirm' => HOST, 'remove_from_n8n' => true]);
+$reply = json_encode($r instanceof WP_Error ? [$r->code, $r->message] : $r->get_data());
+check('n8n out of reach: one call only (the deactivate), the outcome names every id it kept as a warning, the local deletion ran',
+    $GLOBALS['tw']['n8n_calls'] === ['POST ' . N8N . '/api/v1/workflows/wf1/deactivate'] && status($r) === 200 && $r->get_data()['tone'] === 'warning'
+    && str_contains($r->get_data()['message'], '(ids: wf1, c1, c2, c3)') && $GLOBALS['wpdb']->reviews === 0 && !isset($GLOBALS['tw']['options']['postquality_n8n_api']));
+check('... and the reply carries no secret: not the n8n API key, not the old or the new webhook token',
+    !str_contains($reply, 'KEY-1234567890') && !str_contains($reply, OLD_TOKEN) && !str_contains($reply, $GLOBALS['tw']['options']['postquality_settings']['webhook_token']));
+unset($GLOBALS['tw']['n8n_answer']);
 
 harness_exit();

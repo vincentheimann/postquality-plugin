@@ -92,9 +92,11 @@ class PostQuality_Danger_Zone {
 
     /** Whether the request typed the site's host (the server checks it too: a script cannot skip the typing). */
     private static function typed_host( WP_REST_Request $request ): bool {
-        $host = strtolower( self::host() );
+        $host  = strtolower( self::host() );
+        $typed = $request->get_param( 'confirm' );
 
-        return '' !== $host && hash_equals( $host, strtolower( trim( (string) $request->get_param( 'confirm' ) ) ) );
+        // Only a string can match: an array or a number is refused, never cast.
+        return '' !== $host && is_string( $typed ) && hash_equals( $host, strtolower( trim( $typed ) ) );
     }
 
     private static function not_confirmed(): WP_Error {
