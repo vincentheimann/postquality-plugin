@@ -216,8 +216,9 @@ class PostQuality_Categories {
     /* ─── Matching ───────────────────────────────────────────────────── */
 
     /**
-     * The pattern of one name: a whole word (Unicode-aware, no letter, digit
-     * or underscore touching either end), any case, and a space of the name
+     * The pattern of one name: a whole word (Unicode-aware, no letter,
+     * combining mark, digit or underscore touching either end: "cafe" is not
+     * found in a decomposed "café"), any case, and a space of the name
      * stands for any run of white space. No stemming: the person writes the
      * variants.
      */
@@ -227,7 +228,7 @@ class PostQuality_Categories {
                 static fn( string $piece ): string => preg_quote( $piece, '/' ),
                 preg_split( '/\s+/u', $name, -1, PREG_SPLIT_NO_EMPTY ) ?: [ $name ]
             );
-            self::$patterns[ $name ] = '/(?<![\p{L}\p{N}_])' . implode( '[\s\x{00A0}]+', $pieces ) . '(?![\p{L}\p{N}_])/iu';
+            self::$patterns[ $name ] = '/(?<![\p{L}\p{M}\p{N}_])' . implode( '[\s\x{00A0}]+', $pieces ) . '(?![\p{L}\p{M}\p{N}_])/iu';
         }
 
         return self::$patterns[ $name ];

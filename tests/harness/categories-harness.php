@@ -224,6 +224,14 @@ check('"WordPressy" and "xWordPress" do not match (whole word)', $ids($find('t',
 check('no stemming: "WordPresses" does not match', $ids($find('t', 'WordPresses')) === []);
 check('Unicode word edge: "le café." matches, "cafés" does not', $ids($find('t', 'le café.')) === [11] && $ids($find('t', 'des cafés')) === []);
 check('Unicode case: "CAFÉ" matches "café"', $ids($find('CAFÉ', '')) === [11]);
+$cafe = [20 => ['name' => 'Cafe', 'names' => ['cafe']]];
+check('a combining mark is part of the word: "cafe" is not found in a decomposed "café", but is in "cafe."',
+    PostQuality_Categories::find_proposals('t', "le cafe\u{0301} noir", $cafe, []) === [] && count(PostQuality_Categories::find_proposals('t', 'le cafe.', $cafe, [])) === 1);
+check('a name is a literal: regex characters and the delimiter in a name match only themselves', (function () {
+    $odd = [30 => ['name' => 'Odd', 'names' => ['a.b/c(d)*', '[x]+']]];
+    return PostQuality_Categories::find_proposals('t', 'aXb/c(d) and x', $odd, []) === []
+        && count(PostQuality_Categories::find_proposals('t', 'see a.b/c(d)* and [x]+ here', $odd, [])[0]['names']) === 2;
+})());
 check('a block tag is a space: "</h2><p>" does not join two words', $ids($find('t', '<h2>Why</h2><p>WordPress</p>')) === [10] && $ids($find('t', '<h2>Word</h2><p>Press</p>')) === [10]);
 check('an inline tag is not: "Word<b>Press</b>" reads as WordPress', $ids($find('t', '<p>Word<b>Press</b></p>')) === [10]);
 check('a name with punctuation: "R&D" and "C++" (entities decoded)', $ids($find('t', '<p>R&amp;D and C++ work</p>')) === [12]);
