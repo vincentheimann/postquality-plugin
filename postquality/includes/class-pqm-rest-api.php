@@ -73,6 +73,14 @@ class PostQuality_REST_API {
             'permission_callback' => [ __CLASS__, 'check_read_reviews' ],
         ] );
 
+        // PQM-52: delete every stored result of one post the user may edit. A second
+        // registration of the same route: WordPress merges the handlers by method.
+        register_rest_route( POSTQUALITY_REST_NAMESPACE, '/reviews/(?P<post_id>\d+)', [
+            'methods'             => WP_REST_Server::DELETABLE,
+            'callback'            => [ __CLASS__, 'delete_reviews_callback' ],
+            'permission_callback' => [ __CLASS__, 'check_delete_reviews' ],
+        ] );
+
         // Trigger a review via n8n, on a post the user may edit (bug 153).
         register_rest_route( POSTQUALITY_REST_NAMESPACE, '/trigger-review', [
             'methods'             => WP_REST_Server::CREATABLE,
@@ -269,6 +277,18 @@ class PostQuality_REST_API {
      */
     public static function check_read_reviews( WP_REST_Request $request ): bool {
         return self::check_view_reviews() && self::can_read_content( (int) $request->get_param( 'post_id' ) );
+    }
+
+    /**
+     * DELETE /reviews/{post_id} (PQM-52): the right to view reviews and the
+     * right to edit that post. The check is on the server, before the
+     * callback, so a refusal deletes nothing. A request whose REST nonce is
+     * missing or wrong reaches this callback as no user (core's cookie
+     * check), so `edit_post` fails: 401 for a signed-out request, 403 for a
+     * signed-in one.
+     */
+    public static function check_delete_reviews( WP_REST_Request $request ): bool {
+        return self::check_view_reviews() && current_user_can( 'edit_post', (int) $request->get_param( 'post_id' ) );
     }
 
     /**
@@ -723,6 +743,46 @@ class PostQuality_REST_API {
         unset( $review );
 
         return new WP_REST_Response( $reviews, 200 );
+    }
+
+    /**
+     * DELETE /reviews/{post_id} (PQM-52): removes every stored result row of
+     * this one post, whatever the command, and nothing else: the post, the
+     * other posts' rows and the quota counter stay. Refused with 409 while a
+     * command of the post is in flight, since its result would arrive right
+     * after. A site that counts as set up keeps counting as set up once its
+     * last Review result is gone: the flag is written first, into the
+     * existing setup option. Answers `{ deleted: <rows> }`.
+     */
+    public static function delete_reviews_callback( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+        $post_id = (int) $request->get_param( 'post_id' );
+
+        if ( ! empty( PostQuality_DB::get_in_flight_for_posts( [ $post_id ] )[ $post_id ] ) ) {
+            return new WP_Error(
+                'pqm_reviews_in_flight',
+                __( 'A command is still running on this post. Wait for it to finish, then delete the results.', 'postquality' ),
+                [ 'status' => 409 ]
+            );
+        }
+
+        if ( postquality_setup_complete() ) {
+            $progress = self::setup_progress();
+            if ( empty( $progress['complete'] ) ) {
+                $progress['complete'] = true;
+                update_option( POSTQUALITY_SETUP_OPTION, $progress, false );
+            }
+        }
+
+        $deleted = PostQuality_DB::delete_for_post( $post_id );
+        if ( false === $deleted ) {
+            return new WP_Error(
+                'pqm_reviews_delete_failed',
+                __( 'The results could not be deleted. Try again.', 'postquality' ),
+                [ 'status' => 500 ]
+            );
+        }
+
+        return new WP_REST_Response( [ 'deleted' => $deleted ], 200 );
     }
 
     /* ─── 4. POST /trigger-review ────────────────────────────────────── */

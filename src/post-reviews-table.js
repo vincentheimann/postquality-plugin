@@ -380,6 +380,7 @@ export default function PostReviewsTable() {
 	const bumpDetail = () => setDetailVersion( ( v ) => v + 1 );
 	const {
 		refreshKey,
+		refetch,
 		settlePending,
 		awaited,
 		pendingPostId,
@@ -761,6 +762,11 @@ export default function PostReviewsTable() {
 															)
 														}
 														onNotify={ addToast }
+														title={ item.title }
+														onDeleted={ () => {
+															refetch();
+															bumpDetail();
+														} }
 														startError={
 															startError &&
 															startError.postId ===
