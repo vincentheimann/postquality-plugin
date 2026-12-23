@@ -1,1 +1,3 @@
-**Settings now tells you when it corrected or refused a value.** If you choose "Custom model ID…" and leave the ID empty, Save keeps the model you had before and shows a notice ("Custom model ID is empty, so the model was not changed."), where it used to run the default model without saying so. A Batch Size, Min Score Threshold, Max Result Age, Temperature or AI Actions per User outside its range, and a Custom model ID with characters a model ID cannot hold, now get a notice naming the field and the value that was kept. Nothing to do: the ranges are the same as before.
+## Fixed
+
+**Settings now says when it corrected or refused a value.** Choosing "Custom model ID…" and leaving the ID empty now keeps the model you had and says so; it used to run the default model without a word. A number or a temperature outside its range, and a model ID with characters it cannot hold, are corrected as before, and a notice now names the field and the value saved.
