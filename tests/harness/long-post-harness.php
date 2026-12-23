@@ -208,6 +208,20 @@ reset_world(html_post(12000));
 check('audit, HTML of 12,000 characters: no partial_read', !array_key_exists('partial_read', saved('audit')));
 reset_world(text_post(15001, 'a'));
 check('audit, text of 15,001 characters: partial_read true', partial('audit'));
+// PQM-84: the template cuts by UTF-16 code units, where an emoji counts as two.
+$emoji = "\u{1F600}";
+$with_emoji = '<p>x</p>' . str_repeat($emoji, 200) . str_repeat('a', 11900 - 8 - 200);
+reset_world($with_emoji);
+check('audit, HTML of 11,900 characters with 200 emoji (12,100 UTF-16 units): partial_read true', mb_strlen($with_emoji) === 11900 && partial('audit'));
+reset_world(html_post(11900));
+check('audit, HTML of 11,900 characters without emoji: no partial_read', !array_key_exists('partial_read', saved('audit')));
+reset_world('<p>x</p>' . str_repeat($emoji, 5990) . str_repeat('a', 12));
+check('audit, HTML of exactly 12,000 UTF-16 units with emoji: no partial_read', !array_key_exists('partial_read', saved('audit')));
+reset_world('<p>x</p>' . str_repeat($emoji, 5990) . str_repeat('a', 13));
+check('audit, HTML of 12,001 UTF-16 units with emoji: partial_read true', partial('audit'));
+reset_world('<p>x</p>' . str_repeat($emoji, 200) . str_repeat('a', 11700));
+check('takeaways: HTML cut in PHP still counts characters (11,908 is under 20,000)', !array_key_exists('partial_read', saved('takeaways')));
+check('postquality_longer_than_utf16: an emoji counts two, a letter one', postquality_longer_than_utf16(str_repeat($emoji, 6001), 12000) && !postquality_longer_than_utf16(str_repeat($emoji, 6000), 12000) && !postquality_longer_than_utf16(str_repeat('é', 12000), 12000));
 
 echo "\nStored results: what never carries the flag\n";
 reset_world(text_post(25000));

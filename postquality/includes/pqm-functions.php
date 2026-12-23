@@ -541,6 +541,18 @@ function postquality_longer_than(string $text, int $limit): bool
 }
 
 /**
+ * True when $html is over $limit UTF-16 code units, which is how the
+ * template's JavaScript cut (`substring`) counts: a character outside the
+ * basic plane (an emoji) counts as two (PQM-84). Used for Audit's HTML only;
+ * the cuts made in PHP count characters (postquality_longer_than()).
+ */
+function postquality_longer_than_utf16(string $html, int $limit): bool
+{
+    return strlen($html) > $limit
+        && mb_strlen($html) + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $html) > $limit;
+}
+
+/**
  * The post's HTML and its plain text, whole, as the payload builds them
  * before its cuts: [html, plain].
  */
@@ -563,7 +575,7 @@ function postquality_post_texts(int $post_id): array
  */
 function postquality_read_is_partial(int $post_id, string $command): bool
 {
-    // What each agent reads: [the plain text's limit, the HTML's limit], 0 = not read.
+    // What each agent reads: [the plain text's limit, the HTML's limit, true when the template cuts the HTML], 0 = not read.
     $reads = [
         'review'    => [POSTQUALITY_TEXT_LIMIT, 0],
         'takeaways' => [0, POSTQUALITY_HTML_LIMIT],
@@ -572,13 +584,14 @@ function postquality_read_is_partial(int $post_id, string $command): bool
         $reads += [
             'sources' => [POSTQUALITY_TEXT_LIMIT, 0],
             'seo'     => [POSTQUALITY_TEXT_LIMIT, 0],
-            'audit'   => [POSTQUALITY_TEXT_LIMIT, POSTQUALITY_AUDIT_HTML_LIMIT],
+            'audit'   => [POSTQUALITY_TEXT_LIMIT, POSTQUALITY_AUDIT_HTML_LIMIT, true],
         ];
     }
-    [$text_limit, $html_limit] = $reads[$command] ?? [0, 0];
+    [$text_limit, $html_limit, $template_cuts] = ($reads[$command] ?? [0, 0]) + [2 => false];
 
     $html = (string) get_post_field('post_content', $post_id);
-    if ($html_limit > 0 && postquality_longer_than($html, $html_limit)) {
+    $html_is_longer = $template_cuts ? 'postquality_longer_than_utf16' : 'postquality_longer_than';
+    if ($html_limit > 0 && $html_is_longer($html, $html_limit)) {
         return true;
     }
 
