@@ -383,6 +383,15 @@ as_user(15);
 [$status, $code] = run($ID['D1']);
 check('[draft] C without any plugin capability → 403 rest_forbidden, nothing spent', $status === 403 && $code === 'rest_forbidden' && nothing_spent());
 
+echo "No notification for a draft\n";
+foreach (['D1' => '', 'A1' => 'https://chat.example/hook', 'A2' => 'https://chat.example/hook'] as $p => $expected) {
+    as_user(11);
+    $GLOBALS['tw']['options']['postquality_settings']['notification_url'] = 'https://chat.example/hook';
+    [$status] = run($ID[$p]);
+    check("[draft] A runs review on $p with a notification address saved → the payload's notification_url is " . var_export($expected, true),
+        $status === 200 && ($GLOBALS['tw']['webhook'][0]['notification_url'] ?? null) === $expected);
+}
+
 echo "Another command on a draft\n";
 foreach (['takeaways', 'sources', 'seo', 'audit', 'rewrite', 'score', 'apply'] as $command) {
     as_user(11, ['postquality_run_paid_agents'], true);

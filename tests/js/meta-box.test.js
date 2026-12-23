@@ -422,6 +422,9 @@ test( 'block editor, a new post whose save leaves it an auto-draft: no run', asy
 
 	expect( mockEditor.savePost ).toHaveBeenCalledTimes( 1 );
 	expect( triggered() ).toBe( 0 );
+	expect( document.querySelector( '.mock-notice-warning' ).textContent ).toBe(
+		'Add a title and some text, then run the review.'
+	);
 } );
 
 test( 'Classic Editor, a new post (auto-draft): the box says to save the draft first, no action, no link', async () => {
