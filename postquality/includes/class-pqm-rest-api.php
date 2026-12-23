@@ -779,14 +779,34 @@ class PostQuality_REST_API {
             );
         }
 
-        // Posts only, as the lists, the meta box and the cron (bug 153).
+        // Posts only, as the lists, the meta box and the cron (bug 153); a
+        // draft too, for Review alone (PQM-46): the writer's own request,
+        // the same payload, and nothing is written to the post.
         $post = get_post( $post_id );
-        if ( ! $post || 'post' !== $post->post_type || ! in_array( $post->post_status, [ 'publish', 'pending' ], true ) ) {
+        if ( ! $post || 'post' !== $post->post_type || ! in_array( $post->post_status, [ 'publish', 'pending', 'draft' ], true ) ) {
             return new WP_Error(
                 'pqm_invalid_post',
-                __( 'Post not found. Only published or pending posts can be run.', 'postquality' ),
+                __( 'Post not found. Only drafts and published or pending posts can be run.', 'postquality' ),
                 [ 'status' => 404 ]
             );
+        }
+
+        if ( 'draft' === $post->post_status ) {
+            // Refused before any webhook call; the quota is spent only on n8n's 2xx.
+            if ( 'review' !== $command ) {
+                return new WP_Error(
+                    'pqm_review_only_on_draft',
+                    __( 'Only Review runs on a draft. Publish the post, or set it to pending, to run the other commands.', 'postquality' ),
+                    [ 'status' => 400 ]
+                );
+            }
+            if ( '' === trim( (string) $post->post_title ) || '' === trim( wp_strip_all_tags( (string) $post->post_content ) ) ) {
+                return new WP_Error(
+                    'pqm_draft_empty',
+                    __( 'Add a title and some text, then run the review.', 'postquality' ),
+                    [ 'status' => 400 ]
+                );
+            }
         }
 
         // Build payload for n8n (shared with the cron batch).
