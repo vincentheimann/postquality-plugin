@@ -68,7 +68,7 @@ Contract details, by the workflow version that introduced them:
   error, so a refused save still notifies. A v7 workflow saves results but never notifies.
 - **Longer waits for Claude (v9, story 101).** The Claude nodes wait up to 120 s (Review),
   60 s (Takeaways, Sources, SEO) and 180 s (Audit, Rewrite) for the answer, so a model
-  that thinks before it answers (Claude Opus 5.5) and long posts finish; the output
+  that thinks before it answers (Claude Opus 5.5 then; Fable 5.2, Opus 5.6 and Sonnet 5.6 since) and long posts finish; the output
   budgets themselves ride the payload (`max_tokens`, v2). A v8 workflow keeps the
   older waits (Takeaways and Sources 30 s, Audit and Rewrite 120 s).
 - **The Parse nodes read the object out of the reply around it (v10, bug 117).** The five Parse … Result

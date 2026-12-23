@@ -7,7 +7,7 @@
  * render-matrix-harness.php). Part 2: every listed model's request fragment,
  * for every agent and every stored effort, against a table of the
  * provider's documented request rules (API version 2023-06-01, read
- * 2026-11-04; Fable 5.2 read 2026-12-10, story 164), written here apart from the registry so a wrong registry
+ * 2026-11-04; Fable 5.2 read 2026-12-10, story 164; Opus 5.6 and Sonnet 5.6 read 2026-12-23, PQM-42), written here apart from the registry so a wrong registry
  * entry fails.
  * Run: php model-registry-harness.php
  */
@@ -31,8 +31,8 @@ require dirname(__DIR__, 2) . '/postquality/postquality.php';
 $EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 $BUDGET  = postquality_agent_max_tokens(); // the Pro build: all six agents
 $RESERVE = POSTQUALITY_THINKING_RESERVE;
-$CURRENT = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-$EARLIER = ['claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'];
+$CURRENT = ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'];
+$EARLIER = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'];
 
 /** Settings with $model as the default model and $effort stored for $agent. */
 function with_model(string $model, string $agent, string $effort, float $temperature = 0.3): array {
@@ -113,7 +113,7 @@ foreach ($BUDGET as $agent => $budget) {
 check('every agent at low, medium, high: the same shape', $ok);
 
 echo "\nRow 3: a model that must think\n";
-foreach (['claude-fable-5-2' => $EFFORTS, 'claude-opus-5-5' => $EFFORTS, 'claude-sonnet-5-5' => ['xhigh', 'max'], 'claude-haiku-5-5' => ['xhigh', 'max']] as $model => $efforts) {
+foreach (['claude-fable-5-2' => $EFFORTS, 'claude-opus-5-6' => $EFFORTS, 'claude-sonnet-5-6' => $EFFORTS, 'claude-opus-5-5' => $EFFORTS, 'claude-sonnet-5-5' => ['xhigh', 'max'], 'claude-haiku-5-5' => ['xhigh', 'max']] as $model => $efforts) {
     $ok = true;
     foreach ($BUDGET as $agent => $budget) {
         foreach ($efforts as $effort) {
@@ -137,8 +137,52 @@ check('the agent budgets (Change Log 1): review 2,500, takeaways 1,000, sources 
 check('Opus 5.5 Rewrite, the largest request, asks for 24,000 output tokens (bounded only by its node timeout)',
     fragment('claude-opus-5-5', 'rewrite', 'high')['max_tokens'] === 24000);
 
+echo "\nRow 3b (PQM-42): Opus 5.6 and Sonnet 5.6, the new current models\n";
+check('Sonnet 5.6 Review at the default effort (high): model, budget + the reserve, effort only',
+    fragment('claude-sonnet-5-6', 'review', 'high') === ['model' => 'claude-sonnet-5-6', 'max_tokens' => 2500 + $RESERVE, 'output_config' => ['effort' => 'high']]);
+check('Opus 5.6 Takeaways at the default effort (medium): model, budget + the reserve, effort only',
+    fragment('claude-opus-5-6', 'takeaways', 'medium') === ['model' => 'claude-opus-5-6', 'max_tokens' => 1000 + $RESERVE, 'output_config' => ['effort' => 'medium']]);
+$ok = true;
+foreach (['claude-opus-5-6', 'claude-sonnet-5-6'] as $model) {
+    foreach ($BUDGET as $agent => $budget) {
+        $ok = $ok && fragment($model, $agent, 'bogus') === ['model' => $model, 'max_tokens' => $budget + $RESERVE, 'output_config' => ['effort' => 'high']];
+    }
+}
+check('a stored bogus effort on either: high, budget + the reserve, every agent', $ok);
+$ok = true;
+foreach (['claude-opus-5-6', 'claude-sonnet-5-6'] as $model) {
+    $s = with_model('claude-haiku-4-5', 'review', 'low');
+    $s['agent_prompts']['review']['model'] = $model;
+    $ok = $ok && postquality_llm_params('review', $s) === ['model' => $model, 'max_tokens' => 2500 + $RESERVE, 'output_config' => ['effort' => 'low']];
+}
+check('a per-agent override to either follows its rule (over a Haiku 4.5 default)', $ok);
+$ok = true;
+foreach (['claude-opus-5-6', 'claude-sonnet-5-6'] as $model) {
+    $s = with_model('custom', 'seo', 'xhigh');
+    $s['custom_model'] = $model;
+    $ok = $ok && postquality_llm_params('seo', $s) === fragment($model, 'seo', 'xhigh');
+}
+check('a Custom ID naming either gets the listed entry\'s fragment', $ok);
+
+echo "\nRow 3c (PQM-42): Opus 5.5 and Sonnet 5.5 moved to Earlier models, same requests\n";
+$ok = true;
+foreach ($BUDGET as $agent => $budget) {
+    foreach ($EFFORTS as $effort) {
+        $ok = $ok && fragment('claude-opus-5-5', $agent, $effort) === ['model' => 'claude-opus-5-5', 'max_tokens' => $budget + $RESERVE, 'output_config' => ['effort' => $effort]];
+        $ok = $ok && fragment('claude-sonnet-5-5', $agent, $effort) === (in_array($effort, ['low', 'medium', 'high'], true)
+            ? ['model' => 'claude-sonnet-5-5', 'max_tokens' => $budget, 'output_config' => ['effort' => $effort], 'thinking' => ['type' => 'between_tools']]
+            : ['model' => 'claude-sonnet-5-5', 'max_tokens' => $budget + $RESERVE, 'output_config' => ['effort' => $effort]]);
+    }
+}
+check('Opus 5.5 and Sonnet 5.5: the fragments of story 101, every agent and effort', $ok);
+$GLOBALS['pqm_test_caps'] = ['postquality_manage_settings'];
+check('a Settings save keeps a saved Opus 5.5 or Sonnet 5.5 default',
+    PostQuality_Admin::sanitize_settings(['default_model' => 'claude-opus-5-5', 'custom_model' => ''])['default_model'] === 'claude-opus-5-5'
+    && PostQuality_Admin::sanitize_settings(['default_model' => 'claude-sonnet-5-5', 'custom_model' => ''])['default_model'] === 'claude-sonnet-5-5');
+$GLOBALS['pqm_test_caps'] = [];
+
 echo "\nRow 4: earlier models unchanged\n";
-foreach ($EARLIER as $model) {
+foreach (['claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'] as $model) {
     $ok = true;
     foreach ($BUDGET as $agent => $budget) {
         foreach (array_merge($EFFORTS, ['bogus']) as $effort) {
@@ -217,20 +261,23 @@ check('a per-agent override follows its own model\'s rule (Opus 5.5 over a Sonne
 /* ─── Part 2: every listed model against the provider's rules ───────── */
 /*
  * The provider's documented request rules per model on API version
- * 2023-06-01 (the claude-api reference read 2026-11-04; Fable 5.2 read 2026-12-10, story 164):
+ * 2023-06-01 (the claude-api reference read 2026-11-04; Fable 5.2 read 2026-12-10, story 164; Opus 5.6 and
+ * Sonnet 5.6 read 2026-12-23 on the provider's migration guides, PQM-42):
  * - price: list price per million tokens, input / output (Haiku 5.5: prompts up to 100K tokens);
  * - temperature: whether a non-default value is accepted (the 5.5 models take only the default, 1; Opus 4.7+ and Sonnet 5 none);
  * - effort: the output_config.effort levels accepted (null: the parameter is rejected);
  * - off: the thinking types the plugin may send to turn thinking off, with the efforts each is accepted at
- *   (Fable 5.2 and Opus 5.5: none, thinking is always on; Sonnet 5.5: between_tools only, up to high, disabled is a 400; Haiku 5.5: disabled up to high);
+ *   (Fable 5.2, Opus 5.6, Sonnet 5.6 and Opus 5.5: none, thinking is always on; Sonnet 5.5: between_tools only, up to high, disabled is a 400; Haiku 5.5: disabled up to high);
  * - thinks: whether the model thinks when the request omits the thinking key.
  */
 $ALL = $EFFORTS;
 $PROVIDER = [
     'claude-fable-5-2'  => ['price' => '$8 / $40',      'temperature' => false, 'effort' => $ALL, 'off' => [], 'thinks' => true],
+    'claude-opus-5-6'   => ['price' => '$4 / $20',      'temperature' => false, 'effort' => $ALL, 'off' => [], 'thinks' => true],
+    'claude-sonnet-5-6' => ['price' => '$2 / $10',      'temperature' => false, 'effort' => $ALL, 'off' => [], 'thinks' => true],
+    'claude-haiku-5-5'  => ['price' => '$0.10 / $0.50', 'temperature' => false, 'effort' => $ALL, 'off' => ['disabled' => ['low', 'medium', 'high']], 'thinks' => true],
     'claude-opus-5-5'   => ['price' => '$4 / $20',      'temperature' => false, 'effort' => $ALL, 'off' => [], 'thinks' => true],
     'claude-sonnet-5-5' => ['price' => '$2 / $10',      'temperature' => false, 'effort' => $ALL, 'off' => ['between_tools' => ['low', 'medium', 'high']], 'thinks' => true],
-    'claude-haiku-5-5'  => ['price' => '$0.10 / $0.50', 'temperature' => false, 'effort' => $ALL, 'off' => ['disabled' => ['low', 'medium', 'high']], 'thinks' => true],
     'claude-opus-4-8'   => ['price' => '$5 / $25',      'temperature' => false, 'effort' => $ALL, 'off' => ['disabled' => $ALL], 'thinks' => false],
     'claude-sonnet-5'   => ['price' => '$2 / $10',      'temperature' => false, 'effort' => $ALL, 'off' => ['disabled' => $ALL], 'thinks' => true],
     'claude-sonnet-4-6' => ['price' => '$3 / $15',      'temperature' => true,  'effort' => ['low', 'medium', 'high', 'max'], 'off' => ['disabled' => $ALL], 'thinks' => false],
@@ -238,24 +285,27 @@ $PROVIDER = [
 ];
 $LABELS = [
     'claude-fable-5-2'  => 'Claude Fable 5.2 — most capable',
-    'claude-opus-5-5'   => 'Claude Opus 5.5 — very high quality',
-    'claude-sonnet-5-5' => 'Claude Sonnet 5.5 — best quality/cost balance',
+    'claude-opus-5-6'   => 'Claude Opus 5.6 — very high quality',
+    'claude-sonnet-5-6' => 'Claude Sonnet 5.6 — best quality/cost balance',
     'claude-haiku-5-5'  => 'Claude Haiku 5.5 — fastest, lowest cost',
+    'claude-opus-5-5'   => 'Claude Opus 5.5',
+    'claude-sonnet-5-5' => 'Claude Sonnet 5.5',
     'claude-opus-4-8'   => 'Claude Opus 4.8',
     'claude-sonnet-5'   => 'Claude Sonnet 5',
     'claude-sonnet-4-6' => 'Claude Sonnet 4.6',
     'claude-haiku-4-5'  => 'Claude Haiku 4.5',
 ];
 
-echo "\nThe registry lists the owner's eight models\n";
+echo "\nThe registry lists the owner's ten models\n";
 $registry = postquality_model_registry();
-check('keys: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, then Opus 4.8, Sonnet 5, Sonnet 4.6, Haiku 4.5',
+check('keys: Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5, then Opus 5.5, Sonnet 5.5, Opus 4.8, Sonnet 5, Sonnet 4.6, Haiku 4.5',
     array_keys($registry) === array_merge($CURRENT, $EARLIER) && array_keys($registry) === array_keys($PROVIDER));
-check('groups: the four current models "current", the four earlier ones "earlier"',
-    array_column($registry, 'group') === ['current', 'current', 'current', 'current', 'earlier', 'earlier', 'earlier', 'earlier']);
-check('labels: the current ones with their role, the earlier ones by name only',
-    array_combine(array_keys($registry), array_column($registry, 'label')) === $LABELS);
-check('prices: the provider\'s list prices of 2026-11-04, Fable 5.2\'s of 2026-12-10 (Sonnet 5 at $2 / $10, Fable 5.2 at $8 / $40)',
+check('groups: the four current models "current", the six earlier ones "earlier"',
+    array_column($registry, 'group') === ['current', 'current', 'current', 'current', 'earlier', 'earlier', 'earlier', 'earlier', 'earlier', 'earlier']);
+check('labels: the current ones with their role, the earlier ones by name only, none repeated',
+    array_combine(array_keys($registry), array_column($registry, 'label')) === $LABELS
+    && count(array_unique(array_column($registry, 'label'))) === count($registry));
+check('prices: the provider\'s list prices of 2026-11-04, Fable 5.2\'s of 2026-12-10, Opus 5.6\'s and Sonnet 5.6\'s of 2026-12-23',
     array_combine(array_keys($registry), array_column($registry, 'pricing')) === array_combine(array_keys($PROVIDER), array_column($PROVIDER, 'price')));
 check('every entry still carries supports_temperature and effort_levels (the admin JS reads them)',
     array_filter($registry, static fn($m) => !is_bool($m['supports_temperature']) || !is_array($m['effort_levels'])) === []);

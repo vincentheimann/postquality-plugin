@@ -1742,27 +1742,30 @@ check('CSS: the Roles frame scrolls sideways with a scroll padding for Tab and a
 $GLOBALS['tw_roles'] = [];
 
 /* ─── Story 101: the model selects list the current models first ────── */
-echo "\nModel selects (stories 101, 164): Current models, then Earlier models\n";
+echo "\nModel selects (stories 101, 164, PQM-42): Current models, then Earlier models\n";
 /** The select with this id, whitespace collapsed. */
 function select_html(string $html, string $id): string {
     preg_match('/<select id="' . preg_quote($id, '/') . '".*?<\/select>/s', $html, $m);
     return preg_replace('/\s+/', ' ', $m[0] ?? '');
 }
-$current = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-$earlier = ['claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'];
+$current = ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'];
+$earlier = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-opus-4-8', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'];
 $GLOBALS['tw_settings'] = []; // a fresh site: nothing stored
 $html = render_for($admin_caps, true);
 $default_select = select_html($html, 'pqm_default_model');
 preg_match_all('/<option value="([^"]*)"/', $default_select, $values);
-check('Default Model: the eight models, Fable 5.2 first, current first, then Custom', $values[1] === array_merge($current, $earlier, ['custom']));
-check('Default Model: "Current models" holds the four current ones, "Earlier models" the four earlier ones, Custom outside both',
+check('Default Model: the ten models, Fable 5.2 first, current first, then Custom', $values[1] === array_merge($current, $earlier, ['custom']));
+check('Default Model: "Current models" holds the four current ones, "Earlier models" the six earlier ones, Custom outside both',
     preg_match('/^<select [^>]*> <optgroup label="Current models"> (<option value="claude-[a-z0-9-]+"[^>]*>[^<]*<\/option> ){4}<\/optgroup> '
-        . '<optgroup label="Earlier models"> (<option value="claude-[a-z0-9-]+"[^>]*>[^<]*<\/option> ){4}<\/optgroup> <option value="custom"/', $default_select) === 1);
+        . '<optgroup label="Earlier models"> (<option value="claude-[a-z0-9-]+"[^>]*>[^<]*<\/option> ){6}<\/optgroup> <option value="custom"/', $default_select) === 1);
 check('Default Model: labels with their prices',
     str_contains($default_select, '> Claude Fable 5.2 — most capable ($8 / $40 per MTok) </option>')
-    && str_contains($default_select, '> Claude Opus 5.5 — very high quality ($4 / $20 per MTok) </option>')
+    && str_contains($default_select, '> Claude Opus 5.6 — very high quality ($4 / $20 per MTok) </option>')
     && !str_contains($default_select, 'highest')
-    && str_contains($default_select, '> Claude Sonnet 5.5 — best quality/cost balance ($2 / $10 per MTok) </option>')
+    && str_contains($default_select, '> Claude Sonnet 5.6 — best quality/cost balance ($2 / $10 per MTok) </option>')
+    && str_contains($default_select, '> Claude Opus 5.5 ($4 / $20 per MTok) </option>')
+    && str_contains($default_select, '> Claude Sonnet 5.5 ($2 / $10 per MTok) </option>')
+    && substr_count($default_select, 'very high quality') === 1 && substr_count($default_select, 'best quality/cost balance') === 1
     && str_contains($default_select, '> Claude Haiku 5.5 — fastest, lowest cost ($0.10 / $0.50 per MTok) </option>')
     && str_contains($default_select, '> Claude Opus 4.8 ($5 / $25 per MTok) </option>')
     && str_contains($default_select, '> Claude Sonnet 5 ($2 / $10 per MTok) </option>')
@@ -1771,20 +1774,25 @@ check('Default Model: labels with their prices',
 foreach ([true, false] as $pro) {
     $page = preg_replace('/\s+/', ' ', render_for($admin_caps, $pro));
     check('Default Model, ' . ($pro ? 'licensed' : 'free site') . ' (story 164): the Fable 5.2 hint right after the Default Model description',
-        str_contains($page, 'the model runs with its own defaults.</p> <p class="description">Claude Fable 5.2 costs more than the other models and can take longer to answer.</p> </td>')
+        str_contains($page, 'the model runs with its own defaults.</p> <p class="description">Claude Fable 5.2 costs more than the other models and can take longer to answer.</p> <p class="description">')
         && substr_count($page, 'Claude Fable 5.2 costs more') === 1);
+    check('Default Model, ' . ($pro ? 'licensed' : 'free site') . ' (PQM-42): one data-retention hint right after the Fable 5.2 hint',
+        str_contains($page, 'can take longer to answer.</p> <p class="description">Claude Fable 5.2 and Claude Opus 5.6 need 30-day data retention on your Anthropic account. A standard account has it; an account with zero data retention may be refused.</p> </td>')
+        && substr_count($page, '30-day data retention') === 1);
 }
-check('fresh site: Sonnet 5.5 selected, only it', substr_count($default_select, ' selected') === 1
-    && str_contains($default_select, '<option value="claude-sonnet-5-5" selected>'));
+check('fresh site: Sonnet 5.5 selected, only it, under Earlier models (PQM-42: the default is unchanged)', substr_count($default_select, ' selected') === 1
+    && strpos($default_select, '<option value="claude-sonnet-5-5" selected>') > strpos($default_select, '<optgroup label="Earlier models">'));
 $agent_select = select_html($html, 'pqm_agent_model_review');
 preg_match_all('/<option value="([^"]*)"/', $agent_select, $values);
-check('per-agent Model: Default first, then the same eight models, Fable 5.2 first, current first', $values[1] === array_merge([''], $current, $earlier));
+check('per-agent Model: Default first, then the same ten models, Fable 5.2 first, current first', $values[1] === array_merge([''], $current, $earlier));
 check('per-agent Model: the same two optgroups, labels with their prices (AC1)',
     substr_count($agent_select, '<optgroup label="Current models">') === 1 && substr_count($agent_select, '<optgroup label="Earlier models">') === 1
     && strpos($agent_select, 'Current models') < strpos($agent_select, 'Earlier models')
-    && substr_count($agent_select, ' per MTok) </option>') === 8 && str_contains($agent_select, '> Claude Sonnet 4.6 ($3 / $15 per MTok) </option>')
+    && substr_count($agent_select, ' per MTok) </option>') === 10 && str_contains($agent_select, '> Claude Sonnet 4.6 ($3 / $15 per MTok) </option>')
     && str_contains($agent_select, '> Claude Fable 5.2 — most capable ($8 / $40 per MTok) </option>')
-    && str_contains($agent_select, '> Claude Opus 5.5 — very high quality ($4 / $20 per MTok) </option>'));
+    && str_contains($agent_select, '> Claude Opus 5.6 — very high quality ($4 / $20 per MTok) </option>')
+    && str_contains($agent_select, '> Claude Sonnet 5.6 — best quality/cost balance ($2 / $10 per MTok) </option>')
+    && strpos($agent_select, '<option value="claude-sonnet-5-5"') > strpos($agent_select, '<optgroup label="Earlier models">'));
 check('per-agent Model: nothing stored → Default selected (no model option selected)', !str_contains($agent_select, ' selected'));
 
 $GLOBALS['tw_settings'] = ['default_model' => 'claude-sonnet-4-6', 'agent_prompts' => ['review' => ['model' => 'claude-haiku-4-5']]];
