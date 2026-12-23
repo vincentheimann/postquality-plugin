@@ -51,6 +51,7 @@ function get_users($args) {
     return ($args['meta_key'] ?? '') === 'postquality_monthly_usage' ? array_keys(array_filter($GLOBALS['tw']['usage'] ?? [])) : []; // only the new name is held
 }
 function delete_metadata($type, $id, $key, $value = '', $all = false) { $GLOBALS['tw']['meta_deletes'][] = [$type, $id, $key, $all]; return true; }
+function is_multisite() { return !empty($GLOBALS['tw']['multisite']); } // PQM-96: a network when a row says so
 function wp_clear_scheduled_hook($hook) { $GLOBALS['tw']['cleared'][] = $hook; unset($GLOBALS['tw']['events'][$hook]); return 0; }
 function wp_unschedule_hook($hook) { $GLOBALS['tw']['unscheduled'][] = $hook; unset($GLOBALS['tw']['events'][$hook]); return 0; }
 function wp_get_scheduled_event($hook) { return false; } // no legacy event on this site
@@ -273,6 +274,25 @@ check('an old-token callback is refused after it, as any wrong token; the new to
 $r = dispatch('/danger-zone/data', ['confirm' => HOST]);
 check('a second click: 200, no error, still only fs_* and the four activate() options, default grants', status($r) === 200 && array_keys(array_diff_key($GLOBALS['tw']['options'], FS_OPTIONS)) === KEPT_AFTER_WIPE
     && array_map('holders', array_keys(DEFAULT_MAP)) === array_values(DEFAULT_MAP));
+
+/* ─── Row 4b: the same on a multisite network (PQM-96) ───────────────── */
+echo "Row 4b — Delete all plugin data on a multisite network: this site's part only; the network-wide per-user meta stays and the screen says so\n";
+fresh_site();
+$GLOBALS['tw']['multisite'] = true;
+check('the summary says it is a network', PostQuality_Danger_Zone::summary()['multisite'] === true);
+$r = dispatch('/danger-zone/data', ['confirm' => HOST]);
+$msg = $r->get_data()['message'];
+check('200, success; the message counts the reviews, claims no counter cleared and says the network-wide data stayed', status($r) === 200 && $r->get_data()['tone'] === 'success'
+    && str_contains($msg, 'of this site was deleted (7 review results)') && !str_contains($msg, 'monthly counters)') && str_contains($msg, 'every site of the network shares'));
+$meta = array_map(static fn($d) => $d[2], $GLOBALS['tw']['meta_deletes']);
+check('no user meta shared by the network is deleted by the removal (counters, dismissed notices, both names); the site\'s own term meta is; the only user key touched is the retired View as, which activate()\'s own name migration drops, as on every site\'s first load', $meta === ['postquality_names', 'pqm_view_as']
+    && $GLOBALS['tw']['meta_deletes'] === [['term', 0, 'postquality_names', true], ['user', 0, 'pqm_view_as', true]]);
+$options = $GLOBALS['tw']['options'];
+check('the site\'s own data is gone and activate() ran as on a single site: table, options, grants, cron, one Application Password revoked',
+    $GLOBALS['wpdb']->ddl === ['wp_postquality_reviews'] && array_keys(array_diff_key($options, FS_OPTIONS)) === KEPT_AFTER_WIPE
+    && array_map('holders', array_keys(DEFAULT_MAP)) === array_values(DEFAULT_MAP) && $GLOBALS['tw']['events'] === [] && $GLOBALS['tw']['app_revoked'] === [[7, 'app-uuid']]);
+check('every Freemius option stays', array_intersect_key($options, FS_OPTIONS) === FS_OPTIONS);
+unset($GLOBALS['tw']['multisite']);
 
 /* ─── Row 5: n8n is never touched silently ───────────────────────────── */
 echo "Row 5 — n8n: only with the box, a same-instance map, and the map's ids\n";

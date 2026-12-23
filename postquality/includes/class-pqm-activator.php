@@ -94,8 +94,41 @@ class PostQuality_Activator {
      * (deactivated, updated, deleted: `init` has fired, maybe_upgrade() never
      * ran) first gets its names moved, so the revoke below finds the setup
      * map and the Application Password it names.
+     * On a multisite network WordPress runs the deletion once for the whole
+     * network, so this removes the network-wide user meta too (PQM-96); the
+     * Danger Zone's "Delete all plugin data" takes the site's own part only
+     * (uninstall_site()).
      */
     public static function uninstall(): void {
+        self::remove_all( true );
+    }
+
+    /**
+     * PQM-96: what the Danger Zone's "Delete all plugin data" removes. On a
+     * single site the same as uninstall(). On a multisite network only what
+     * belongs to the site it runs on: user meta is one table for the whole
+     * network, so the per-user meta whose key carries no site prefix (the
+     * monthly counters, the dismissed notices, the retired View as) is shared
+     * by every site and stays, as does every other site's data. Decision
+     * recorded in memory/freemium-and-roles.md (the safe side: delete less).
+     */
+    public static function uninstall_site(): void {
+        self::remove_all( ! is_multisite() );
+    }
+
+    /**
+     * The one removal list. `$network_user_meta` false skips the per-user
+     * meta that is shared by all the sites of a network (see uninstall_site());
+     * everything else is per site: options, the reviews table, the cron
+     * events, term meta (a per-site table), capabilities (per-site roles and
+     * `<prefix>capabilities`) and the view preferences (key with the site's prefix).
+     * Scheduled events (PQM-89), every hook the plugin can create: the review
+     * hook (recurring, both names), the one-time workflow check, and the
+     * batch's next-post event, a single event whose arguments are the post ids
+     * and the command (wp_unschedule_hook takes all its events, whatever the
+     * arguments).
+     */
+    private static function remove_all( bool $network_user_meta ): void {
         global $wpdb;
 
         self::migrate_stored_names();
@@ -124,19 +157,24 @@ class PostQuality_Activator {
 
         // Per-user meta — all users: the monthly usage counters (author quota, CAP-4), the Dashboard
         // feedback card hidden per user (story 79), the leftover of the retired View as (story 42).
-        foreach ( self::LEGACY_NAMES['user_meta'] as $old => $new ) {
-            delete_metadata( 'user', 0, $new, '', true );
-            delete_metadata( 'user', 0, $old, '', true );
-        }
-        foreach ( self::LEGACY_NAMES['user_meta_deleted'] as $old ) {
-            delete_metadata( 'user', 0, $old, '', true );
+        // Keys without a site prefix: on a network one value for every site (PQM-96), so only a network-wide deletion removes them.
+        if ( $network_user_meta ) {
+            foreach ( self::LEGACY_NAMES['user_meta'] as $old => $new ) {
+                delete_metadata( 'user', 0, $new, '', true );
+                delete_metadata( 'user', 0, $old, '', true );
+            }
+            foreach ( self::LEGACY_NAMES['user_meta_deleted'] as $old ) {
+                delete_metadata( 'user', 0, $old, '', true );
+            }
         }
         // The names given to categories for the Categories pass (term meta, every term): written by the Pro build only,
         // deleted by both, so a site that moved back to the Free build and deletes it keeps none.
         delete_metadata( 'term', 0, 'postquality_names', '', true );
         // The scheduled-reviews nudge dismissed per user (bug 144, PostQuality_REST_API::CRON_NUDGE_META): it has
         // no legacy name; the site-wide option it replaced still goes with the options above.
-        delete_metadata( 'user', 0, 'postquality_cron_nudge_dismissed', '', true );
+        if ( $network_user_meta ) {
+            delete_metadata( 'user', 0, 'postquality_cron_nudge_dismissed', '', true );
+        }
         self::remove_view_preferences();
 
         PostQuality_Features::remove_capabilities( array_merge(
