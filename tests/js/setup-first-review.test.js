@@ -262,9 +262,12 @@ test( 'result lands in time: the score line, onComplete, no warning', async () =
 
 	await wait( MINUTE + POLL_INTERVAL );
 
-	expect(
-		document.querySelector( '.pqm-setup-score' ).textContent
-	).toContain( 'Review complete — score 64' );
+	const line = document.querySelector( '.pqm-setup-score' );
+	expect( line.getAttribute( 'role' ) ).toBe( 'status' );
+	expect( line.textContent ).toContain(
+		'Review complete — see what would make this post stronger in Post Reviews. Score 64, Needs revision.'
+	);
+	expect( line.querySelector( '.pqm-score-badge' ).textContent ).toBe( '64' );
 	expect( onComplete ).toHaveBeenCalledTimes( 1 );
 	expect( onComplete ).toHaveBeenCalledWith( scored );
 	expect( warning() ).toBeNull();

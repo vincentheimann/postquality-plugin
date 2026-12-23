@@ -454,14 +454,15 @@ export default function FirstReview( {
 
 			{ phase === 'done' && row && (
 				<p className="pqm-setup-score" role="status">
-					<ScoreBadge score={ row.overall_score } />{ ' ' }
+					{ __(
+						'Review complete — see what would make this post stronger in Post Reviews.',
+						'postquality'
+					) }{ ' ' }
+					{ __( 'Score', 'postquality' ) }{ ' ' }
+					<ScoreBadge score={ row.overall_score } />
 					{ sprintf(
-						/* translators: 1: score 0–100; 2: status label, e.g. "Needs revision" */
-						__(
-							'Review complete — score %1$d, %2$s. The full result is in Post Reviews.',
-							'postquality'
-						),
-						row.overall_score,
+						/* translators: %s: status label, e.g. "Needs revision" */
+						__( ', %s.', 'postquality' ),
 						statusLabel( row.status )
 					) }
 				</p>
