@@ -104,6 +104,13 @@ const DEFAULT_QUERY = {
 	updated: '', // PQM-47: '30d' | '12m' | 'older-12m'
 };
 const UPDATED_VALUES = [ '30d', '12m', 'older-12m' ];
+/**
+ * PQM-47: the Updated filter's key in the page address. Not `updated`:
+ * WordPress removes that one from every admin address as the page loads
+ * (wp_removable_query_args(), wp_admin_canonical_url()), so a reload would
+ * lose the filter. The REST route keeps its `updated` argument.
+ */
+const UPDATED_PARAM = 'last_updated';
 const QUERY_KEYS = Object.keys( DEFAULT_QUERY );
 
 /**
@@ -138,7 +145,9 @@ function readQueryFromUrl() {
 		order: args.order === 'asc' ? 'asc' : 'desc',
 		paged: Number.isInteger( paged ) && paged > 1 ? paged : 1,
 		author: postParam( args.author ),
-		updated: UPDATED_VALUES.includes( args.updated ) ? args.updated : '',
+		updated: UPDATED_VALUES.includes( args[ UPDATED_PARAM ] )
+			? args[ UPDATED_PARAM ]
+			: '',
 		post: postParam( args[ POST_PARAM ] ),
 	};
 }
@@ -160,16 +169,19 @@ function activeParams( query ) {
 }
 
 function writeQueryToUrl( query ) {
+	const { updated, ...params } = activeParams( query );
 	const url = addQueryArgs(
 		// 'filter': strip the retired ?filter=needs_review deep link too.
 		removeQueryArgs(
 			window.location.href,
 			...QUERY_KEYS,
+			UPDATED_PARAM,
 			POST_PARAM,
 			'filter'
 		),
 		{
-			...activeParams( query ),
+			...params,
+			...( updated ? { [ UPDATED_PARAM ]: updated } : {} ),
 			...( query.post ? { [ POST_PARAM ]: query.post } : {} ),
 		}
 	);
@@ -315,7 +327,9 @@ function PostRow( {
 									),
 									item.author
 								) }
-								onClick={ () => onAuthor( item.author_id ) }
+								onClick={ () =>
+									onAuthor( item.author_id, item.author )
+								}
 							>
 								{ item.author }
 							</Button>
@@ -426,6 +440,9 @@ export default function PostReviewsTable() {
 	const seenRefreshKey = useRef( refreshKey );
 	// Story 5.5: selected post ids, page-local.
 	const [ selected, setSelected ] = useState( () => new Set() );
+	// PQM-47: the name of the author last clicked, so the label keeps it
+	// when the narrowed list comes back empty.
+	const [ pickedAuthor, setPickedAuthor ] = useState( null );
 
 	useEffect( () => {
 		let cancelled = false; // a newer request supersedes this one
@@ -503,6 +520,10 @@ export default function PostReviewsTable() {
 	const setSort = ( orderby, order ) =>
 		setQuery( { ...query, orderby, order, paged: 1 } );
 	const setAuthor = ( author ) => setQuery( { ...query, author, paged: 1 } );
+	const pickAuthor = ( id, name ) => {
+		setPickedAuthor( { id, name } );
+		setAuthor( id );
+	};
 	const setUpdated = ( updated ) =>
 		setQuery( { ...query, updated, paged: 1 } );
 	const setPage = ( paged ) => setQuery( { ...query, paged } );
@@ -567,11 +588,13 @@ export default function PostReviewsTable() {
 				: new Set( selectable.map( ( item ) => item.post_id ) )
 		);
 
-	// PQM-47: the active author's name, read from a row already listed.
+	// PQM-47: the active author's name, from a listed row or the last click;
+	// '' after a reload to an empty list (the label then names no one).
 	const authorName =
 		query.author !== null
 			? items.find( ( item ) => item.author_id === query.author )
-					?.author || ''
+					?.author ||
+				( pickedAuthor?.id === query.author ? pickedAuthor.name : '' )
 			: '';
 
 	const sortProps = {
@@ -771,7 +794,7 @@ export default function PostReviewsTable() {
 												toggleSelect( item.post_id )
 											}
 											yoastActive={ yoastActive }
-											onAuthor={ setAuthor }
+											onAuthor={ pickAuthor }
 										/>
 										{ isOpen && (
 											<tr

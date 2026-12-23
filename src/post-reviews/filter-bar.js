@@ -175,11 +175,13 @@ export default function FilterBar( {
 			) }
 			{ authorId !== null && (
 				<span className="pqm-filter-author">
-					{ sprintf(
-						/* translators: %s: author display name */
-						__( 'Author: %s', 'postquality' ),
-						authorName || __( 'one author', 'postquality' )
-					) }
+					{ authorName
+						? sprintf(
+								/* translators: %s: author display name */
+								__( 'Author: %s', 'postquality' ),
+								authorName
+							)
+						: __( "Only one author's posts", 'postquality' ) }
 					<Button
 						variant="link"
 						className="pqm-filter-author-remove"
