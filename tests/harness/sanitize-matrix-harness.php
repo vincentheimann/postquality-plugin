@@ -819,4 +819,59 @@ check('fields forged as arrays: no error, read as empty (profile to its default,
     $threw === null && $out['blog_profile'] === postquality_default_settings()['blog_profile']
     && $out['notification_url'] === '' && $out['custom_model'] === '');
 
+/* ─── PQM-78: a value the sanitizer corrects or refuses is said, never silent ── */
+echo "\nPQM-78: notices for corrected values\n";
+$notices = static fn() => array_map(static fn($n) => $n[2], $GLOBALS['pqm_test_settings_errors']);
+$all_ok = static fn() => array_unique(array_map(static fn($n) => $n[0] . '|' . $n[3], $GLOBALS['pqm_test_settings_errors']));
+setup($ALL_CAPS, true, array_merge($stored_option, ['default_model' => 'claude-opus-4-8']));
+$GLOBALS['pqm_test_settings_errors'] = [];
+$out = PostQuality_Admin::sanitize_settings(['default_model' => 'custom', 'custom_model' => '   ']);
+check('Custom with no ID: the previous model is kept (not the default)',
+    $out['default_model'] === 'claude-opus-4-8' && $out['custom_model'] === '');
+check('... and one error on postquality_settings names the field: "Custom model ID is empty, so the model was not changed."',
+    $notices() === ['Custom model ID is empty, so the model was not changed.'] && array_values($all_ok()) === ['postquality_settings|error']);
+setup($ALL_CAPS, true, array_merge($stored_option, ['default_model' => 'custom', 'custom_model' => 'claude-x-1']));
+$GLOBALS['pqm_test_settings_errors'] = [];
+$out = PostQuality_Admin::sanitize_settings(['default_model' => 'custom', 'custom_model' => '']);
+check('Custom with no ID while Custom was stored: the stored ID stays', $out['default_model'] === 'custom' && $out['custom_model'] === 'claude-x-1' && count($notices()) === 1);
+$GLOBALS['pqm_test_settings_errors'] = [];
+$out = PostQuality_Admin::sanitize_settings(['default_model' => 'custom', 'custom_model' => 'claude x/1']);
+check('characters removed from a Custom ID: saved without them, and the notice says what was saved',
+    $out['custom_model'] === 'claudex1' && count($notices()) === 1 && str_contains($notices()[0], 'saved as claudex1'));
+$GLOBALS['pqm_test_settings_errors'] = [];
+$out = PostQuality_Admin::sanitize_settings(['default_model' => 'custom', 'custom_model' => ' claude-x-2 ']);
+check('a clean Custom ID (spaces around it trimmed by the field): no notice', $out['custom_model'] === 'claude-x-2' && $notices() === []);
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings(['default_model' => 'claude-opus-4-8', 'custom_model' => '']);
+check('a model from the list with the Custom field left empty: no notice', $notices() === []);
+
+setup($ALL_CAPS, true, $stored_option);
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '5000', 'cron_min_score' => '250', 'cron_max_age_days' => '9999'], '5') + ['author_quota' => '-3']);
+$said = $notices();
+check('above the ranges: one notice each, naming the field as the screen does and the value kept',
+    count($said) === 5
+    && in_array('Batch Size must be between 1 and 20, so 20 was kept.', $said, true)
+    && in_array('Min Score Threshold must be between 0 and 100, so 100 was kept.', $said, true)
+    && in_array('Max Result Age (days) must be between 1 and 365, so 365 was kept.', $said, true)
+    && in_array('Temperature (Review Agent) must be from 0.0 to 1.0, so 1.0 was kept.', $said, true)
+    && in_array('AI Actions per User must be 0 or more, so 3 was kept.', $said, true));
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '0', 'cron_min_score' => 'abc', 'cron_max_age_days' => '0'], '-2'));
+check('below the ranges or not a number: a notice each', count($notices()) === 4
+    && in_array('Batch Size must be between 1 and 20, so 1 was kept.', $notices(), true)
+    && in_array('Min Score Threshold must be between 0 and 100, so 0 was kept.', $notices(), true)
+    && in_array('Temperature (Review Agent) must be from 0.0 to 1.0, so 0.0 was kept.', $notices(), true));
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '7', 'cron_min_score' => '55', 'cron_max_age_days' => '45'], '0.55') + ['author_quota' => '12']);
+check('values in range (a temperature of 0.55 included): no notice', $notices() === []);
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings(['cron_enabled' => '1']);
+check('a section the request did not post says nothing (its stored values carry)', $notices() === []);
+setup(['postquality_manage_agents'], false, $stored_option);
+$GLOBALS['pqm_test_settings_errors'] = [];
+PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '5000', 'cron_min_score' => '55', 'cron_max_age_days' => '45'], '5'));
+check('a locked section (free site): its values carry, so no notice for what was never applied', $notices() === []);
+
+
 harness_exit();
