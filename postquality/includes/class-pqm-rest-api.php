@@ -1929,14 +1929,15 @@ class PostQuality_REST_API {
         }
 
         $settings = get_option( 'postquality_settings', [] );
-        $settings = array_merge( is_array( $settings ) ? $settings : [], $clean );
+        $before   = is_array( $settings ) ? $settings : [];
+        $settings = array_merge( $before, $clean );
         update_option( 'postquality_settings', $settings );
 
         // The updated_option hook that reschedules cron is registered for
         // admin requests only; a REST save schedules it itself.
         if ( postquality_fs()->is__premium_only() ) {
             if ( array_key_exists( 'cron_enabled', $clean ) ) {
-                PostQuality_Cron::schedule();
+                PostQuality_Cron::schedule_if_changed( $before, $settings ); // PQM-76
             }
         }
 

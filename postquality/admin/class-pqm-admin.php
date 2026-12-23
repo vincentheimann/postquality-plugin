@@ -747,7 +747,7 @@ class PostQuality_Admin
             return;
         }
         if ( postquality_fs()->is__premium_only() ) {
-            PostQuality_Cron::schedule();
+            PostQuality_Cron::schedule_if_changed($old_value, $value); // PQM-76: only a changed schedule re-times it.
         }
 
         if ((is_array($old_value) ? ($old_value['n8n_webhook_url'] ?? '') : '')

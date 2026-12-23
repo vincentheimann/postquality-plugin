@@ -61,6 +61,34 @@ class PostQuality_Cron {
     }
 
     /**
+     * PQM-76: re-make the schedule after a Settings save only when what
+     * times it changed: scheduled reviews switched on or off, or the
+     * frequency. Any other save (a notification URL, an agent's text, Batch
+     * Size, Min Score, Max Result Age, which are read at each run) leaves the
+     * next run, and a batch being sent, as they were. schedule() clears and
+     * re-makes the event with a first run at once, so calling it on every
+     * save started a paid batch each time.
+     *
+     * @param mixed $old_settings The stored settings before the save.
+     * @param mixed $new_settings The stored settings after it.
+     */
+    public static function schedule_if_changed( $old_settings, $new_settings ): void {
+        $timing = static function ( $settings ): array {
+            $settings = is_array( $settings ) ? $settings : [];
+            return [
+                ! empty( $settings['cron_enabled'] ),
+                ( $settings['cron_frequency'] ?? '' ) === 'weekly' ? 'weekly' : 'daily',
+            ];
+        };
+
+        if ( $timing( $old_settings ) === $timing( $new_settings ) ) {
+            return;
+        }
+
+        self::schedule();
+    }
+
+    /**
      * Clear scheduled events (called on deactivation).
      */
     public static function clear_scheduled_events(): void {
