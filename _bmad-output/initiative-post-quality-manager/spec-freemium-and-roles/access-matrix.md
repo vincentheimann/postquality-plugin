@@ -18,7 +18,7 @@ Defaults only: role editors remap any capability, per role or per user, and ever
 
 | Feature | Tier | Capability | Administrator | Editor | Author | Contributor |
 |---|---|---|---|---|---|---|
-| Dashboard, Post Reviews, read endpoints (`/posts`, `/reviews`, `/dashboard`, `/post-score`) | Free | `pqm_view_reviews`; `/reviews` and `/post-score` also `read_post` on the post, and `edit_post` when it has a password (bug 153) | ✓ | ✓ | ✓ (`/reviews`, `/post-score`: posts they may read, not other authors' pending or password-protected posts) | — |
+| Dashboard, Post Reviews, read endpoints (`/posts`, `/reviews`, `/dashboard`, `/post-score`) | Free | `pqm_view_reviews`; `/reviews` and `/post-score` also `read_post` on the post, and `edit_post` when it has a password (bug 153) | ✓ | ✓ | ✓ (own posts only, PQM-69: `/posts` rows and counts by `post_author`; `/reviews`, `/post-score`: a post they wrote or may edit. A role without `edit_others_posts` follows the same rule) | — |
 | Trigger Review / Key Takeaways | Free | `pqm_run_free_agents` + `edit_post` on the post (bug 153) | ✓ | ✓ | ✓ (quota, own posts) | — |
 | Trigger Score / Apply | Free | `pqm_run_free_agents` + `edit_post` on the post (bug 153) | ✓ | ✓ | ✓ (quota, own posts) | — |
 | Trigger Rewrite / Sources / SEO / Audit | Paid | `pqm_run_paid_agents` + `edit_post` on the post (bug 153) | ✓ | ✓ | — | — |
