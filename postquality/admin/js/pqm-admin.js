@@ -117,6 +117,7 @@
         })[0];
         activate(found || tabs[0], !!found);
         document.documentElement.classList.remove('pqm-tabs-pending'); // set inline under the tab bar
+        document.documentElement.classList.add('pqm-tabs-ready'); // PQM-80: the CSS reveals every panel when this never comes
         if (found && target) target.scrollIntoView();
     }
 

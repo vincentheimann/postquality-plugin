@@ -16,6 +16,10 @@
 .js .pqm-tab-panel:not(.is-active) { display: none; }
 .pqm-tabs-pending .pqm-tab-panel { display: none; } /* until the JS reads the hash */
 .js .pqm-tab-panel > h2:first-child { margin-top: 1em; }
+/* PQM-80: when pqm-admin.js does not run (blocked, or failed to load) it never marks the page ready;
+   after 3 s every panel shows, so the page is never blank. The script's own boot cancels this at once. */
+html:not(.pqm-tabs-ready) .pqm-tab-panel { animation: pqm-reveal-panels 0s 3s forwards; }
+@keyframes pqm-reveal-panels { to { display: block; } }
 
 .pqm-hidden { display: none !important; } /* Bug 107: core's phone rules show form-table fields (display: block, 0,2,2); hidden wins. */
 .pqm-section-gap { margin-top: 2em; }
