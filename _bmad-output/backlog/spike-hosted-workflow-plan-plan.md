@@ -28,5 +28,5 @@ status: review
 ## Implementation Notes
 - Built from the workspace root by a delegated agent, skill rendered by hand (`bmad-build`, route `full`), plan checkpoint passed by default on the owner's sprint word of 2026-12-23, model Claude Opus 5.5.
 - The web reading was delegated to two research agents (Claude Sonnet); the load-bearing n8n FAQ and Anthropic usage-policy sentences were re-read by the orchestrator the same day.
-- Criterion 5 stays open: the decision is the owner's. The findings carry a draft ADR as proposed, as spike 104 did.
+- Criterion 5: the lead session took the recommended option on 2026-12-23 under the project's rule (the owner can overturn it); recorded as ADR 0020 from the findings' draft.
 - No Jira item created; follow-ups are proposed in the findings and in a Jira comment.

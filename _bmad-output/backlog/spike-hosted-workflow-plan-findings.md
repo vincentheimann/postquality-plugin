@@ -1,6 +1,6 @@
 # Spike PQM-51 — findings: a hosted workflow plan for sites without their own n8n
 
-Research run on 2026-12-23 by one orchestrating agent (Claude Opus 5.5) and two research agents (Claude Sonnet) that read the public sources listed in section 7, each read that day. The orchestrator read this repository and re-read the two load-bearing outside texts itself (n8n's licence FAQ, Anthropic's usage policy). Quotes from the research agents come through a fetch tool that summarises pages: re-check the wording at the source before quoting it in public. The decision is the owner's (criterion 5); section 6 is a draft ADR as proposed.
+Research run on 2026-12-23 by one orchestrating agent (Claude Opus 5.5) and two research agents (Claude Sonnet) that read the public sources listed in section 7, each read that day. The orchestrator read this repository and re-read the two load-bearing outside texts itself (n8n's licence FAQ, Anthropic's usage policy). Quotes from the research agents come through a fetch tool that summarises pages: re-check the wording at the source before quoting it in public. The verdict below was accepted on 2026-12-23 by the lead session under the project's "recommended option" rule, which the owner can overturn. It is recorded as [ADR 0020](../../docs/adr/0020-no-hosted-workflow-plan-demand-tested-first.md) (criterion 5); section 6 is the draft it was written from.
 
 **How to read the figures.** Every input is marked:
 - **Fact** — read from a named source (section 7, or a file of this repository) on 2026-12-23.
@@ -10,7 +10,7 @@ Research run on 2026-12-23 by one orchestrating agent (Claude Opus 5.5) and two 
 
 EUR and USD are added at par in the forecast (1 EUR = 1 USD, **Assumed**) to keep the arithmetic readable; the real rate moves the totals by a few percent and changes no conclusion.
 
-## Verdict (proposed)
+## Verdict (proposed, then accepted on 2026-12-23: ADR 0020)
 
 **No-go on a hosted plan now.** Run a demand test first, and if demand shows, study a "no n8n" mode in which the plugin calls the AI provider directly with the site's own key, before any hosted option.
 
@@ -157,7 +157,7 @@ Likelihood and impact are **Estimates**. "Owner" is the plugin's owner; deal-bre
 
 **The smallest experiment (no build, no counter, within ADR 0016):** once the listing is live, add one sentence to the n8n Workflow page's help and to the site's FAQ: "Don't want to run n8n? Write to hello@postquality.com with the word 'hosted' and say what you would pay." Count the distinct sites that write over 8 weeks, together with WordPress.org support threads that name n8n as the blocker. A threshold of 10 distinct sites, with stated prices, is a reasonable bar (**Assumed**; the owner sets it). It reads the demand from emails, which ADR 0016 already uses as a signal, and promises nothing.
 
-## 6. Draft ADR (as proposed; recorded once the owner decides)
+## 6. Draft ADR (as proposed; recorded as [ADR 0020](../../docs/adr/0020-no-hosted-workflow-plan-demand-tested-first.md) on 2026-12-23)
 
 > **00NN. No hosted workflow plan for now; demand is tested first, and a direct mode is studied before any hosting**
 >
@@ -211,4 +211,4 @@ Likelihood and impact are **Estimates**. "Owner" is the plugin's owner; deal-bre
 2. **Spike, only once the interest passes the owner's threshold:** a direct mode, the plugin calling the provider without n8n: PHP time limits, background run, key storage, porting the template's prompt building, what it does to ADRs 0009 and 0015.
 3. **Owner:** ask license@n8n.io and Anthropic in writing, only if option (a) or (c1) is reopened.
 4. **Owner:** ask the plugin review team about a service's free quota, only if free hosted use is reopened.
-5. **ADR** on the decision (criterion 5), from section 6 or from the owner's other choice.
+5. **ADR** on the decision (criterion 5): done, [ADR 0020](../../docs/adr/0020-no-hosted-workflow-plan-demand-tested-first.md).
