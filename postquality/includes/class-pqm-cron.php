@@ -106,7 +106,7 @@ class PostQuality_Cron {
 
         $ping = PostQuality_Admin::check_ping__premium_only( $url );
         if ( ! empty( $ping['ok'] ) ) {
-            postquality_record_workflow_version( (int) $ping['version'], 'test', (string) ( $ping['variant'] ?? 'pro' ), $ping['miswired'] ?? null );
+            postquality_record_workflow_version( (int) $ping['version'], 'test', (string) ( $ping['variant'] ?? 'pro' ), $ping['miswired'] ?? null, (int) ( $ping['revision'] ?? 0 ) );
         }
     }
 
