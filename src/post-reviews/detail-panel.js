@@ -29,7 +29,7 @@ import {
 	TabPanel,
 	VisuallyHidden,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
@@ -396,6 +396,27 @@ export default function DetailPanel( {
 } ) {
 	const [ rows, setRows ] = useState( null );
 	const [ error, setError ] = useState( false );
+	// PQM-52: "Delete results" goes away with the rows it deleted, and the
+	// Modal hands focus back to it first; once the rows reloaded, focus goes
+	// to the panel instead of falling back to the top of the page.
+	const panelRef = useRef( null );
+	const refocus = useRef( false );
+
+	useEffect( () => {
+		if ( refocus.current && rows !== null ) {
+			refocus.current = false;
+			if ( panelRef.current && panelRef.current.isConnected ) {
+				panelRef.current.focus();
+			}
+		}
+	}, [ rows ] );
+
+	const deleted = () => {
+		refocus.current = true;
+		if ( onDeleted ) {
+			onDeleted();
+		}
+	};
 
 	useEffect( () => {
 		let cancelled = false;
@@ -474,7 +495,7 @@ export default function DetailPanel( {
 	];
 
 	return (
-		<div className="pqm-detail-panel">
+		<div className="pqm-detail-panel" ref={ panelRef } tabIndex={ -1 }>
 			{ startError && (
 				<Notice
 					status="warning"
@@ -529,7 +550,7 @@ export default function DetailPanel( {
 						title={ title }
 						disabled={ busy }
 						onNotify={ onNotify }
-						onDeleted={ onDeleted }
+						onDeleted={ deleted }
 					/>
 				</div>
 			) }
