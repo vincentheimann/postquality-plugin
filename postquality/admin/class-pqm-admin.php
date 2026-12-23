@@ -1040,8 +1040,12 @@ class PostQuality_Admin
             // When the hash names another, hide every panel until
             // pqm-admin.js (footer) opens the right one, instead of painting
             // the first panel and then swapping it.
+            // PQM-80: pqm-admin.js marks the page ready; when it has not after
+            // 3 s (blocked, failed to load), every panel shows (pqm-tabs-failed),
+            // in every browser (a `display` animation does not run in Firefox).
             wp_print_inline_script_tag(sprintf(
-                'if (location.hash && location.hash !== %s) document.documentElement.classList.add("pqm-tabs-pending");',
+                'if (location.hash && location.hash !== %s) document.documentElement.classList.add("pqm-tabs-pending");'
+                . ' setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("pqm-tabs-ready")) h.classList.add("pqm-tabs-failed"); }, 3000);',
                 wp_json_encode('#tab-' . $first_tab)
             ));
             ?>

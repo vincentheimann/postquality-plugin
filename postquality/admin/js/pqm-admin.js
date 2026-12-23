@@ -116,8 +116,8 @@
             return t.hash === '#' + hash || (target && panelOf(t).contains(target));
         })[0];
         activate(found || tabs[0], !!found);
-        document.documentElement.classList.remove('pqm-tabs-pending'); // set inline under the tab bar
-        document.documentElement.classList.add('pqm-tabs-ready'); // PQM-80: the CSS reveals every panel when this never comes
+        document.documentElement.classList.remove('pqm-tabs-pending', 'pqm-tabs-failed'); // set inline under the tab bar
+        document.documentElement.classList.add('pqm-tabs-ready'); // PQM-80: without it, the inline script shows every panel after 3 s
         if (found && target) target.scrollIntoView();
     }
 
