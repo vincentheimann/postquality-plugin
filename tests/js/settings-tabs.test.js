@@ -232,6 +232,17 @@ describe( 'Settings tabs', () => {
 		);
 	} );
 
+	test( 'boot marks the page ready, which keeps the CSS from revealing every panel (PQM-80)', () => {
+		renderPage( ALL );
+		expect( document.documentElement.classList ).not.toContain(
+			'pqm-tabs-ready'
+		);
+		boot();
+		expect( document.documentElement.classList ).toContain(
+			'pqm-tabs-ready'
+		);
+	} );
+
 	test( 'a field the browser rejects opens its panel', () => {
 		renderPage( ALL );
 		boot();

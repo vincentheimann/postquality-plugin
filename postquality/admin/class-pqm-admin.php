@@ -973,6 +973,19 @@ class PostQuality_Admin
         }
         $tabs = array_filter($tabs);
         $first_tab = array_key_first($tabs);
+        // PQM-80: Save shows only when a control in the form can change. The
+        // Danger Zone sits outside the form; the agent sections and Roles
+        // count on a Pro license only (the free off-switch of Automated
+        // Reviews is the one live control of a free site).
+        $can_save = $can_manage_settings;
+        if ( postquality_fs()->is__premium_only() ) {
+            if ($can_manage_agents && ($is_pro || self::cron_off_switch__premium_only($settings, $is_pro))) {
+                $can_save = true;
+            }
+            if (isset($tabs['roles']) && $is_pro) {
+                $can_save = true;
+            }
+        }
         $panel_open = static function (string $slug) use ($first_tab): void {
             printf('<div class="pqm-tab-panel%s" id="pqm-panel-%s">', $slug === $first_tab ? ' is-active' : '', esc_attr($slug));
         };
@@ -1000,6 +1013,12 @@ class PostQuality_Admin
                     <?php esc_html_e('New here? Set up the n8n workflow first; everything about it lives on one page.', 'postquality'); ?>
                     <a href="<?php echo esc_url($workflow_page_url); ?>"><?php esc_html_e('Open the n8n Workflow page', 'postquality'); ?></a>
                 </p>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!$can_save): ?>
+            <div class="notice notice-info inline pqm-inline-notice">
+                <p><?php echo esc_html(self::nothing_to_change_sentence($is_pro, (bool) array_diff_key($tabs, ['danger' => true]))); ?></p>
             </div>
             <?php endif; ?>
 
@@ -1265,7 +1284,7 @@ class PostQuality_Admin
                 }
                 ?>
 
-                <?php submit_button(); ?>
+                <?php if ($can_save) { submit_button(); } ?>
             </form>
             <?php
             // PQM-16: outside the form, so Save Changes never reaches it.
@@ -1275,6 +1294,28 @@ class PostQuality_Admin
             ?>
         </div>
         <?php
+    }
+
+    /**
+     * PQM-80: the one sentence of a Settings page where no control can
+     * change (Save is hidden): a locked page names the license, a page with
+     * no section names the role that changes these settings.
+     */
+    private static function nothing_to_change_sentence(bool $is_pro, bool $has_sections): string
+    {
+        $names = [];
+        foreach (wp_roles()->role_objects as $slug => $role) {
+            if ($role->has_cap('postquality_manage_settings')) {
+                $names[] = translate_user_role(wp_roles()->role_names[$slug] ?? $slug);
+            }
+        }
+        $who = $names ? implode(', ', $names) : __('an Administrator', 'postquality');
+        if ($has_sections && !$is_pro) {
+            /* translators: %s: the role (or roles) that can change the other settings */
+            return sprintf(__('Nothing here can be changed until the site has a Pro license. The other settings are changed by: %s.', 'postquality'), $who);
+        }
+        /* translators: %s: the role (or roles) that can change the settings */
+        return sprintf(__('You cannot change these settings from your account. They are changed by: %s.', 'postquality'), $who);
     }
 
     /**
@@ -1451,6 +1492,16 @@ class PostQuality_Admin
     }
 
     /**
+     * Whether a free site keeps the Enable toggle live as an off-switch
+     * (ticket 13), shared by the Automation panel and the Save button (PQM-80).
+     */
+    private static function cron_off_switch__premium_only(array $settings, bool $is_pro): bool
+    {
+        return !$is_pro && !empty($settings['cron_enabled'])
+            && PostQuality_Features::plan_allows((string) $settings['cron_command']);
+    }
+
+    /**
      * The Automation tab: Automated Reviews (Pro build only, ADR 0014;
      * locked, not hidden, while the site has no Pro license).
      */
@@ -1467,8 +1518,7 @@ class PostQuality_Admin
                 // Only while the stored command still runs on free (ticket 3):
                 // a paid seo/audit schedule is skipped by PostQuality_Cron, so nothing
                 // "keeps running" and the section stays fully locked.
-                $cron_off_switch = !$is_pro && !empty($settings['cron_enabled'])
-                    && PostQuality_Features::plan_allows((string) $settings['cron_command']);
+                $cron_off_switch = self::cron_off_switch__premium_only($settings, $is_pro);
                 ?>
                 <h2 id="pqm-cron-settings" class="pqm-section-gap"><?php
                     esc_html_e('Automated Reviews (Cron)', 'postquality');

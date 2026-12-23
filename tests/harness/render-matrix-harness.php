@@ -1549,6 +1549,45 @@ check('the pillars notice says what the four pillars help the author see: no "Ag
 check('the Max effort option says what it does and claims no limits (in the agent table and the override select)',
     str_contains($words_page, 'Max — the most thinking the model allows') && !str_contains($words_visible, 'no limits'));
 
+/* PQM-80: a page with nothing to change says so; Save shows only when a control can change */
+echo "Nothing to change (PQM-80)\n";
+$GLOBALS['tw_roles'] = ['administrator' => ['Administrator', ['manage_options' => true, 'postquality_manage_settings' => true]], 'editor' => ['Editor', ['postquality_manage_agents' => true]]];
+$GLOBALS['tw_settings'] = [];
+$has_save = static fn(string $html): bool => str_contains($html, '<input type="submit" />');
+$locked_sentence = 'Nothing here can be changed until the site has a Pro license. The other settings are changed by: [Administrator].';
+$role_sentence   = 'You cannot change these settings from your account. They are changed by: [Administrator].';
+$page = render_for($editor_caps, false);
+check('Editor on a Pro build without a license (every control locked): no Save, one sentence naming the license and who changes the rest',
+    !$has_save($page) && substr_count($page, $locked_sentence) === 1 && str_contains($page, $locked_fieldset));
+$GLOBALS['tw_settings'] = ['cron_enabled' => true, 'cron_command' => 'review'];
+check('... unless scheduled reviews are on: the free off-switch is a live control, so Save and no sentence',
+    $has_save(render_for($editor_caps, false)) && !str_contains(render_for($editor_caps, false), 'Nothing here can be changed'));
+$GLOBALS['tw_settings'] = [];
+$page = render_for($editor_caps, true);
+check('Editor with a license: Save, no sentence', $has_save($page) && !str_contains($page, 'Nothing here can be changed') && !str_contains($page, 'You cannot change'));
+$page = render_for($admin_caps, false);
+check('Administrator with the plugin\'s rights on a free site: Save (the other settings change), no sentence', $has_save($page) && !str_contains($page, 'Nothing here can be changed'));
+$page = render_for(['manage_options'], false);
+check('Administrator whose role lost the plugin\'s rights, no license: only locked tabs and Danger Zone, so no Save and the license sentence',
+    !$has_save($page) && substr_count($page, $locked_sentence) === 1);
+$page = render_for(['manage_options'], true);
+check('... with a license: the Roles tab can change, so Save and no sentence', $has_save($page) && !str_contains($page, 'Nothing here can be changed') && str_contains($page, 'id="pqm-tab-roles"'));
+$page = render_for(['postquality_view_reviews'], true);
+check('no tab at all: no Save, one sentence naming the role that changes the settings, no empty form of panels',
+    !$has_save($page) && substr_count($page, $role_sentence) === 1 && !str_contains($page, 'class="pqm-tab-panel'));
+$GLOBALS['tw_roles'] = [];
+check('no role holds the right: the sentence falls back to "an Administrator"',
+    str_contains(render_for(['postquality_view_reviews'], true), 'They are changed by: an Administrator.'));
+$GLOBALS['tw_roles'] = [];
+
+/* PQM-80: with the page's script blocked every panel shows (CSS), and the script marks the page ready */
+$css = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/css/pqm-admin.css');
+$js  = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/js/pqm-admin.js');
+check('CSS: until the page is marked ready, a delayed animation reveals every tab panel (display: block after 3 s)',
+    str_contains($css, 'html:not(.pqm-tabs-ready) .pqm-tab-panel { animation: pqm-reveal-panels 0s 3s forwards; }')
+    && (bool) preg_match('/@keyframes pqm-reveal-panels \{ to \{ display: block; \} \}/', $css));
+check('JS: pqm-admin.js adds the ready class where it removes the pending one', (bool) preg_match("/classList\.remove\('pqm-tabs-pending'\);.*\n\s*document\.documentElement\.classList\.add\('pqm-tabs-ready'\)/", $js));
+
 /* Story 26: the radio is the setting — muted preview vs. Custom-only field */
 echo "AI Prompts & Context rows (story 26)\n";
 /** The opening tag of the element with this id. */
