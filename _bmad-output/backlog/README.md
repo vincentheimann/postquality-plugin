@@ -1,6 +1,6 @@
 # The backlog moved to Jira
 
-On 2026-12-23 the open backlog moved to the Jira space `PQM`. This folder keeps the done and dropped tickets and the plans as the archive (bug 184 stays here until the owner marks it done); new tickets are created in Jira, not here. The Jira site's address is in the private workspace's Jira page (`connectors/jira.md`), not in this repository. BMad's ticket store is set to Jira in `_bmad/custom/ticketing-store-config.toml`.
+On 2026-12-23 the open backlog moved to the Jira space `PQM`. This folder keeps the done and dropped tickets and the plans as the archive; new tickets are created in Jira, not here. The Jira site's address is in the private workspace's Jira page (`connectors/jira.md`), not in this repository. BMad's ticket store is set to Jira in `_bmad/custom/ticketing-store-config.toml`.
 
 ## Epics
 
@@ -73,7 +73,7 @@ Filed on a branch (pull request #161) that was closed in favour of Jira, so ther
 
 ## Not migrated
 
-- 184, `bug-a-post-with-an-empty-title-shows-as-blank-on-post-reviews-and-the-dashboard.md`: its fix merged on 2026-12-22 (PR #150), so it has no Jira item and its file stays here.
+- 184, `bug-a-post-with-an-empty-title-shows-as-blank-on-post-reviews-and-the-dashboard.md`: its fix merged on 2026-12-22 (PR #150), so it has no Jira item and its file stays here; the owner marked it done on 2026-12-23.
 
 ## New stories added in Jira on 2026-12-23
 
