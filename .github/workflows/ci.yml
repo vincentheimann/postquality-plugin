@@ -7,7 +7,7 @@
 # its PR's run covers it. A newer run on the same PR cancels the older one;
 # runs on main each get their own group (run_id), so they are never
 # cancelled and may run in parallel. release-please's PR opens no CI of its
-# own (GITHUB_TOKEN), so the owner merges it past the pending checks as
+# own (GITHUB_TOKEN), so the session merges it past the pending checks as
 # admin, and its merge to main is guarded by the harness sweep only:
 # release-header-harness.php checks the version and Stable tag = Version;
 # "Tested up to" is checked by Plugin Check on the next PR.
