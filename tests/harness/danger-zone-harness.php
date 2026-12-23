@@ -258,8 +258,9 @@ check('the settings are a fresh pair: a new webhook token, no url, no stored tex
 $all_names = array_merge(NEW_NAMES, array_map(static fn($n) => 'pqm_' . substr($n, 12), LEGACY_OPTIONS));
 check('every other stored name of both prefixes is gone: n8n key, setup map, leftovers, lock, ping, lapse and Pro-check records, the setup guide', array_diff(array_intersect($all_names, array_keys($options)), KEPT_AFTER_WIPE) === []);
 $meta = array_map(static fn($d) => $d[2], $GLOBALS['tw']['meta_deletes']);
-check('user meta deleted for all users, exactly: both quota counters, both dismissals, the retired View as, the nudge, then activate()\'s name migration drops View as again', $meta === ['postquality_monthly_usage', 'pqm_monthly_usage', 'postquality_feedback_dismissed', 'pqm_feedback_dismissed', 'pqm_view_as', 'postquality_cron_nudge_dismissed', 'pqm_view_as' /* activate()'s own name migration */]
-    && array_values(array_unique(array_map(static fn($d) => json_encode([$d[0], $d[1], $d[3]]), $GLOBALS['tw']['meta_deletes']))) === ['["user",0,true]']);
+check('user meta deleted for all users, exactly: both quota counters, both dismissals, the retired View as, the category names of every term (PQM-40), the nudge, then activate()\'s name migration drops View as again', $meta === ['postquality_monthly_usage', 'pqm_monthly_usage', 'postquality_feedback_dismissed', 'pqm_feedback_dismissed', 'pqm_view_as', 'postquality_names', 'postquality_cron_nudge_dismissed', 'pqm_view_as' /* activate()'s own name migration */]
+    && array_values(array_unique(array_map(static fn($d) => json_encode([$d[0], $d[1], $d[3]]), $GLOBALS['tw']['meta_deletes']))) === ['["user",0,true]', '["term",0,true]']
+    && array_values(array_filter($GLOBALS['tw']['meta_deletes'], static fn($d) => $d[0] === 'term')) === [['term', 0, 'postquality_names', true]]);
 check('capabilities: back to the default map exactly (the Roles-tab choice and the legacy grant are gone), manage_options and others untouched',
     array_map('holders', array_keys(DEFAULT_MAP)) === array_values(DEFAULT_MAP) && empty($GLOBALS['tw']['roles']['editor']->capabilities['pqm_run_free_agents'])
     && !empty($GLOBALS['tw']['roles']['administrator']->capabilities['manage_options']) && !empty($GLOBALS['tw']['roles']['editor']->capabilities['edit_others_posts']));
