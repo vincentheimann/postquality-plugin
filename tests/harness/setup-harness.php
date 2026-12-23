@@ -474,7 +474,7 @@ $prod = 'https://acme.app.n8n.cloud/webhook/pqm-execute';
 $pings_deleted = static fn(): int => count(array_keys($GLOBALS['tw_deleted'] ?? [], 'postquality_ping', true));
 site($fresh);
 $deleted_before = $pings_deleted();
-$GLOBALS['tw']['ping_response'] = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . '}'];
+$GLOBALS['tw']['ping_response'] = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . '}'];
 $r = connect($prod);
 check('production URL, n8n 2xx from a current workflow, the callback received: stored, pinged, says what the ping proved — the round trip (story 2)',
     $r['saved'] === true && $r['ping_ok'] === true && $r['outdated'] === false && $r['message'] === PING_PROVEN);
@@ -546,7 +546,7 @@ check('... no pending ping left behind by a failed request', $pings_deleted() ==
 
 /* Story 2: the callback refused (a wrong token) or missing — the connect step stays open as after any failed ping.
    The callback comes from n8n, not a logged-in user: the manager's own postquality_run_free_agents must not vouch for it. */
-$current = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . '}'];
+$current = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . '}'];
 $GLOBALS['tw']['caps'] = ['postquality_manage_settings'];
 site($fresh);
 $deleted_before = $pings_deleted();
@@ -577,7 +577,7 @@ check('an older workflow, no callback: the older-version warning as before, ping
     $r['ping_ok'] === true && $r['outdated'] === true && str_contains($r['message'], 'your n8n workflow is an older version') && !str_contains($r['message'], 'call this site back')
     && ping_reads() === 0 && $pings_deleted() === $deleted_before + 1);
 site($fresh);
-$GLOBALS['tw']['ping_response'] = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}'];
+$GLOBALS['tw']['ping_response'] = ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . ',"workflow_variant":"free"}'];
 $r = connect($prod);
 check('a current Free template on the Pro build: the Free-variant warning as before, ping_ok true, outdated — and the branch waited (one read), so the Free callback claims its id instead of meeting a 404',
     $r['ping_ok'] === true && $r['outdated'] === true && str_contains($r['message'], 'your n8n workflow is the Free variant') && !str_contains($r['message'], 'call this site back')
@@ -994,12 +994,15 @@ $run_check = static function (array $options, array|WP_Error $response, bool $pr
     postquality_fs()->pro = false;
     return [$GLOBALS['tw']['pings'], $GLOBALS['tw']['options']['postquality_workflow_version_seen'] ?? null];
 };
-[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}']);
+[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . ',"workflow_variant":"free"}']);
 check('the event runs, the Free template answers: one ping to the saved URL, the report stored variant free via test',
     count($pings) === 1 && $pings[0][0] === $url['postquality_settings']['n8n_webhook_url'] && ($report['variant'] ?? '') === 'free' && $report['via'] === 'test' && $report['version'] === POSTQUALITY_WORKFLOW_VERSION);
 check('... with no n8n API call (the one request is the ping) and no miswired diagnosis stored', count($pings) === 1 && !isset($report['miswired']));
-[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . '}']);
+[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . '}']);
 check('a Pro template answers: the report stored with no variant', count($pings) === 1 && $report !== null && !isset($report['variant']));
+check('PQM-58: the check records the replied revision beside the version', ($report['revision'] ?? null) === POSTQUALITY_WORKFLOW_REVISION);
+[$pings, $report] = $run_check($url, ['response' => ['code' => 200], 'body' => '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . '}']);
+check('PQM-58: a reply without workflow_revision: no revision stored (reads 0)', count($pings) === 1 && is_array($report) && !array_key_exists('revision', $report));
 [$pings, $report] = $run_check($url, ['response' => ['code' => 500]]);
 check('the ping fails (500): the report stays null, no failed record', count($pings) === 1 && $report === null);
 [$pings, $report] = $run_check($url, new WP_Error('http_request_failed', 'cURL error 28: timed out'));

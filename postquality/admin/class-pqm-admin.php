@@ -1571,7 +1571,10 @@ class PostQuality_Admin
      *                     test, update, key — a map with no working key,
      *                     bug 143 — or reimport);
      *   set-up          — a URL is saved and the last test passed
-     *                     (`checked` false: a URL but no report yet);
+     *                     (`checked` false: a URL but no report yet;
+     *                     `also` set when the workflow is the current
+     *                     version of an older template revision, PQM-58:
+     *                     the optional update);
      *   manual          — no URL, and the owner chose the manual path or
      *                     the last connection check failed with a cause
      *                     that offers it (`reason`);
@@ -1647,7 +1650,15 @@ class PostQuality_Admin
                 return ['state' => 'needs-attention', 'problem' => $problem, 'fix' => $fix, 'also' => $also] + $base;
             }
 
-            return ['state' => 'set-up', 'has_result' => PostQuality_DB::has_result()] + $base;
+            // PQM-58: the current version built from an older template revision. The update is
+            // optional, so the state stays set-up and its fix rides as the secondary (`also`),
+            // chosen as for an outdated workflow.
+            $also = '';
+            if ($report !== null && $report['version'] === POSTQUALITY_WORKFLOW_VERSION && ($report['revision'] ?? 0) < POSTQUALITY_WORKFLOW_REVISION) {
+                $also = $managed ? 'update' : ($has_map && !PostQuality_N8n::connected() ? 'key' : 'reimport');
+            }
+
+            return ['state' => 'set-up', 'has_result' => PostQuality_DB::has_result(), 'also' => $also] + $base;
         }
 
         // postquality_manual_reason() hides the stored choice behind a passing key (the
@@ -1732,6 +1743,22 @@ class PostQuality_Admin
                 $sentence = $state['checked']
                     ? __('Your workflow answers.', 'postquality')
                     : __('Saved, not checked yet.', 'postquality');
+                if ($state['also'] !== '') {
+                    // PQM-58: a newer template revision at the same version, optional; its fix is the secondary below.
+                    $details[] = __('A newer revision of the workflow is available. It is optional: every command keeps working without it.', 'postquality')
+                        . ' ' . match ($state['also']) {
+                            'update' => __('Update workflow replaces the workflow\'s nodes, changes made in n8n included; its credentials, webhook path and name stay.', 'postquality'),
+                            'key'    => __('Updating it needs a working n8n API key: enter one in the n8n connection section.', 'postquality'),
+                            default  => __('To take it, download the workflow in Set up by hand and import it in n8n again.', 'postquality'),
+                        };
+                    if ( postquality_fs()->is__premium_only() ) {
+                        // Bug 113 (decision 3), as in the outdated notice below.
+                        $map = get_option(PostQuality_N8n::SETUP_OPTION, []);
+                        if ($state['also'] === 'update' && empty($map['credentials']['wordpress']) && wp_is_application_passwords_available_for_user(wp_get_current_user())) {
+                            $details[] = __('Update workflow also creates an Application Password on your profile, so n8n can save rewrites; the plugin revokes it when the setup is removed.', 'postquality');
+                        }
+                    }
+                }
                 break;
             default: // needs-attention
                 switch ($state['problem']) {
@@ -2372,9 +2399,10 @@ class PostQuality_Admin
      *                         gone workflow (story 71, D4) — the pings right
      *                         after provisioning and after an update, which
      *                         just wrote the workflow; a test ping asks.
-     * @return array{ok: bool, message: string, version: ?int, outdated: bool, variant?: string, miswired?: ?string, refused?: bool, code?: int, callback?: string}
+     * @return array{ok: bool, message: string, version: ?int, outdated: bool, variant?: string, revision?: int, miswired?: ?string, refused?: bool, code?: int, callback?: string}
      *         `version` is the replied workflow version (0 = an older
-     *         workflow that does not report it), null when the ping failed.
+     *         workflow that does not report it), null when the ping failed;
+     *         `revision` (PQM-58) the replied template revision, 0 without one.
      *         `outdated`: a 2xx from a workflow older than the bundled
      *         template — connected, but shown as a warning (D2); on the Pro
      *         build also the Free template. `variant` ('free' or 'pro', a
@@ -2467,6 +2495,8 @@ class PostQuality_Admin
             $body    = json_decode((string) wp_remote_retrieve_body($response), true);
             $version = is_array($body) ? absint($body['workflow_version'] ?? 0) : 0;
             $variant = is_array($body) && ($body['workflow_variant'] ?? '') === 'free' ? 'free' : 'pro';
+            // PQM-58: recorded beside the version; it changes none of this reply's words.
+            $revision = is_array($body) ? absint($body['workflow_revision'] ?? 0) : 0;
             if ($version >= POSTQUALITY_WORKFLOW_VERSION) {
                 // Story 2: a current workflow calls this site back; the wait lets the
                 // callback claim the pending id (a v7 Free template calls back too,
@@ -2476,12 +2506,12 @@ class PostQuality_Admin
                 $callback = self::awaited_callback($pending, $wait);
                 if ( postquality_fs()->is__premium_only() ) {
                     if ($variant === 'free') {
-                        return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, but your n8n workflow is the Free variant, without the Sources, SEO, Audit and Rewrite branches: download or re-import it on the n8n Workflow page, paste the re-imported workflow\'s production URL, from its Webhook Trigger, as the n8n Webhook URL in Settings, then send another ping.', 'postquality'), 'version' => $version, 'outdated' => true, 'variant' => $variant]);
+                        return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, but your n8n workflow is the Free variant, without the Sources, SEO, Audit and Rewrite branches: download or re-import it on the n8n Workflow page, paste the re-imported workflow\'s production URL, from its Webhook Trigger, as the n8n Webhook URL in Settings, then send another ping.', 'postquality'), 'version' => $version, 'outdated' => true, 'variant' => $variant, 'revision' => $revision]);
                     }
                 }
                 // What landed decides.
                 if ($callback === 'received') {
-                    return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, the webhook credential is right, your workflow is up to date and n8n called this site back with the right token: the round trip works.', 'postquality'), 'version' => $version, 'outdated' => false, 'variant' => $variant]);
+                    return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, the webhook credential is right, your workflow is up to date and n8n called this site back with the right token: the round trip works.', 'postquality'), 'version' => $version, 'outdated' => false, 'variant' => $variant, 'revision' => $revision]);
                 }
                 if ($callback === 'refused') {
                     return ['ok' => false, 'message' => sprintf(
@@ -2497,7 +2527,7 @@ class PostQuality_Admin
                     rest_url()
                 ), 'version' => null, 'outdated' => false, 'callback' => 'none'];
             }
-            return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, but your n8n workflow is an older version: download or re-import it on the n8n Workflow page, paste the re-imported workflow\'s production URL, from its Webhook Trigger, as the n8n Webhook URL in Settings, then send another ping. A workflow older than version 6 gets a new production URL: from version 6, each site\'s workflow has its own.', 'postquality'), 'version' => $version, 'outdated' => true, 'variant' => $variant]);
+            return self::diagnosed($diagnose ? $url : null, ['ok' => true, 'message' => __('Ping OK — this site reaches n8n, but your n8n workflow is an older version: download or re-import it on the n8n Workflow page, paste the re-imported workflow\'s production URL, from its Webhook Trigger, as the n8n Webhook URL in Settings, then send another ping. A workflow older than version 6 gets a new production URL: from version 6, each site\'s workflow has its own.', 'postquality'), 'version' => $version, 'outdated' => true, 'variant' => $variant, 'revision' => $revision]);
         }
 
         if ($code === 401 || $code === 403) {
@@ -2609,7 +2639,7 @@ class PostQuality_Admin
             wp_send_json_error(['message' => $ping['message'], 'status_html' => self::render_workflow_body($ping['message'], 'error')]);
         }
 
-        postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired'] ?? null);
+        postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired'] ?? null, $ping['revision'] ?? 0);
         wp_send_json_success([
             'message'     => $ping['message'],
             'outdated'    => $ping['outdated'],

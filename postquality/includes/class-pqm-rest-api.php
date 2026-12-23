@@ -604,6 +604,12 @@ class PostQuality_REST_API {
                 'default'     => 'pro',
                 'description' => 'Template variant (story 54): the Free template sends free; none is the Pro one.',
             ],
+            'workflow_revision' => [
+                'required'    => false,
+                'type'        => 'integer',
+                'default'     => 0,
+                'description' => 'Template revision echoed by the n8n workflow (PQM-58): an optional fix at the same version; none reads 0.',
+            ],
         ];
     }
 
@@ -649,7 +655,7 @@ class PostQuality_REST_API {
         // 0 (a v1 import sends none) leaves the last report as it is.
         $wf_version = absint( $request->get_param( 'workflow_version' ) );
         if ( $wf_version > 0 ) {
-            postquality_record_workflow_version( $wf_version, 'command', (string) $request->get_param( 'workflow_variant' ) );
+            postquality_record_workflow_version( $wf_version, 'command', (string) $request->get_param( 'workflow_variant' ), null, absint( $request->get_param( 'workflow_revision' ) ) );
         }
 
         $row_id = PostQuality_DB::save_review( $post_id, $command, $score, $status, $result );
@@ -2064,14 +2070,19 @@ class PostQuality_REST_API {
     /**
      * Whether the ping passed with an answer from an older template than
      * this build's (bug 99): a version below POSTQUALITY_WORKFLOW_VERSION
-     * or, on the Pro build, the Free variant. Never the ping's `outdated`,
-     * which a mis-wiring sets too (PostQuality_Admin::diagnosed()).
+     * or, on the Pro build, the Free variant; since PQM-58 also this version
+     * built from a lower template revision (the update of an optional fix
+     * meets the same window). Never the ping's `outdated`, which a
+     * mis-wiring sets too (PostQuality_Admin::diagnosed()).
      */
     private static function answered_older( array $ping ): bool {
         if ( ! $ping['ok'] ) {
             return false;
         }
         if ( $ping['version'] < POSTQUALITY_WORKFLOW_VERSION ) {
+            return true;
+        }
+        if ( POSTQUALITY_WORKFLOW_VERSION === $ping['version'] && ( $ping['revision'] ?? 0 ) < POSTQUALITY_WORKFLOW_REVISION ) {
             return true;
         }
         if ( postquality_fs()->is__premium_only() ) {
@@ -2116,7 +2127,7 @@ class PostQuality_REST_API {
      */
     private static function finish( array $reply, ?array $ping ): WP_REST_Response {
         if ( $ping && $ping['ok'] ) {
-            postquality_record_workflow_version( $ping['version'], 'test', $ping['variant'], $ping['miswired'] ?? null );
+            postquality_record_workflow_version( $ping['version'], 'test', $ping['variant'], $ping['miswired'] ?? null, $ping['revision'] ?? 0 );
         }
         $reply['status_html'] = PostQuality_Admin::render_workflow_body( $reply['message'], self::tone( $reply ) );
 

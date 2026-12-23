@@ -225,7 +225,7 @@ foreach ($not_offered as $label => $change) {
         : str_contains($block, $fix) && !str_contains($block, 'pqm-update-workflow') && !str_contains($block, IN_PLACE) && one_primary($block) && calls() === []
             && ($fix !== 'class="button button-primary pqm-reimport"') === !str_contains($block, 'pqm-reimport'));
 }
-managed([], $setup_map + ['postquality_workflow_version_seen' => ['version' => POSTQUALITY_WORKFLOW_VERSION, 'via' => 'test', 'at' => 1700000000]]);
+managed([], $setup_map + ['postquality_workflow_version_seen' => ['version' => POSTQUALITY_WORKFLOW_VERSION, 'revision' => POSTQUALITY_WORKFLOW_REVISION, 'via' => 'test', 'at' => 1700000000]]);
 check('up to date, managed: set up, no update button', state_of($block = PostQuality_Admin::render_workflow_body()) === 'set-up' && !str_contains($block, 'pqm-update-workflow'));
 
 echo "Update: update\n";
@@ -593,6 +593,66 @@ check('the ping refused after the PUT (401): 1 ping; "The workflow was updated i
     && array_keys($GLOBALS['tw']['options']['postquality_workflow_version_seen']) === ['failed'] && state_of($r['status_html']) === 'failing'
     && !str_contains($r['status_html'], 'pqm-workflow-version'));
 
+/* ─── PQM-58: a newer template revision at the same version — optional, one click, never forced ─ */
+echo "Update: a newer template revision at the same version (PQM-58)\n";
+const REVISION_LINE = 'A newer revision of the workflow is available. It is optional: every command keeps working without it.';
+$rev0      = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]); // a workflow from before the stamp
+$behind    = ['postquality_workflow_version_seen' => ['version' => POSTQUALITY_WORKFLOW_VERSION, 'via' => 'test', 'at' => 1700000000]];
+$secondary = str_replace('button button-primary pqm-update-workflow', 'button pqm-update-workflow', UPDATE_BUTTON);
+managed([], $setup_map + $behind);
+$block = PostQuality_Admin::render_workflow_body();
+check('offered, optional: set up, "Your workflow answers.", the revision line and the replaced-nodes sentence, Update workflow secondary, at most one primary, zero calls',
+    state_of($block) === 'set-up' && str_contains($block, 'Your workflow answers.') && str_contains($block, REVISION_LINE . ' Update workflow replaces the workflow\'s nodes, changes made in n8n included')
+    && str_contains($block, $secondary) && !str_contains($block, UPDATE_BUTTON) && one_primary($block) && !str_contains($block, 'this plugin needs') && calls() === []);
+managed([], $adopted_map + $behind, V5_HOOK);
+check('... an adopted map: the secondary Update asks first (story 76, data-pqm-confirm)',
+    str_contains($block = PostQuality_Admin::render_workflow_body(), str_replace('data-pqm-post="n8n/workflow"', 'data-pqm-post="n8n/workflow" data-pqm-confirm="update"', $secondary)) && one_primary($block));
+managed([], $setup_map + ['postquality_workflow_version_seen' => $behind['postquality_workflow_version_seen'] + ['revision' => POSTQUALITY_WORKFLOW_REVISION]]);
+check('current revision: nothing announced, no Update workflow', !str_contains($block = PostQuality_Admin::render_workflow_body(), REVISION_LINE) && !str_contains($block, 'pqm-update-workflow') && state_of($block) === 'set-up');
+managed([], $setup_map + ['postquality_workflow_version_seen' => ['version' => POSTQUALITY_WORKFLOW_VERSION - 1, 'via' => 'test', 'at' => 1700000000]]);
+check('an older version (no revision): required as today — needs attention, Update workflow the primary, no revision line',
+    state_of($block = PostQuality_Admin::render_workflow_body()) === 'outdated' && str_contains($block, UPDATE_BUTTON) && !str_contains($block, REVISION_LINE));
+managed([], $setup_map + ['postquality_workflow_version_seen' => $behind['postquality_workflow_version_seen'] + ['miswired' => SHARED_SENTENCE]]);
+check('mis-wired at the current version, revision behind: the mis-wired state as today, no revision line, no Update', state_of($block = PostQuality_Admin::render_workflow_body()) === 'failing'
+    && !str_contains($block, REVISION_LINE) && !str_contains($block, 'pqm-update-workflow'));
+
+managed([CLEAN_WF, UPDATED, CLEAN_WF, CLEAN_WF], $setup_map + $behind);
+$GLOBALS['tw']['ping_queue'] = [$rev0];
+$r = update();
+$put = array_values(array_filter($GLOBALS['tw']['calls'], static fn($c) => $c[1]['method'] === 'PUT'))[0] ?? null;
+$put_body = $put ? json_decode($put[1]['body'], true) : [];
+check('the update: one PUT of the shipped template (its Parse Input stamps the revision), the old revision answering first is retried; 2 pings, "Workflow updated."',
+    is_array($r) && calls() === [READ_WF, PUT_WF, READ_WF, READ_WF] && count($GLOBALS['tw']['pings']) === 2 && $r['ping_ok'] === true && $r['message'] === 'Workflow updated. ' . PING_OK
+    && str_contains(array_column($put_body['nodes'] ?? [], null, 'name')['Parse Input']['parameters']['jsCode'] ?? '', 'workflow_revision: ' . POSTQUALITY_WORKFLOW_REVISION . ','));
+check('... the shipped revision recorded; the page no longer announces it', (postquality_workflow_report()['revision'] ?? 0) === POSTQUALITY_WORKFLOW_REVISION
+    && state_of($r['status_html']) === 'set-up' && !str_contains($r['status_html'], REVISION_LINE) && !str_contains($r['status_html'], 'pqm-update-workflow'));
+managed([CLEAN_WF, UPDATED, CLEAN_WF, CLEAN_WF, CLEAN_WF], $setup_map + $behind);
+$GLOBALS['tw']['ping_response'] = $rev0;
+$r = update();
+check('... the old revision outlasting the retries: 3 pings, the still-switching sentence, nothing recorded', count($GLOBALS['tw']['pings']) === 3 && $r['message'] === STILL_SWITCHING
+    && postquality_workflow_report() === null && state_of($r['status_html']) === 'not-checked');
+managed([CLEAN_WF, resp(400, ['message' => 'Node "Claude - Review Agent" uses invalid credential'])], $setup_map + $behind);
+$r = update();
+check('the PUT refused: 502 pqm_update_failed, the report untouched (n8n keeps the published version), no ping; the optional line and Update stay',
+    refused($r, 'pqm_update_failed', 502) && calls() === [READ_WF, PUT_WF] && $GLOBALS['tw']['options']['postquality_workflow_version_seen'] === $behind['postquality_workflow_version_seen']
+    && str_contains($block = PostQuality_Admin::render_workflow_body(), REVISION_LINE) && str_contains($block, $secondary));
+managed([], $setup_map + $behind);
+$GLOBALS['tw']['caps'] = [];
+$wf_route = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/n8n/workflow'];
+check('a user without postquality_manage_settings: the route refuses before any call (its permission_callback), zero calls',
+    call_user_func($wf_route['permission_callback'], new WP_REST_Request([])) !== true && calls() === []);
+$GLOBALS['tw']['caps'] = ['postquality_manage_settings'];
+check('... with it: allowed', call_user_func($wf_route['permission_callback'], new WP_REST_Request([])) === true);
+$GLOBALS['tw']['caps'] = ['postquality_manage_settings'];
+// The nonce: POST /n8n/workflow is a REST route; WordPress core refuses a cookie request without a valid X-WP-Nonce (rest_cookie_check_errors) before the callback, as for every route.
+managed([], $setup_map + $behind);
+unset($GLOBALS['tw']['options'][PostQuality_N8n::OPTION]);
+$r = update();
+check('no stored n8n key: 400 pqm_n8n_not_connected with zero n8n calls; the page offers the key field, not Update', $r instanceof WP_Error && $r->code === 'pqm_n8n_not_connected'
+    && ($r->data['status'] ?? null) === 400 && calls() === [] && $GLOBALS['tw']['pings'] === []
+    && str_contains($block = PostQuality_Admin::render_workflow_body(), REVISION_LINE . ' Updating it needs a working n8n API key') && str_contains($block, '<a class="button pqm-open-connection"')
+    && !str_contains($block, 'pqm-update-workflow'));
+
 // The Free build's row (the variant is never "older" there) is in free-build-harness.php's update row.
 
 connected([...PRO_OK, CLEAN_WF]);
@@ -876,7 +936,7 @@ check('... POST /n8n/token refuses: 409 pqm_workflow_gone with the gone sentence
 $GLOBALS['tw']['options']['postquality_workflow_version_seen']['version'] = POSTQUALITY_WORKFLOW_VERSION - 1;
 $r = update();
 check('... POST /n8n/workflow refuses the same, zero calls', refused($r, 'pqm_workflow_gone', 409) && $r->message === GONE_PING && calls() === []);
-$GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]);
+$GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]);
 PostQuality_Admin::ping_webhook(HOOK);
 $GLOBALS['tw']['ping_response'] = resp(404, ['message' => 'not registered']); // the rows below set their own
 foreach (['n8n answers 200 (the workflow is there)' => CLEAN_WF, 'n8n unreachable' => timed_out(), 'a proxy\'s non-JSON 404' => resp(404, '<html>Not Found</html>')] as $label => $answer) {

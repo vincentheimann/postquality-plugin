@@ -386,7 +386,7 @@ function connected(array $queue, array $extra = []): void {
     $GLOBALS['tw']['pings']         = [];
     $GLOBALS['tw']['ping_queue']    = [];
     $GLOBALS['tw']['ping_callbacks'] = [];
-    $GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]);
+    $GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]);
     $GLOBALS['tw']['app_passwords'] = true;
     $GLOBALS['tw']['app_refuses']   = false;
     $GLOBALS['tw']['app_created']   = [];

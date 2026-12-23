@@ -420,6 +420,8 @@ function postquality_workflow_json(?string $path = null): ?string
  * ['version' => int, 'via' => 'test'|'command', 'at' => timestamp], plus
  * 'variant' => 'free' when the Free template answered (story 54: a report
  * without it is the Pro template, as every template before the Free one),
+ * 'revision' => N when the workflow reported a template revision above 0
+ * (PQM-58: absent reads 0, every workflow before the stamp),
  * 'miswired' => the sentence when the last diagnosing test found the
  * workflow mis-wired (n8n provisioning, entry 7; raw text, escape it), and
  * 'failed' => ['message' => why, 'at' => timestamp] when the last test of
@@ -452,6 +454,7 @@ function postquality_workflow_report(): ?array
         'via'     => ($report['via'] ?? '') === 'test' ? 'test' : 'command',
         'at'      => absint($report['at'] ?? 0),
     ] + (($report['variant'] ?? '') === 'free' ? ['variant' => 'free'] : [])
+      + (absint($report['revision'] ?? 0) > 0 ? ['revision' => absint($report['revision'])] : [])
       + (is_string($report['miswired'] ?? null) && $report['miswired'] !== '' ? ['miswired' => $report['miswired']] : [])
       + (is_array($failed) && is_string($failed['message'] ?? null) && $failed['message'] !== ''
           ? ['failed' => ['message' => $failed['message'], 'at' => absint($failed['at'] ?? 0)] + (empty($failed['gone']) ? [] : ['gone' => true])] : []);
@@ -464,14 +467,18 @@ function postquality_workflow_report(): ?array
  * test's diagnosis (PostQuality_N8n::diagnose()): a sentence is stored, '' clears
  * the stored one, null (the check could not run, or a command's report)
  * keeps it — only a test clears it. A stored failure goes: the workflow
- * answered.
+ * answered. `$revision` (PQM-58): the template revision it reported, stored
+ * only above 0 (a workflow without the stamp reads 0).
  */
-function postquality_record_workflow_version(int $version, string $via, string $variant, ?string $miswired = null): void
+function postquality_record_workflow_version(int $version, string $via, string $variant, ?string $miswired = null, int $revision = 0): void
 {
     $miswired = $miswired ?? (postquality_workflow_report()['miswired'] ?? '');
     $report   = ['version' => $version, 'via' => $via, 'at' => time()];
     if ($variant === 'free') {
         $report['variant'] = 'free';
+    }
+    if ($revision > 0) {
+        $report['revision'] = $revision;
     }
     if ($miswired !== '') {
         $report['miswired'] = $miswired;

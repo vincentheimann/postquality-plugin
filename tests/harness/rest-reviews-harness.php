@@ -414,7 +414,7 @@ check('GET /workflow: the trigger path is pqm-execute-example-com, no __PQM_ pla
     $trigger['parameters']['path'] === 'pqm-execute-example-com' && postquality_webhook_path() === 'pqm-execute-example-com'
     && !str_contains(json_encode($served), '__PQM_'));
 check('GET /workflow: the trigger replies and Parse Input stamps POSTQUALITY_WORKFLOW_VERSION',
-    json_decode($trigger['parameters']['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]
+    json_decode($trigger['parameters']['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]
     && str_contains(array_column($served['nodes'], null, 'name')['Parse Input']['parameters']['jsCode'], 'workflow_version: ' . POSTQUALITY_WORKFLOW_VERSION . ','));
 foreach ([
     'https://Blog.Example.com'      => 'pqm-execute-blog-example-com', // capitals
@@ -459,13 +459,42 @@ check('Update WP Post (Rewrite) reached only through Rewrite Parsed? (true outpu
 preg_match_all('/workflow_version: (\d+)/', $nodes['Parse Input']['parameters']['jsCode'], $m);
 check('every Parse Input stamp === POSTQUALITY_WORKFLOW_VERSION (the command item\'s and, story 2, the ping item\'s)', count($m[1]) === 2 && array_unique(array_map('intval', $m[1])) === [POSTQUALITY_WORKFLOW_VERSION]);
 
+/* PQM-58: the template revision, stamped where the version is, in both templates, equal to the plugin's constant */
+echo "Template revision (PQM-58)\n";
+check('POSTQUALITY_WORKFLOW_REVISION is a whole number above 0', is_int(POSTQUALITY_WORKFLOW_REVISION) && POSTQUALITY_WORKFLOW_REVISION > 0);
+foreach (['n8n-workflow.json' => 'Pro', 'n8n-workflow-free.json' => 'Free'] as $file => $label) {
+    $t  = json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/' . $file), true);
+    $tn = array_column($t['nodes'], null, 'name');
+    preg_match_all('/workflow_revision: (\d+)/', $tn['Parse Input']['parameters']['jsCode'], $rm);
+    $reply = json_decode($tn['Webhook Trigger']['parameters']['options']['responseData'] ?? '', true);
+    check("$label: Parse Input stamps the revision on the command item and the ping item, === the constant",
+        count($rm[1]) === 2 && array_unique(array_map('intval', $rm[1])) === [POSTQUALITY_WORKFLOW_REVISION]
+        && (bool) preg_match('/^  workflow_version: \d+,\n(  workflow_variant: \'free\',\n)?  workflow_revision: \d+,$/m', $tn['Parse Input']['parameters']['jsCode']));
+    check("$label: the Webhook Trigger's reply carries workflow_revision === the constant", ($reply['workflow_revision'] ?? null) === POSTQUALITY_WORKFLOW_REVISION
+        && ($reply['workflow_version'] ?? null) === POSTQUALITY_WORKFLOW_VERSION);
+    check("$label: the callback body sends workflow_revision from the item, 0 when absent",
+        str_contains($tn['POST Result to WordPress']['parameters']['body'], 'workflow_revision: $json.workflow_revision || 0, '));
+}
+$revision_arg = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/save-review']['args']['workflow_revision'] ?? [];
+check('save-review workflow_revision: optional integer, default 0', ($revision_arg['required'] ?? null) === false && ($revision_arg['type'] ?? null) === 'integer' && ($revision_arg['default'] ?? null) === 0);
+$GLOBALS['tw']['options'] = site_options();
+save_body(['post_id' => 7, 'command' => 'review', 'overall_score' => 72, 'status' => 'ship', 'result' => $result, 'workflow_version' => 12, 'workflow_revision' => 1]);
+check('a callback with workflow_revision 1: recorded beside the version', ($GLOBALS['tw']['options']['postquality_workflow_version_seen']['revision'] ?? null) === 1
+    && postquality_workflow_report()['revision'] === 1 && postquality_workflow_report()['version'] === 12);
+save_body(['post_id' => 7, 'command' => 'review', 'overall_score' => 72, 'status' => 'ship', 'result' => $result, 'workflow_version' => 12]);
+check('a callback without workflow_revision (every workflow before PQM-58): no revision stored, the report reads 0',
+    !array_key_exists('revision', $GLOBALS['tw']['options']['postquality_workflow_version_seen']) && (postquality_workflow_report()['revision'] ?? 0) === 0);
+$GLOBALS['tw']['options'] = site_options(['postquality_workflow_version_seen' => ['version' => 12, 'via' => 'test', 'at' => 1700000000, 'revision' => '3']]);
+check('a stored revision reads as a whole number', postquality_workflow_report()['revision'] === 3);
+$GLOBALS['tw']['options'] = site_options();
+
 /* ─── Story 35: the n8n connection is secured and host-agnostic ──────── */
 echo "Secured, host-agnostic connection (story 35)\n";
 check('POSTQUALITY_WORKFLOW_VERSION is 12', POSTQUALITY_WORKFLOW_VERSION === 12);
 $trigger = $nodes['Webhook Trigger'];
 check('Webhook Trigger answers on receipt with {"ok":true,"workflow_version":POSTQUALITY_WORKFLOW_VERSION} (the ping handshake)',
     !isset($trigger['parameters']['responseMode']) // n8n default: onReceived, the mode that shows responseData
-    && json_decode($trigger['parameters']['options']['responseData'] ?? '', true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]);
+    && json_decode($trigger['parameters']['options']['responseData'] ?? '', true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]);
 check('Webhook Trigger checks Header Auth with the per-site credential',
     ($trigger['parameters']['authentication'] ?? null) === 'headerAuth'
     && ($trigger['credentials'] ?? null) === ['httpHeaderAuth' => ['name' => 'PostQuality webhook - __PQM_SITE_HOST__']]);
@@ -482,7 +511,7 @@ check('Ping OK → Result Ready → POST Result to WordPress, passing the item t
     && ($tpl['connections']['Result Ready']['main'][0][0]['node'] ?? null) === 'POST Result to WordPress'
     && str_contains($nodes['Ping OK']['parameters']['jsCode'], "return [{ json: { ...d, overall_score: 0, status: '', result: '{}' } }];"));
 check('Parse Input\'s ping item carries callback_url, auth_token and the stamp (one line)',
-    (bool) preg_match("/^  return \[\{ json: \{ command: 'ping', ping: true, error: false, callback_url: callbackUrl, auth_token: authToken, notification_url: '', workflow_version: " . POSTQUALITY_WORKFLOW_VERSION . " \} \}\];$/m", $nodes['Parse Input']['parameters']['jsCode']));
+    (bool) preg_match("/^  return \[\{ json: \{ command: 'ping', ping: true, error: false, callback_url: callbackUrl, auth_token: authToken, notification_url: '', workflow_version: " . POSTQUALITY_WORKFLOW_VERSION . ", workflow_revision: " . POSTQUALITY_WORKFLOW_REVISION . " \} \}\];$/m", $nodes['Parse Input']['parameters']['jsCode']));
 $ping_route = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/ping/(?P<id>[A-Za-z0-9]{20})'] ?? null;
 check('POST /ping/{id} registered: a 20-character id, check_ping_token, ping_callback', is_array($ping_route) && $ping_route['methods'] === 'POST'
     && $ping_route['permission_callback'] === ['PostQuality_REST_API', 'check_ping_token'] && $ping_route['callback'] === ['PostQuality_REST_API', 'ping_callback']);

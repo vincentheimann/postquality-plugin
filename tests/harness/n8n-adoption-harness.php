@@ -79,7 +79,7 @@ check('disabled node without a credential: not reported', diagnosed() === '');
 
 // Row: no key stored — the stored sentence clears on the next test, zero n8n calls.
 site(['postquality_settings' => ['webhook_token' => TOKEN]] + $a_sentence);
-$GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION]);
+$GLOBALS['tw']['ping_response'] = resp(200, ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]);
 $r = connect_ping(HOOK);
 check('no key stored: diagnose answers \'\', zero calls; the sentence clears, the handshake is ping-only', PostQuality_N8n::diagnose(HOOK) === '' && calls() === []
     && $stored() === null && $r['message'] === PING_OK && $r['outdated'] === false && state_of($r['status_html']) === 'set-up');
