@@ -207,3 +207,38 @@ _Updated by the agent after any user correction. Reviewed at the start of each s
 **What happened:** The Danger Zone tab (PQM-16) needed changes in `tests/harness/render-matrix-harness.php` (the tab panels, and the check that counts the uses of `self::app_built()`) and in `tests/harness/free-build-harness.php`. A change to what `uninstall()` removes must update `tests/harness/danger-zone-harness.php`, which checks that exact list. Sibling fact: `tests/harness/reprint-comments-harness.php` allows exactly one `phpcs:disable` in the activator (and one `phpcs:enable`), so a second need uses `phpcs:ignore` on its own line.
 **Root cause:** These scripts check the shape of the source (counts, lists, tab names), so they fail on any addition that is correct but new.
 **Rule going forward:** Before building a Settings tab, a use of `app_built()` or a change to `uninstall()`, grep `tests/harness/` for the thing being changed and update those scripts in the same change.
+
+## [2026-12-23] — A worktree's `node_modules` junction made with `mklink` in the Bash tool
+**What happened:** Two build agents ran `cmd /c mklink /J` from the Bash tool, chained with other commands; it hung or failed without a word.
+**Root cause:** On this Windows setup the Bash tool's quoting and chaining do not reach `cmd` reliably.
+**Rule going forward:** Make the junction with PowerShell, `New-Item -ItemType Junction`, alone in its call, and check that the link exists before running anything that needs it.
+
+## [2026-12-23] — A query's selection was about to change without a look at the rows that test its edges
+**What happened:** PQM-77 taught scheduled reviews to skip unchanged posts. The harness row "a failed Review is picked again" depended on the old selection and would have broken silently.
+**Root cause:** The change was designed from the happy path; the retry and edge rows live in the harnesses, not in the query's own code.
+**Rule going forward:** Before changing which rows a query selects, grep `tests/harness/` for its retry and edge rows (failed, empty, equal timestamps) and decide for each what the new selection does.
+
+## [2026-12-23] — A fix that stopped a routine from running also stopped its repair
+**What happened:** PQM-76's first fix stopped re-timing the schedule on every Settings save. That also dropped the repair of a site whose setting and schedule had drifted apart (reviews off, yet an event still sending paid batches). The review by a second model found it.
+**Root cause:** The routine did two jobs, and only the first was named when it was cut back.
+**Rule going forward:** Before stopping a routine from running on every save or request, list what else it repaired as a side effect, and keep each repair behind its own condition.
+
+## [2026-12-23] — A script deleted its inputs after a write that had failed
+**What happened:** The first release-notes join script (PQM-68) deleted the notes after its output write failed, and exited 0. Its argument check used `^…$`, which accepts a trailing line break. The review found both.
+**Root cause:** The output's existence was assumed, not proved, before the inputs went; and `$` matches before a final newline.
+**Rule going forward:** A script that deletes its inputs first reads its output back from disk and compares it, and exits non-zero otherwise. Check an argument with `\A…\z`, never `^…$`.
+
+## [2026-12-23] — Animating `display` in CSS keyframes, for a fallback that must show content
+**What happened:** A fallback meant to show content when a script fails animated `display` in keyframes. Firefox, which WordPress supports, does not animate it, so the content stayed hidden (PQM-80, found by the review).
+**Root cause:** `display` is not an animatable property in every supported browser.
+**Rule going forward:** Content must be visible by default, or shown by a few lines of inline script when the main script fails. Never rely on a keyframe that changes `display`; test a no-JavaScript fallback in Firefox too.
+
+## [2026-12-23] — A value printed into an inline script, decoded and unhardened
+**What happened:** PQM-82 printed a post title into an inline script from the raw value. A confirmation showed `&amp;`, and a title holding `</script>` would have closed the script (found by the review).
+**Root cause:** The title came out of storage HTML-encoded, and was echoed without a JSON encoder that guards the tags.
+**Rule going forward:** A value printed into an inline script is decoded first (`html_entity_decode`) and encoded with `wp_json_encode( $v, JSON_HEX_TAG | JSON_HEX_AMP )`; add a test row with `&` and `</script>` in it.
+
+## [2026-12-23] — A length limit raised without the model's writing speed
+**What happened:** The spike on long posts (PQM-91) had to size the workflow's node timeout for a longer answer, and neither the provider nor n8n publishes how fast the model writes.
+**Root cause:** The timeout depends on tokens per second, a number nobody states; it is easy to guess it instead.
+**Rule going forward:** Before raising a limit on what a model writes, read the writing speed from the runs n8n already stores (output tokens over run time), then set the node timeout from that figure with a margin.
