@@ -17,6 +17,7 @@ import Dashboard from './dashboard';
 import PostReviewsTable from './post-reviews-table';
 import SetupIsland from './setup';
 import N8nConnection from './n8n-connection';
+import DangerZone from './danger-zone';
 import { WORKFLOW_STATUS_EVENT } from './kit/swap-status-block';
 
 const pages = [
@@ -31,6 +32,15 @@ pages.forEach( ( [ id, Page ] ) => {
 		createRoot( root ).render( <Page /> );
 	}
 } );
+
+// PQM-16: the Settings page's Danger Zone; the counts come from the server in a JSON script tag.
+const dangerNode = document.getElementById( 'pqm-danger-zone-root' );
+if ( dangerNode ) {
+	const stateNode = document.getElementById( 'pqm-danger-zone-state' );
+	createRoot( dangerNode ).render(
+		<DangerZone state={ JSON.parse( stateNode?.textContent || '{}' ) } />
+	);
+}
 
 // On the page, every island button is secondary: the status block holds
 // the one primary action.

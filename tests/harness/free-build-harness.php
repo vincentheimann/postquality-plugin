@@ -207,6 +207,7 @@ function add_action($tag, $cb, $priority = 10, $accepted_args = 1) { $GLOBALS['f
 /* Bug 82: the provisioning lock's raw writes serialize their value and bring the option cache in line; the cache is not read here. */
 function wp_cache_get($k, $group = '') { return false; }
 function wp_cache_set($k, $v, $group = '') { return true; }
+function get_users($args) { return []; } // PQM-16: the Danger Zone tab counts the quota counters
 function current_user_can($cap) { return in_array($cap, $GLOBALS['tw']['caps'], true); }
 function apply_filters($tag, $value) { return $tag === 'postquality_ping_callback_wait' ? 0 : $value; } // story 2: the stub plays the callback before the reply
 function esc_textarea($s) { return (string) $s; }
@@ -596,7 +597,7 @@ ob_start();
 PostQuality_Admin::render_settings();
 $settings_html = ob_get_clean();
 preg_match_all('/class="nav-tab(?: nav-tab-active)?">([^<]+)<\/a>/', $settings_html, $m);
-check('tabs: Connection, AI, Usage & Limits', $m[1] === ['Connection', 'AI', 'Usage & Limits']);
+check('tabs: Connection, AI, Usage & Limits, Danger Zone (PQM-16: manage_options, both builds)', $m[1] === ['Connection', 'AI', 'Usage & Limits', 'Danger Zone']);
 check('no locked section, no disabled control', !str_contains($settings_html, 'pqm-locked') && !str_contains($settings_html, ' disabled'));
 check('"Pro" appears once, in the one Get Pro link', preg_match_all('/\bPro\b/', strip_tags($settings_html)) === 1
     && substr_count($settings_html, '>Get Pro</a>') === 1);

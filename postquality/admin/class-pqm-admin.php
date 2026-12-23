@@ -290,6 +290,11 @@ class PostQuality_Admin
             return;
         }
 
+        // PQM-16: the Settings page's Danger Zone island, for Administrators only.
+        if (strpos($hook, 'postquality-settings') !== false && current_user_can(PostQuality_Danger_Zone::CAPABILITY)) {
+            self::enqueue_app();
+        }
+
         // Story 36: the n8n Workflow page also mounts the setup dialog from
         // the bundle; pqm-admin.js below keeps the page's own controls
         // (ping, copy rows) — the two touch different DOM.
@@ -881,6 +886,10 @@ class PostQuality_Admin
                 $tabs['roles'] = __('Roles', 'postquality');
             }
         }
+        // PQM-16: the last tab, both builds, core manage_options only (never a plugin capability).
+        if (current_user_can(PostQuality_Danger_Zone::CAPABILITY)) {
+            $tabs['danger'] = __('Danger Zone', 'postquality');
+        }
         $tabs = array_filter($tabs);
         $first_tab = array_key_first($tabs);
         $panel_open = static function (string $slug) use ($first_tab): void {
@@ -1174,7 +1183,40 @@ class PostQuality_Admin
 
                 <?php submit_button(); ?>
             </form>
+            <?php
+            // PQM-16: outside the form, so Save Changes never reaches it.
+            if (isset($tabs['danger'])) {
+                self::render_danger_zone($first_tab === 'danger');
+            }
+            ?>
         </div>
+        <?php
+    }
+
+    /**
+     * The Danger Zone tab (PQM-16): the intro, the download of the reviews
+     * and the island of the three actions (src/danger-zone/). The counts the
+     * island's Modals show ride in a JSON script tag; the server re-checks
+     * everything the island sends (PostQuality_Danger_Zone).
+     */
+    private static function render_danger_zone(bool $active): void
+    {
+        $state = PostQuality_Danger_Zone::summary();
+        ?>
+        <div class="pqm-tab-panel<?php echo $active ? ' is-active' : ''; ?>" id="pqm-panel-danger">
+            <h2><?php esc_html_e('Danger Zone', 'postquality'); ?></h2>
+            <p class="description"><?php esc_html_e('Start over without deleting the plugin. Each action below says what it removes and what stays before it does anything. Posts and their content are never touched.', 'postquality'); ?></p>
+            <?php if ($state['reviews'] > 0): ?>
+            <p><a class="button" href="<?php echo esc_url(PostQuality_Danger_Zone::export_url()); ?>"><?php esc_html_e('Download reviews (JSON)', 'postquality'); ?></a>
+                <span class="description"><?php esc_html_e('Keep a copy before you delete them.', 'postquality'); ?></span></p>
+            <?php endif; ?>
+            <?php
+            // The counts the Modals show, read by the island; HEX flags keep the JSON inside its script tag.
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with the tag and ampersand characters escaped
+            printf('<script type="application/json" id="pqm-danger-zone-state">%s</script>', wp_json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP));
+            self::render_app_root('pqm-danger-zone-root');
+            ?>
+        </div><!-- #pqm-panel-danger -->
         <?php
     }
 

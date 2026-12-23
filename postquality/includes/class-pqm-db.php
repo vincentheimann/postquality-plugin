@@ -215,6 +215,47 @@ class PostQuality_DB {
     }
 
     /**
+     * How many rows the table holds (the Danger Zone's summary, PQM-16).
+     */
+    public static function count_all(): int {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; a cache would show a stale count.
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', self::table_name() ) );
+    }
+
+    /**
+     * Empty the table with one DELETE (PQM-16: not DROP, not TRUNCATE, so the
+     * table, its keys and its auto-increment stay as a run in flight finds
+     * them: its callback inserts a new row). Idempotent. Separate from the
+     * per-post delete of PQM-52, which removes one post's rows.
+     *
+     * @return int|false Rows removed, false when the database refused.
+     */
+    public static function delete_all(): int|false {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Write to the plugin's own table, which has no WordPress API.
+        return $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', self::table_name() ) );
+    }
+
+    /**
+     * A page of rows for the JSON download (PQM-16), oldest first, by id so
+     * a page never repeats or skips a row while the table grows.
+     *
+     * @param int $after_id Rows with an id above this one.
+     * @param int $limit    Page size.
+     */
+    public static function export_rows( int $after_id, int $limit ): array {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read of the plugin's own table, in pages.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE id > %d ORDER BY id ASC LIMIT %d', self::table_name(), $after_id, $limit ), ARRAY_A );
+
+        return is_array( $rows ) ? $rows : [];
+    }
+
+    /**
      * Status value meaning "never reviewed" in list filters and counts
      * (`lr.status IS NULL`) — the REST `status=none` sentinel.
      */

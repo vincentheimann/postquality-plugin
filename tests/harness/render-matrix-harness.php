@@ -22,6 +22,7 @@ function plugin_basename($f) { return basename($f); }
 /* Kept local: the rows mutate two globals the checks read — tw_settings (merged over the stored postquality_settings) and tw_options
    (the other options, written by update_option()/delete_option() below). */
 function get_option($k, $d = false) { if (isset($GLOBALS['tw_options'][$k])) { return $GLOBALS['tw_options'][$k]; } return $k === 'postquality_settings' ? array_merge(['n8n_webhook_url' => 'https://n8n.example/webhook'], $GLOBALS['tw_settings']) : $d; }
+function get_users($args) { return []; } // PQM-16: the Danger Zone tab counts the quota counters
 function current_user_can($cap) { return in_array($cap, $GLOBALS['tw']['caps'], true); }
 function apply_filters($tag, $value) { return $tag === 'postquality_is_pro' ? $GLOBALS['tw']['pro'] : ($tag === 'postquality_ping_callback_wait' ? 0 : $value); } // story 2: the stub plays the callback before the reply
 function get_locale() { return 'en_US'; }
@@ -480,7 +481,7 @@ if (!function_exists('wp_get_current_user')) { function wp_get_current_user() { 
 $GLOBALS['tw_app_passwords'] = true;
 if (!function_exists('wp_is_application_passwords_available_for_user')) { function wp_is_application_passwords_available_for_user($user) { return $GLOBALS['tw_app_passwords']; } }
 /* The resolver asks PostQuality_DB::has_result() once a webhook URL is saved: one get_var, stubbed per row */
-$wpdb = new class { public $prefix = 'wp_'; public $has_result = null; public function get_var($sql) { return $this->has_result; } };
+$wpdb = new class { public $prefix = 'wp_'; public $has_result = null; public function prepare($sql, ...$args) { return $sql; } public function get_var($sql) { return $this->has_result; } };
 /* $options are stored for this render only, over what the row already stored. */
 $render_workflow = static function (array $settings, array $options = []): string {
     $GLOBALS['tw_settings'] = $settings;
@@ -1354,7 +1355,7 @@ $notice_for = static function (array $caps, array $settings, array $options): st
     return $out;
 };
 /* postquality_setup_complete() asks PostQuality_DB::has_result(): one get_var, stubbed per row */
-$wpdb = new class { public $prefix = 'wp_'; public $has_result = null; public function get_var($sql) { return $this->has_result; } };
+$wpdb = new class { public $prefix = 'wp_'; public $has_result = null; public function prepare($sql, ...$args) { return $sql; } public function get_var($sql) { return $this->has_result; } };
 $manager = ['postquality_manage_settings'];
 $link = 'href="/wp-admin/admin.php?page=postquality-workflow&postquality_setup=1"';
 $set_up_first = '<div class="notice notice-warning"><p>Welcome to PostQuality Content Review Manager! To start reviewing posts, set up the n8n workflow first — a guide walks you through it. <a ' . $link . '>Set up the workflow</a></p></div>';
@@ -1521,6 +1522,7 @@ $headings = [
     'Agent-Specific Overrides' => '>Agent-Specific Overrides',
     'Automated Reviews' => '>Automated Reviews (Cron)', 'Monthly Quota' => '>Monthly Quota</h2>',
     'What each role can do' => '>What each role can do',
+    'Danger Zone' => '>Danger Zone</h2>',
 ];
 /** slug => the panel's HTML, from its opening tag to the next panel or the submit button. */
 function tab_panels(string $html): array {
@@ -1528,7 +1530,13 @@ function tab_panels(string $html): array {
     $panels = [];
     foreach ($m[1] as $i => [$slug]) {
         $from = $m[0][$i][1];
-        $to = $m[0][$i + 1][1] ?? strpos($html, '<input type="submit" />');
+        // A panel ends at the next panel, or at the form's submit button when that comes first; one after the form
+        // (PQM-16, the Danger Zone) ends at its own closing comment.
+        $submit = strpos($html, '<input type="submit" />');
+        $to     = min($m[0][$i + 1][1] ?? PHP_INT_MAX, $submit > $from ? $submit : PHP_INT_MAX);
+        if (PHP_INT_MAX === $to) {
+            $to = strpos($html, '-->', strpos($html, "<!-- #pqm-panel-$slug", $from)) + 3;
+        }
         $panels[$slug] = substr($html, $from, $to - $from);
     }
     return $panels;
@@ -1543,7 +1551,7 @@ $tab_cases = [
     // Story 42: core manage_options adds Roles, last.
     'Site admin'    => [array_merge($admin_caps, ['manage_options']), ['connection' => ['License', 'n8n Connection'],
         'ai' => ['AI Model', 'AI Prompts & Context', 'What Each Agent Sends to Claude', 'Agent-Specific Overrides'], 'automation' => ['Automated Reviews'],
-        'usage' => ['Monthly Quota'], 'roles' => ['What each role can do']]],
+        'usage' => ['Monthly Quota'], 'roles' => ['What each role can do'], 'danger' => ['Danger Zone']]], // PQM-16: the last tab, manage_options only
 ];
 foreach ($tab_cases as $who => [$caps, $expect]) {
     foreach ([[true, 'licensed'], [false, 'free site']] as [$pro, $plan]) {
@@ -1653,9 +1661,9 @@ $role_columns = ['View reviews', 'Run Review and Key Takeaways', 'Run paid agent
 $role_hint_text = 'Without this, the role does not see Dashboard or Post Reviews.</span>';
 $quota_note = 'A role with Run paid agents is not subject to the monthly quota';
 $marker = '<input type="hidden" name="postquality_settings[roles_posted]" value="1" />';
-check('tab labels with manage_options: Connection, AI, Automation, Usage & Limits, Roles',
-    preg_match_all('/class="nav-tab(?: nav-tab-active)?">([^<]+)<\/a>/', render_for($site_admin_caps, true), $m) === 5
-    && $m[1] === ['Connection', 'AI', 'Automation', 'Usage & Limits', 'Roles']);
+check('tab labels with manage_options: Connection, AI, Automation, Usage & Limits, Roles, Danger Zone',
+    preg_match_all('/class="nav-tab(?: nav-tab-active)?">([^<]+)<\/a>/', render_for($site_admin_caps, true), $m) === 6
+    && $m[1] === ['Connection', 'AI', 'Automation', 'Usage & Limits', 'Roles', 'Danger Zone']);
 foreach ([[true, 'licensed'], [false, 'free site']] as [$pro, $plan]) {
     $html  = render_for($site_admin_caps, $pro);
     $panel = tab_panels($html)['roles'] ?? '';
