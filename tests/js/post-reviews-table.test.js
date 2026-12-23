@@ -1277,11 +1277,15 @@ test( 'author filter (PQM-47): the name is a button, it sends author, writes the
 	expect( document.querySelector( '.pqm-filter-author' ) ).toBeNull();
 } );
 
-test( 'author and updated in the address are restored on reload, sent, and dropped by "Clear filters" (PQM-47)', async () => {
-	await open( `${ PAGE }&author=7&updated=12m`, { items: [] } );
+test( 'author and last_updated in the address are restored on reload, sent, and dropped by "Clear filters" (PQM-47)', async () => {
+	await open( `${ PAGE }&author=7&last_updated=12m`, { items: [] } );
 
 	expect( lastListArgs().author ).toBe( '7' );
 	expect( lastListArgs().updated ).toBe( '12m' );
+	// No row names author 7: the label says so without a name.
+	expect(
+		document.querySelector( '.pqm-filter-author' ).textContent
+	).toContain( "Only one author's posts" );
 	const empty = document.querySelector( '.pqm-empty-filtered' );
 	expect( empty.textContent ).toContain( 'No posts match these filters.' );
 
@@ -1295,7 +1299,7 @@ test( 'author and updated in the address are restored on reload, sent, and dropp
 } );
 
 test( 'the Updated select sends updated, returns to page 1, drops the default from the address; a bad address value is ignored (PQM-47)', async () => {
-	await open( `${ PAGE }&paged=2&updated=bogus&author=abc` );
+	await open( `${ PAGE }&paged=2&last_updated=bogus&author=abc` );
 	expect( lastListArgs() ).not.toHaveProperty( 'updated' );
 	expect( lastListArgs() ).not.toHaveProperty( 'author' );
 
@@ -1311,7 +1315,9 @@ test( 'the Updated select sends updated, returns to page 1, drops the default fr
 	await settle();
 	expect( lastListArgs().updated ).toBe( '30d' );
 	expect( lastListArgs().page ).toBe( '1' );
-	expect( window.location.search ).toContain( 'updated=30d' );
+	// WordPress strips `updated` from admin addresses on load: the page's key is last_updated.
+	expect( window.location.search ).toContain( 'last_updated=30d' );
+	expect( window.location.search ).not.toMatch( /[?&]updated=/ );
 
 	await act( async () => {
 		const setter = Object.getOwnPropertyDescriptor(
@@ -1324,6 +1330,28 @@ test( 'the Updated select sends updated, returns to page 1, drops the default fr
 	await settle();
 	expect( lastListArgs() ).not.toHaveProperty( 'updated' );
 	expect( window.location.search ).not.toContain( 'updated' );
+} );
+
+test( 'the author label keeps the clicked name when the narrowed list is empty (PQM-47)', async () => {
+	let listed = [ item( 3, 'By Jane', { author: 'Jane Doe', author_id: 7 } ) ];
+	await open( PAGE, { items: () => listed } );
+
+	listed = [];
+	await act( async () => {
+		document.querySelector( '.pqm-author-filter' ).click();
+	} );
+	await settle();
+
+	expect( lastListArgs().author ).toBe( '7' );
+	expect( document.querySelector( '.pqm-empty-filtered' ) ).not.toBeNull();
+	expect(
+		document.querySelector( '.pqm-filter-author' ).textContent
+	).toContain( 'Author: Jane Doe' );
+	expect(
+		document
+			.querySelector( '.pqm-filter-author-remove' )
+			.getAttribute( 'aria-label' )
+	).toBe( 'Remove the author filter' );
 } );
 
 test( 'the open detail row spans every column, the new one included (7 + the bulk checkbox)', async () => {
