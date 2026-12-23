@@ -4,7 +4,7 @@ _A Product Owner tool: the two journeys a solo professional blogger takes throug
 
 - **Persona:** solo professional blogger, any niche (marketing, technical/IT, lifestyle). Self-hosts or controls their WordPress; comfortable following a setup guide; not necessarily an n8n or API expert.
 - **Evidence status:** no real users yet (owner, 2026-10-07) and no telemetry. CV claims are verified by the owner in development (manual passes, last one 2026-10-07: epic-ui-rebuild 5.9, backlog stories 1 and 6, stories 34–36), not observed in use. Every "Signal" below is a *candidate* measure. Treat CV as owner-verified until real usage confirms or contradicts it.
-- **Maintenance:** update this file when a stage's friction is removed (move it from UV to CV) or when real usage contradicts a claim. Backlog references point to the BMad ticket tree in `_bmad-output/` (the ranked UV table below is the initiative's requirement source, ids UV1–UV7; since 2026-10-01, ADR 0004).
+- **Maintenance:** update this file when a stage's friction is removed (move it from UV to CV) or when real usage contradicts a claim. Backlog references point to the BMad ticket tree in `_bmad-output/`; open tickets are in Jira (space `PQM`) since 2026-12-23, and the map from old numbers to keys is `_bmad-output/backlog/README.md` (the ranked UV table below is the initiative's requirement source, ids UV1–UV7; since 2026-10-01, ADR 0004).
 
 ---
 
