@@ -192,3 +192,18 @@ _Updated by the agent after any user correction. Reviewed at the start of each s
 **What happened:** A refined item named an existing harness as the proof for a route; the harness did not exercise that route, and the build found it only when the proof was needed.
 **Root cause:** Refinement took the harness's name as its coverage without opening it.
 **Rule going forward:** When refinement names a harness or a test as the proof of an acceptance criterion, open it and confirm it calls the route or function meant; otherwise the criterion says "a new harness".
+
+## [2026-12-23] — A new kind of row in a shared table was guarded by a source count
+**What happened:** The Categories pass stores proposal rows (command `categories`, score 0) and a marker row (post id 0) in the reviews table. The main risk was a row leaking into an average, a "latest review" or a worst-first list. The harness only counted `command = 'review'` in the source of `class-pqm-db.php`. The review added rows to `tests/harness/categories-harness.php` that run each reader and assert every statement it sends names `review`, and showed they catch a leak by breaking one reader on purpose.
+**Root cause:** Counting a condition in the source proves it is written somewhere, not that every reader applies it.
+**Rule going forward:** When a new kind of row enters a table other features read, add a test that runs every reader of that table and asserts none returns the new rows. Prove the test by breaking one reader on purpose and seeing it fail.
+
+## [2026-12-23] — A number from outside reached a typed function unbounded
+**What happened:** A forged `workflow_revision` of the smallest integer, in a ping reply or in a token-checked result callback, ended in a fatal TypeError: `absint()` of that value returns a float, and the `int` parameter of `postquality_record_workflow_version()` refuses it. On the callback the review was lost, because the recording runs before the save. The fix is `postquality_workflow_revision_of()` in `postquality/includes/pqm-functions.php`. The same weakness remains for `workflow_version` (`absint()` at `class-pqm-rest-api.php`, not fixed yet, to be filed).
+**Root cause:** `absint()` was taken as a bound; it only removes the sign, and for the smallest integer it returns a float.
+**Rule going forward:** A number that arrives from outside (a request, a callback, a stored option) goes through one helper that returns a bounded whole number before any typed function sees it. When one such field is fixed, grep the siblings that arrive the same way.
+
+## [2026-12-23] — A new Settings tab changed what other test scripts expect
+**What happened:** The Danger Zone tab (PQM-16) needed changes in `tests/harness/render-matrix-harness.php` (the tab panels, and the check that counts the uses of `self::app_built()`) and in `tests/harness/free-build-harness.php`. A change to what `uninstall()` removes must update `tests/harness/danger-zone-harness.php`, which checks that exact list. Sibling fact: `tests/harness/reprint-comments-harness.php` allows exactly one `phpcs:disable` in the activator (and one `phpcs:enable`), so a second need uses `phpcs:ignore` on its own line.
+**Root cause:** These scripts check the shape of the source (counts, lists, tab names), so they fail on any addition that is correct but new.
+**Rule going forward:** Before building a Settings tab, a use of `app_built()` or a change to `uninstall()`, grep `tests/harness/` for the thing being changed and update those scripts in the same change.
