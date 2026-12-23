@@ -304,6 +304,65 @@ class PostQuality_DB {
         return "IFNULL(NULLIF(FIELD({$status}, {$quoted}), 0), 99) ASC, latest_score ASC, latest_reviewed ASC, p.post_date ASC, p.ID ASC";
     }
 
+    /** PQM-30: the latest-review statuses of a review that gave a result (no failed run, no never-reviewed). */
+    private const SUCCESSFUL_STATUSES = [ 'ship', 'needs_revision', 'major_revision' ];
+
+    /** PQM-30: a WHERE fragment keeping posts whose latest review (`lr`) succeeded. */
+    private static function successful_status_sql(): string {
+        return "lr.status IN ('" . implode( "','", self::SUCCESSFUL_STATUSES ) . "')";
+    }
+
+    /**
+     * PQM-30: the next step each post's latest successful review suggests, for the
+     * Dashboard's "Your posts" card: the first of its `top_edits`. Read from the stored
+     * result, no new AI call. Posts without a usable one are absent.
+     *
+     * @param  int[] $post_ids
+     * @return array Keyed by post_id → string.
+     */
+    public static function get_next_steps_for_posts( array $post_ids ): array {
+        $post_ids = array_values( array_filter( array_map( 'intval', $post_ids ) ) );
+        if ( empty( $post_ids ) ) {
+            return [];
+        }
+
+        global $wpdb;
+
+        $placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
+        $sql          = 'SELECT lr.post_id, lr.result_data FROM ( ' . self::latest_review_subquery() . " ) lr WHERE lr.post_id IN ($placeholders) AND " . self::successful_status_sql();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
+        $rows         = $wpdb->get_results(
+            // phpcs:ignore WordPress.DB.PreparedSQL
+            $wpdb->prepare( $sql, ...$post_ids ),
+            ARRAY_A
+        ) ?: [];
+
+        $steps = [];
+        foreach ( $rows as $row ) {
+            $data  = json_decode( (string) ( $row['result_data'] ?? '' ), true );
+            $edits = is_array( $data ) && isset( $data['top_edits'] ) && is_array( $data['top_edits'] ) ? $data['top_edits'] : [];
+            $first = $edits ? reset( $edits ) : '';
+            if ( is_string( $first ) && '' !== trim( $first ) ) {
+                $steps[ (int) $row['post_id'] ] = trim( $first );
+            }
+        }
+
+        return $steps;
+    }
+
+    /**
+     * PQM-30: whether the published and pending posts have at least two authors. Only a
+     * yes or no: no author, count or name leaves this function.
+     */
+    public static function has_several_authors(): bool {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a constant query on core's posts table; a cached answer would lag a new author's first post.
+        $count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM ( SELECT DISTINCT post_author FROM {$wpdb->posts} WHERE post_status IN ('publish', 'pending') AND post_type = 'post' LIMIT 2 ) AS authors" );
+
+        return $count >= 2;
+    }
+
     /**
      * Get paginated list of posts with their latest review scores.
      *
@@ -320,9 +379,10 @@ class PostQuality_DB {
      *     @type string   $search     Story 171: a prefilter on the stored title (`LIKE %term%`, wildcards escaped); '' = none.
      *     @type string   $post_status Story 171: 'publish' keeps published posts only; '' = published and pending.
      *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing` and younger than 15 minutes (bug 142). '' = none.
-     *     @type int      $author     PQM-47: posts by this user id only (a prepared `p.post_author = %d`). 0 = every author.
+     *     @type int      $author     PQM-47: posts by this user id only (a prepared `p.post_author = %d`). 0 = every author. PQM-30's `mine` sets it from the current user on the server.
      *     @type string   $updated_cutoff PQM-47: GMT 'Y-m-d H:i:s' bound on `modified_gmt`; paired with $updated_mode. '' = no date filter.
      *     @type string   $updated_mode   PQM-47: 'after' keeps modified_gmt >= cutoff, 'before' keeps modified_gmt < cutoff.
+     *     @type bool     $reviewed   PQM-30: only posts whose latest review succeeded (ship, needs_revision or major_revision); a failed or missing review is left out.
      *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
      * Every orderby but 'priority' ends on `p.ID` in the sort's own direction (bug 179; 'date' is story 171, 'modified' story 176: `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry), so the order is total and a post sits on one page only.
      * }
@@ -347,6 +407,7 @@ class PostQuality_DB {
             'author'    => 0,
             'updated_cutoff' => '',
             'updated_mode'   => '',
+            'reviewed'  => false,
             'count'     => true,
         ];
         $args = wp_parse_args( $args, $defaults );
@@ -381,6 +442,11 @@ class PostQuality_DB {
 
         if ( (int) $args['post_id'] > 0 ) {
             $where_clauses[] = $wpdb->prepare( 'p.ID = %d', (int) $args['post_id'] );
+        }
+
+        // PQM-30: only posts whose latest review succeeded, when asked (a status list fixed in code).
+        if ( $args['reviewed'] ) {
+            $where_clauses[] = self::successful_status_sql();
         }
 
         // Story 171: the picker's filters, each prepared.

@@ -1086,6 +1086,18 @@ class PostQuality_REST_API {
                 'required'          => false,
                 'type'              => 'string',
             ],
+            // PQM-30: the current user's own posts. A flag, never a user id:
+            // the callback sets `author` from the signed-in user, over any
+            // `author` the request sends.
+            'mine' => [
+                'required'          => false,
+                'type'              => 'boolean',
+            ],
+            // PQM-30: only posts whose latest review succeeded.
+            'reviewed' => [
+                'required'          => false,
+                'type'              => 'boolean',
+            ],
         ];
     }
 
@@ -1255,6 +1267,13 @@ class PostQuality_REST_API {
         // PQM-47: absent, 0 or negative = every author.
         $author_id = max( 0, (int) $request->get_param( 'author' ) );
         list( $updated_cutoff, $updated_mode ) = self::updated_window( $request->get_param( 'updated' ) );
+        // PQM-30: `mine` is the signed-in user's own posts, chosen here on the
+        // server. It replaces any `author` the request sends, so
+        // `mine=1&author=7` lists the viewer's posts, never user 7's.
+        $mine = rest_sanitize_boolean( $request->get_param( 'mine' ) );
+        if ( $mine ) {
+            $author_id = get_current_user_id();
+        }
 
         $query = [
             'per_page'    => $per_page,
@@ -1272,9 +1291,13 @@ class PostQuality_REST_API {
             'author'         => $author_id,
             'updated_cutoff' => $updated_cutoff,
             'updated_mode'   => $updated_mode,
+            'reviewed'       => rest_sanitize_boolean( $request->get_param( 'reviewed' ) ),
         ];
 
-        if ( '' === $search && ! $editable ) {
+        if ( $mine && $author_id <= 0 ) {
+            // PQM-30: no signed-in user has no own posts; author 0 would mean every author.
+            $result = [ 'items' => [], 'total' => 0, 'pages' => 0 ];
+        } elseif ( '' === $search && ! $editable ) {
             $result = PostQuality_DB::get_all_posts_with_scores( $query );
         } else {
             // Batches of 100 until per_page rows are kept or the rows end.
@@ -1314,6 +1337,8 @@ class PostQuality_REST_API {
         $post_ids  = array_map( 'intval', array_column( $result['items'], 'post_id' ) );
         $commands  = PostQuality_DB::get_commands_for_posts( $post_ids );
         $in_flight = PostQuality_DB::get_in_flight_for_posts( $post_ids );
+        // PQM-30: the next step of each own post, read from its stored review (own posts only).
+        $next_steps = $mine ? PostQuality_DB::get_next_steps_for_posts( $post_ids ) : [];
 
         $yoast_active = defined( 'WPSEO_VERSION' );
         if ( $yoast_active && ! empty( $post_ids ) ) {
@@ -1358,6 +1383,10 @@ class PostQuality_REST_API {
                 // Story 176: the later of last edit and publication, date only.
                 'modified_display'        => self::display_date( (string) ( $row['modified_gmt'] ?? '' ), false ),
             ];
+            if ( $mine ) {
+                // PQM-30: only on `mine` requests, so every other answer keeps its shape.
+                $items[ count( $items ) - 1 ]['next_step'] = $next_steps[ $post_id ] ?? '';
+            }
         }
 
         $can_trigger = self::check_can_trigger();
@@ -1441,6 +1470,8 @@ class PostQuality_REST_API {
             ),
             'connected'           => ! empty( $settings['n8n_webhook_url'] ),
             'can_manage_settings' => $can_admin,
+            // PQM-30: whether the "Your posts" card may show (two authors or more); a yes or no only.
+            'multi_author'        => PostQuality_DB::has_several_authors(),
             // Bug 144: the yellow welcome notice prints above the app for
             // this viewer, so the app's own first-run notice stays away.
             'setup_attention'     => PostQuality_Admin::setup_attention(),

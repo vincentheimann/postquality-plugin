@@ -29,12 +29,20 @@ import FixNextQueue from './dashboard/fix-next-queue';
 import Sparkline from './dashboard/sparkline';
 import StatTiles from './dashboard/stat-tiles';
 import './dashboard/style.css';
+import YourPosts from './dashboard/your-posts';
 import { POSTS_PATH, canRender } from './kit/runs';
 import Toasts from './kit/toasts';
 import useSingleRun from './kit/use-single-run';
 
 const QUEUE_SIZE = 5;
 const QUEUE_PATH = addQueryArgs( POSTS_PATH, {
+	orderby: 'priority',
+	per_page: QUEUE_SIZE,
+} );
+// PQM-30: the viewer's own posts, chosen by the server from the signed-in user.
+const OWN_PATH = addQueryArgs( POSTS_PATH, {
+	mine: 1,
+	reviewed: 1,
 	orderby: 'priority',
 	per_page: QUEUE_SIZE,
 } );
@@ -89,9 +97,29 @@ function ConnectCard( { canManage } ) {
 	);
 }
 
+/**
+ * The rows the polling watches: the queue's, plus the "Your posts" rows the
+ * queue does not hold, so a Review started from either list is awaited.
+ *
+ * @param {Object|null} list The queue's data.
+ * @param {Array}       own  The "Your posts" rows.
+ * @return {Array|null} Rows, or null before the queue loaded.
+ */
+function pollItems( list, own ) {
+	if ( ! list ) {
+		return null;
+	}
+	const known = new Set( list.items.map( ( item ) => item.post_id ) );
+	return [
+		...list.items,
+		...own.filter( ( item ) => ! known.has( item.post_id ) ),
+	];
+}
+
 export default function Dashboard() {
 	const [ dash, setDash ] = useState( null );
 	const [ list, setList ] = useState( null ); // { items, counts, viewer }
+	const [ own, setOwn ] = useState( [] ); // PQM-30: the "Your posts" rows
 	const [ error, setError ] = useState( false );
 	// The /dashboard refetch version (after each settled run: average +
 	// trend move). The queue's single-run plumbing (refetch trigger, busy
@@ -107,7 +135,7 @@ export default function Dashboard() {
 		dismissStartError,
 		toasts,
 		removeToast,
-	} = useSingleRun( list ? list.items : null, QUEUE_PATH, {
+	} = useSingleRun( pollItems( list, own ), QUEUE_PATH, {
 		onSettled: () => setDashVersion( ( v ) => v + 1 ),
 	} );
 
@@ -152,6 +180,23 @@ export default function Dashboard() {
 			cancelled = true;
 		};
 	}, [ refreshKey, settlePending ] );
+
+	// PQM-30: the card only on a blog with two authors or more; a failed
+	// read just leaves the card out (the rest of the Dashboard is unchanged).
+	const multiAuthor = !! ( dash && dash.multi_author );
+	useEffect( () => {
+		if ( ! multiAuthor ) {
+			return undefined;
+		}
+		let cancelled = false;
+		apiFetch( { path: OWN_PATH } ).then(
+			( data ) => ! cancelled && setOwn( ( data && data.items ) || [] ),
+			() => {}
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [ multiAuthor, refreshKey ] );
 
 	// Same path as a single run on Post Reviews: request, then re-arm
 	// polling and refetch so the row switches to Processing.
@@ -238,6 +283,19 @@ export default function Dashboard() {
 				) }
 
 			<StatTiles average={ dash.average_score } counts={ counts } />
+
+			<YourPosts
+				multiAuthor={ multiAuthor }
+				items={ own }
+				canReview={ canReview }
+				isBusy={ ( postId ) =>
+					awaited.has( postId ) || pendingPostId === postId
+				}
+				isStarting={ ( postId ) => pendingPostId === postId }
+				onReview={ review }
+				startError={ startError }
+				onDismissStartError={ dismissStartError }
+			/>
 
 			<Card className="pqm-dash-card">
 				<CardHeader>
