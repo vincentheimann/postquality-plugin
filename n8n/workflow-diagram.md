@@ -109,6 +109,19 @@ Contract details, by the workflow version that introduced them:
   than 20 characters once the site sanitizes it (`needs_revision (<50)` becomes 23), as
   it is, which `/save-review` refuses (400, or 500 when the column cannot hold the
   status), so that post stays `processing` too.
+- **The Parse nodes read `stop_reason` first (v12, PQM-65 part 1).** After the model-error
+  check and before the parse, all six Parse nodes (the five Parse … Result nodes and
+  Parse Rewrite Response) read the reply's `stop_reason`: `max_tokens` (or
+  `model_context_window_exceeded`) gives "<Agent> Agent returned an answer that was cut off
+  before it ended, so nothing was saved. Run the command again; if it stops again, the post
+  may be too long for one run."; `refusal` gives "<Agent> Agent: Claude declined to answer
+  for this post, so nothing was saved. Run the command again, or ask an administrator to
+  pick another model in Settings → AI."; a reply with no non-blank text block gives
+  "<Agent> Agent returned an empty answer, so nothing was saved. Run the command again.";
+  a text that does not parse gives "<Agent> Agent returned an answer that could not be
+  read, so nothing was saved. Run the command again." (Rewrite: "so your post was not
+  changed" in the first three, its delimiter message unchanged for an unreadable answer).
+  Before v12 all four read "returned invalid JSON." (Rewrite: the delimiter message).
 
 Solid edges are the connections in the template; dotted edges show the failure items
 travelling the same connections into `/save-review` and the notification.

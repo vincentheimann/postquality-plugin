@@ -291,7 +291,7 @@ check('plan refusal for sources on a free site: 403 "Sources is a Pro agent…"'
 /* ─── Bug 177: a paid command sent to a licensed site whose stored report says Free ── */
 echo "Extra — held for the workflow: refused 403 before any webhook, quota or row (bug 177)\n";
 postquality_fs()->pro = true;
-$GLOBALS['tw']['report'] = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$GLOBALS['tw']['report'] = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 foreach ([
     'manager' => [editor_caps() + ['postquality_manage_settings' => true], 'Sources needs the Pro workflow, and your n8n workflow is still the Free one. Update it on the PostQuality → n8n Workflow page, then try again.'],
     'other'   => [editor_caps(), 'Sources needs the Pro workflow, and the n8n workflow is still the Free one. Ask an administrator to update it, then try again.'],
