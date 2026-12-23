@@ -241,6 +241,27 @@
 	text-transform: none;
 }
 
+/* PQM-47: the active author filter sits inline after the selects. */
+.pqm-filter-bar .pqm-filter-author {
+	margin-left: 8px;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.pqm-filter-bar .pqm-filter-author-remove.components-button {
+	height: auto;
+	margin-left: 4px;
+	padding: 0 4px;
+	text-decoration: none;
+}
+
+.pqm-cell-author .pqm-author-filter.components-button {
+	height: auto;
+	padding: 0;
+	font-size: inherit;
+	text-decoration: none;
+}
+
 /* ─── Bulk Review (story 5.5): bar, checkbox column, report, modal ──── */
 .pqm-bulk-bar {
 	margin-top: 0;

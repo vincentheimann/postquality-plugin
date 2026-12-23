@@ -1016,6 +1016,36 @@ class PostQuality_REST_API {
                 'required'          => false,
                 'type'              => 'boolean',
             ],
+            // PQM-47: the author (a user id) and the update window; type only,
+            // read and clamped in updated_window() and the callback.
+            'author' => [
+                'required'          => false,
+                'type'              => 'integer',
+            ],
+            'updated' => [
+                'required'          => false,
+                'type'              => 'string',
+            ],
+        ];
+    }
+
+    /**
+     * PQM-47: the `updated` argument as a GMT cut-off and a direction.
+     * `30d` / `12m` keep posts updated since the cut-off, `older-12m` the
+     * ones before it; any other value is ignored (bad values clamp, never error).
+     *
+     * @return array{0:string,1:string} [ cut-off 'Y-m-d H:i:s' GMT, 'after'|'before' ], or [ '', '' ].
+     */
+    private static function updated_window( $value ): array {
+        $value = sanitize_key( (string) $value );
+        $days  = [ '30d' => 30, '12m' => 365, 'older-12m' => 365 ];
+        if ( ! isset( $days[ $value ] ) ) {
+            return [ '', '' ];
+        }
+
+        return [
+            gmdate( 'Y-m-d H:i:s', time() - $days[ $value ] * DAY_IN_SECONDS ),
+            'older-12m' === $value ? 'before' : 'after',
         ];
     }
 
@@ -1118,6 +1148,10 @@ class PostQuality_REST_API {
      * Story 176: `orderby=modified` sorts the whole list by the later of the
      * last edit and publication (`p.ID` breaks ties), and every item gains
      * `modified_display` (that date, date only, '' when none).
+     * PQM-47: `author` (a user id) and `updated` (`30d`, `12m`, `older-12m`)
+     * narrow the list in SQL, like the other filters; the viewer's rights and
+     * the `counts` block are unchanged (the filter only shows a subset of
+     * the rows the viewer already sees, and never reports on a person).
      * A search made only of `& < > " '` has no SQL prefilter and reads every
      * listable post until the page is full.
      */
@@ -1158,6 +1192,9 @@ class PostQuality_REST_API {
             $in_flight_cmd = '';
         }
         $editable = rest_sanitize_boolean( $request->get_param( 'editable' ) );
+        // PQM-47: absent, 0 or negative = every author.
+        $author_id = max( 0, (int) $request->get_param( 'author' ) );
+        list( $updated_cutoff, $updated_mode ) = self::updated_window( $request->get_param( 'updated' ) );
 
         $query = [
             'per_page'    => $per_page,
@@ -1172,6 +1209,9 @@ class PostQuality_REST_API {
             'search'      => $prefilter,
             'post_status' => $post_status,
             'in_flight'   => $in_flight_cmd,
+            'author'         => $author_id,
+            'updated_cutoff' => $updated_cutoff,
+            'updated_mode'   => $updated_mode,
         ];
 
         if ( '' === $search && ! $editable ) {
@@ -1253,6 +1293,8 @@ class PostQuality_REST_API {
                 // Story 171: the picker's second line.
                 'published_display'       => self::display_date( (string) ( $row['post_date_gmt'] ?? '' ), false ),
                 'author'                  => self::author_name( (int) ( $row['post_author'] ?? 0 ) ),
+                // PQM-47: the id the author filter sends; the user id of the name shown above, nothing more.
+                'author_id'               => (int) ( $row['post_author'] ?? 0 ),
                 // Story 176: the later of last edit and publication, date only.
                 'modified_display'        => self::display_date( (string) ( $row['modified_gmt'] ?? '' ), false ),
             ];
