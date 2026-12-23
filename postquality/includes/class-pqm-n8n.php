@@ -1236,6 +1236,7 @@ class PostQuality_N8n {
             return new WP_Error( 'pqm_provider_key_invalid', __( 'Enter your Anthropic API key. Create one in the Claude Console under API keys.', 'postquality' ), [ 'status' => 400 ] );
         }
 
+        // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- The key check sends no prompt; wp_ai_client_prompt() needs WordPress 7.0, above the 6.6 floor.
         $response = wp_remote_get( 'https://api.anthropic.com/v1/models?limit=1', [
             'headers'     => [ 'x-api-key' => $key, 'anthropic-version' => '2023-06-01' ],
             'user-agent'  => self::user_agent(),

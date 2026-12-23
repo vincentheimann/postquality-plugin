@@ -55,6 +55,7 @@ class PostQuality_DB {
             $reviewed_at = current_time( 'mysql', true );
         }
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Write to the plugin's own table, which has no WordPress API.
         $inserted = $wpdb->insert(
             self::table_name(),
             [
@@ -83,6 +84,7 @@ class PostQuality_DB {
         global $wpdb;
         $table = self::table_name();
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         return $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT * FROM %i WHERE post_id = %d AND ( status <> 'processing' OR id IN ( SELECT MAX(id) FROM %i WHERE post_id = %d GROUP BY command ) ) ORDER BY id DESC LIMIT %d",
@@ -105,6 +107,7 @@ class PostQuality_DB {
     public static function latest_id( int $post_id, string $command ): int {
         global $wpdb;
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         return (int) $wpdb->get_var(
             $wpdb->prepare(
                 'SELECT MAX(id) FROM %i WHERE post_id = %d AND command = %s',
@@ -131,6 +134,7 @@ class PostQuality_DB {
 
         $placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
         $sql          = "SELECT post_id, command FROM {$table} WHERE post_id IN ($placeholders) GROUP BY post_id, command";
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows         = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
             $wpdb->prepare( $sql, ...$post_ids ),
@@ -179,6 +183,7 @@ class PostQuality_DB {
             ) r2 ON r1.id = r2.max_id
             WHERE r1.status = 'processing' AND r1.created_at > %s
         ";
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows         = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
             $wpdb->prepare( $sql, ...array_merge( $post_ids, [ self::run_cutoff() ] ) ),
@@ -205,7 +210,7 @@ class PostQuality_DB {
         global $wpdb;
         $table = self::table_name();
 
-        // phpcs:ignore WordPress.DB.PreparedSQL
+        // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         return (bool) $wpdb->get_var( "SELECT 1 FROM {$table} WHERE command = 'review' AND status NOT IN ('', 'processing', 'error') LIMIT 1" );
     }
 
@@ -405,7 +410,7 @@ class PostQuality_DB {
                 {$having_sql}
             ) AS counted
         ";
-        // phpcs:ignore WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- every fragment is prepare()d or a code constant.
+        // phpcs:ignore WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- every fragment is prepare()d or a code constant. The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $total = $args['count'] ? (int) $wpdb->get_var( $count_sql ) : 0;
 
         $pages  = (int) ceil( $total / $args['per_page'] );
@@ -434,7 +439,7 @@ class PostQuality_DB {
             LIMIT %d OFFSET %d
         ";
 
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- every fragment is prepare()d or a code constant; ORDER BY comes from $order_map.
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- every fragment is prepare()d or a code constant; ORDER BY comes from $order_map. The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $items = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
             $wpdb->prepare( $items_sql, $args['per_page'], $offset ),
@@ -468,7 +473,7 @@ class PostQuality_DB {
             GROUP BY lr.status
         ";
 
-        // phpcs:ignore WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- no input: table names and constants only.
+        // phpcs:ignore WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- no input: table names and constants only. The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows = $wpdb->get_results( $sql, ARRAY_A ) ?: [];
 
         $counts = [
@@ -516,6 +521,7 @@ class PostQuality_DB {
         global $wpdb;
         $table = self::table_name();
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT r.post_id, r.overall_score, r.status, r.reviewed_at
@@ -598,6 +604,7 @@ class PostQuality_DB {
             LIMIT %d
         ";
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         return $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
             $wpdb->prepare( $sql, $command, $min_score, $cutoff, $limit ),
