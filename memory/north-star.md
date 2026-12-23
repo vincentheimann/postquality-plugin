@@ -1,6 +1,6 @@
 ---
 name: north-star
-description: Owner decision 2026-12-23 — docs/north-star.md holds mission, vision, five principles, refusals and one test question; it wins over other documents; brand.md, readme.txt and postquality.com still disagree and wait for tickets
+description: Owner decision 2026-12-23 — docs/north-star.md holds mission, vision, five principles, refusals and one test question; it wins over other documents; brand.md, the tagline, the readme's and README's opening lines and the banners follow it since PQM-15 and PQM-14 (2026-12-23); the site's tagline, the rest of the listing, the screens and the prompts wait for their tickets
 metadata:
   type: project
 ---
@@ -9,6 +9,6 @@ Decided 2026-12-23 (owner, chore `north-star`): `docs/north-star.md` is the one 
 
 The first feedback it comes from is quoted on the page; its source is kept in the owner's private records, not named on the public page (recommended option, open to change in the pull request).
 
-Still disagreeing, each waiting for its own ticket (not changed by this decision): `docs/brand.md` (tagline, value proposition, score first in the visual hierarchy), `postquality/readme.txt`, postquality.com. `tests/harness/release-header-harness.php` checks the tagline, so it stays until a ticket changes both.
+Brought in line on 2026-12-23: `docs/brand.md`'s audience, voice, value proposition, copy rules and order of messages (PQM-15); the tagline everywhere in this repository (`docs/brand.md`, `readme.txt`, the plugin header, the two banners), the readme's first paragraph, Review and Dashboard lines and the README's opening and "Why this exists" (PQM-14). Still waiting for their tickets: postquality.com's tagline (`_config.yml`, the sharing card) and its two Review sentences, in a site pull request after the release that ships the new readme (PQM-14); the rest of the listing (PQM-13); the screens and the AI prompts (PQM-11). `tests/harness/release-header-harness.php` checks that the readme's short description is `docs/brand.md`'s tagline row, verbatim.
 
 Related: [[user-paths]], [[voice-layers]].

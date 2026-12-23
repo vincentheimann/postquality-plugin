@@ -1,6 +1,6 @@
 # PostQuality Content Review Manager
 
-PostQuality Content Review Manager reviews your WordPress posts with AI and keeps the results in WP Admin: a score for every post, what to fix first, and the trend across your blog. The reviews run in your own n8n workflow with your own Anthropic API key, and a setup guide creates the workflow for you. Built for professional bloggers, in any niche.
+PostQuality Content Review Manager gives each of your WordPress posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time, and you decide what changes in the post. The results stay in WP Admin. The reviews run in your own n8n workflow with your own Anthropic API key, and a setup guide creates the workflow for you. Built for professional bloggers, in any niche.
 
 ## Free and Pro
 
@@ -8,9 +8,9 @@ The free version includes Review and Key Takeaways, the Dashboard, Post Reviews 
 
 ## Why this exists
 
-As a blog grows, its back-catalog quietly ages: older posts drift out of date, quality varies from one article to the next, and manually re-reading everything doesn't scale. SEO plugins score keywords and metadata, but nothing tells you **which posts need editorial attention, and why**.
+As a blog grows, its back-catalog quietly ages: older posts drift out of date, and re-reading everything by hand doesn't scale. SEO plugins score keywords and metadata, but nothing tells you **what would make a post stronger, and where to start**.
 
-PostQuality closes that gap by making content review a routine: on demand in the free version, on a schedule in Pro. Every post is scored on four universal pillars — Structure, Readability, Engagement, Credibility — the results are stored as history, and the dashboard shows at a glance where to act next. Niche tailoring lives in Blog Profiles, Editorial Standards and editable prompts, never in code, so the same plugin serves a marketing blog, a technical IT blog, or a lifestyle site equally well.
+PostQuality closes that gap by making a second reading a routine: on demand in the free version, on a schedule in Pro. Each review names the edits that would make the post stronger and scores the post on four universal pillars — Structure, Readability, Engagement, Credibility — so the score follows each post over time; the results are stored as history, and the dashboard shows where to work next. Niche tailoring lives in Blog Profiles, Editorial Standards and editable prompts, never in code, so the same plugin serves a marketing blog, a technical IT blog, or a lifestyle site equally well.
 
 **Mission and vision:** give everyone who writes on a WordPress blog a second reader for each post, one that shows what would make the post stronger and leaves the writing, and the voice, to the author. Authors ask for the review because it makes them want to write. The mission, the vision and the principles are on one page: [North Star](docs/north-star.md).
 
