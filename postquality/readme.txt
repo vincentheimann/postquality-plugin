@@ -14,13 +14,13 @@ See what would make each post stronger, and keep your back-catalog sharp. AI rev
 
 == Description ==
 
-PostQuality Content Review Manager gives each of your posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. The results are kept in WP Admin, and a review never changes your post.
+PostQuality Content Review Manager gives each of your posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. Results stay in WP Admin, and a review never changes your post.
 
 * Review: the top edits to make, then a score on four pillars (Structure, Readability, Engagement, Credibility) to follow the post over time.
 * Key Takeaways: the post's main points as a list, ready to insert into the post.
 * Dashboard: the posts to work on next, with the blog's average score and its trend over time.
 
-The reviews run in your own n8n workflow with your own Anthropic API key. The plugin generates the workflow for your site, and a setup guide walks you through connecting it.
+The reviews run in your own n8n workflow with your own Anthropic API key. The plugin generates the workflow for your site; a setup guide walks you through connecting it.
 
 == Installation ==
 
@@ -30,7 +30,7 @@ You need your own n8n instance and an Anthropic API key. Your site and n8n must 
 2. Open PostQuality → n8n Workflow and click Set up n8n. The setup guide asks for your n8n address and an n8n API key (create one for this site alone, with an expiration date), then for your Anthropic API key, once. It checks that key with Anthropic, passes it into an n8n credential without storing it, and creates the workflow and its credentials in n8n. Then you run your first review from the guide.
 3. After the first review, the guide offers your Blog Profile and Editorial Standards. Change them any time under PostQuality → Settings.
 
-Is your n8n's public API off or out of reach, or do you prefer not to hand over a key? In step 2, choose Set up by hand instead: it walks you through importing the workflow, creating its credentials, publishing it and pasting its production webhook URL.
+Is your n8n's public API off or out of reach, or prefer not to hand over a key? In step 2, choose Set up by hand instead: it walks you through importing the workflow, creating its credentials, publishing it and pasting its production webhook URL.
 
 == Frequently Asked Questions ==
 
@@ -40,9 +40,9 @@ Yes. n8n is the automation tool that runs the reviews: the plugin sends the post
 
 = What does it cost me in AI calls? =
 
-You pay Anthropic per call, on your own API key, and your n8n hosting separately. A review sends the post text plus your settings text once. Measured 4 November 2026 on claude-sonnet-5-5, the default model, at Anthropic's list prices ($2 per million input tokens, $10 per million output tokens): one review costs at most $0.03 for a 600-word post and at most $0.04 for a 1,300-word or a 2,500-word post, about 3 to 4 cents. One review per post per month: 20 posts cost $0.58 to $0.72, 80 posts $2.30 to $2.85. Prices change; check Anthropic's pricing page. The posts measured are fictional.
+You pay Anthropic per call, on your own API key, and your n8n hosting separately. A review sends the post text plus your settings text once. Measured 4 November 2026 on claude-sonnet-5-5, the default model, at Anthropic's list prices ($2 per million input, $10 per million output tokens): one review costs at most $0.03 for a 600-word post and $0.04 for a 1,300-word or 2,500-word post. One review per post per month: 20 posts cost $0.58 to $0.72, 80 posts $2.30 to $2.85. Prices change; check Anthropic's pricing page. The posts measured are fictional.
 
-To cap what you spend, set a spend limit in your Anthropic account: the plugin's Monthly Quota only limits how many AI actions each Author runs (Editors and Administrators have no limit). You set the quota yourself under PostQuality → Settings → Usage & Limits: 20 a month by default, 0 for no limit.
+To cap what you spend, set a spend limit in your Anthropic account: the plugin's Monthly Quota only limits how many AI actions each Author runs (Editors and Administrators have no limit). You set the quota under PostQuality → Settings → Usage & Limits: 20 a month by default, 0 for no limit.
 
 = Does it work on a multisite network? =
 
@@ -80,7 +80,7 @@ Read the full [privacy policy](https://postquality.com/privacy).
 
 == Changelog ==
 
-= 4.0.0 =
-* First release on WordPress.org: AI reviews and Key Takeaways for every post, scored and tracked in WP Admin through your own n8n workflow.
+= 4.2.0 =
+* Connect and Check again name any of the ten n8n API scopes your key lacks. A Pro site still on the Free workflow is told how to update it. Runs that never report back now end as failed after 15 minutes.
 
 Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/post-quality-manager/releases).

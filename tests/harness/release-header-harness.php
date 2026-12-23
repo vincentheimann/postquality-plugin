@@ -210,6 +210,18 @@ check('the marker lines sit inside the header block (no blank line around them),
 $rp = json_decode((string) file_get_contents($root . '/release-please-config.json'), true);
 check('release-please-config.json lists readme.txt as a generic extra file', in_array(
     ['type' => 'generic', 'path' => 'postquality/readme.txt'], $rp['packages']['.']['extra-files'] ?? [], true));
+/* PQM-59: the Changelog tab of View details names the offered release, once. The entry may be
+ * higher than Stable tag (the release's notes PR merges before release-please raises it). */
+$cl_at = array_search('== Changelog ==', array_map('trim', $readme_lines), true);
+$cl_body = $cl_at === false ? [] : array_slice($readme_lines, $cl_at + 1);
+$cl_end = array_search(true, array_map(static fn($l) => str_starts_with(trim($l), '== '), $cl_body), true);
+$cl_body = $cl_end === false ? $cl_body : array_slice($cl_body, 0, $cl_end);
+$cl_entries = [];
+foreach ($cl_body as $l) { if (preg_match('/^= (\S+) =\s*$/', trim($l), $m)) { $cl_entries[] = $m[1]; } }
+check('the Changelog holds exactly one "= x.y.z =" entry (the current release; found ' . count($cl_entries) . ')',
+    $cl_at !== false && count($cl_entries) === 1 && preg_match('/^\d+\.\d+\.\d+$/', $cl_entries[0]) === 1);
+check("the Changelog entry ('" . ($cl_entries[0] ?? '') . "') is equal to or higher than Stable tag ('" . ($readme['stable tag'] ?? '') . "')",
+    count($cl_entries) === 1 && isset($readme['stable tag']) && version_compare($cl_entries[0], $readme['stable tag'], '>='));
 
 echo "Row 8 — CI runs the checks on the Requires PHP floor and on nothing below it (story 118, ADR 0018)\n";
 $floor = (string) header_value($data, 'Requires PHP');
