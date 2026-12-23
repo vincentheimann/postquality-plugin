@@ -31,7 +31,7 @@ import { __, sprintf } from '@wordpress/i18n';
 export const FEEDBACK_PATH = '/post-quality/v1/dashboard/feedback';
 export const SUPPORT_EMAIL = 'hello@postquality.com';
 export const ISSUES_URL =
-	'https://github.com/vincentheimann/post-quality-manager/issues/new/choose';
+	'https://github.com/vincentheimann/postquality-plugin/issues/new/choose';
 
 // Read by the maintainer, so not translated (like the environment lines).
 const SUBJECTS = {

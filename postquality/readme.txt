@@ -83,4 +83,4 @@ Read the full [privacy policy](https://postquality.com/privacy).
 = 4.0.0 =
 * First release on WordPress.org: AI reviews and Key Takeaways for every post, scored and tracked in WP Admin through your own n8n workflow.
 
-Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/post-quality-manager/releases).
+Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/postquality-plugin/releases).
