@@ -64,6 +64,19 @@ export async function saveBlockEditor() {
 }
 
 /**
+ * Block editor: whether the post is still a new post, never saved. After a
+ * save this means the editor did not save it: `savePost()` returns at once
+ * for a post that is not saveable (no title and no text).
+ *
+ * @return {boolean} Still a new post.
+ */
+export function blockEditorIsNew() {
+	return (
+		select( EDITOR_STORE ).getCurrentPostAttribute( 'status' ) === NEW_POST
+	);
+}
+
+/**
  * Block editor: whether the post must be saved before a run, because it
  * has unsaved changes or was never saved (a new post).
  *
