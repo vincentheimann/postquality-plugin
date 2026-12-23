@@ -232,12 +232,24 @@ describe( 'Settings tabs', () => {
 		);
 	} );
 
-	test( 'boot marks the page ready, which keeps the CSS from revealing every panel (PQM-80)', () => {
+	test( 'boot marks the page ready, which keeps the inline fallback from revealing every panel (PQM-80)', () => {
 		renderPage( ALL );
 		expect( document.documentElement.classList ).not.toContain(
 			'pqm-tabs-ready'
 		);
 		boot();
+		expect( document.documentElement.classList ).toContain(
+			'pqm-tabs-ready'
+		);
+	} );
+
+	test( 'a script that boots after the 3 s fallback takes the page back to its tabs (PQM-80)', () => {
+		document.documentElement.classList.add( 'pqm-tabs-failed' );
+		renderPage( ALL );
+		boot();
+		expect( document.documentElement.classList ).not.toContain(
+			'pqm-tabs-failed'
+		);
 		expect( document.documentElement.classList ).toContain(
 			'pqm-tabs-ready'
 		);

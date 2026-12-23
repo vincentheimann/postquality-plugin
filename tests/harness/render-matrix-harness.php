@@ -1596,13 +1596,15 @@ check('free site: each of the three locked fieldsets opens with a screen-reader 
 $page = render_for(array_merge($admin_caps, ['manage_options']), true);
 check('licensed: no locked fieldset, so no "locked" legend', !str_contains($page, 'are locked until the site has a Pro license') && !str_contains($page, $locked_fieldset));
 
-/* PQM-80: with the page's script blocked every panel shows (CSS), and the script marks the page ready */
+/* PQM-80: with the page's script blocked every panel shows, in every browser, and the script marks the page ready */
 $css = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/css/pqm-admin.css');
 $js  = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/js/pqm-admin.js');
-check('CSS: until the page is marked ready, a delayed animation reveals every tab panel (display: block after 3 s)',
-    str_contains($css, 'html:not(.pqm-tabs-ready) .pqm-tab-panel { animation: pqm-reveal-panels 0s 3s forwards; }')
-    && (bool) preg_match('/@keyframes pqm-reveal-panels \{ to \{ display: block; \} \}/', $css));
-check('JS: pqm-admin.js adds the ready class where it removes the pending one', (bool) preg_match("/classList\.remove\('pqm-tabs-pending'\);.*\n\s*document\.documentElement\.classList\.add\('pqm-tabs-ready'\)/", $js));
+check('inline script under the tab bar: 3 s after it, a page pqm-admin.js has not marked ready gets pqm-tabs-failed',
+    str_contains(render_for($admin_caps, true), 'setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("pqm-tabs-ready")) h.classList.add("pqm-tabs-failed"); }, 3000);'));
+check('CSS: pqm-tabs-failed shows every tab panel over the tab rules, and hides the dead tab bar (no `display` animation, which Firefox does not run)',
+    str_contains($css, '.pqm-tabs-failed .pqm-tab-panel { display: block !important; }')
+    && str_contains($css, '.pqm-tabs-failed .pqm-tabs { display: none; }') && !str_contains($css, '@keyframes pqm-reveal-panels'));
+check('JS: pqm-admin.js adds the ready class where it removes the pending and the failed ones', (bool) preg_match("/classList\.remove\('pqm-tabs-pending', 'pqm-tabs-failed'\);.*\n\s*document\.documentElement\.classList\.add\('pqm-tabs-ready'\)/", $js));
 
 /* Story 26: the radio is the setting — muted preview vs. Custom-only field */
 echo "AI Prompts & Context rows (story 26)\n";
