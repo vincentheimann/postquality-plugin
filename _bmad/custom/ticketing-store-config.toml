@@ -1,80 +1,107 @@
-# Ticketing config: tickets as files in the repo (default). Read by every skill that creates, reads, or moves tickets.
-# This is the project's copy of the `repo-ticketing.toml` starter (bmad-ticket/config/), edited for the
-# house rules on 2026-10-01: the `write` verb never commits by itself (AGENTS.md Policy; since 2026-10-29 the
-# session commits the ticket files with its PR, the user merges), and the
-# active initiative is committed in _bmad/custom/config.toml, not in config.user.toml. Skills read
-# [tickets] and [verbs] through a script, so comments are never loaded.
+# Ticketing config: Jira Cloud, space PQM. Read by every skill that creates, reads, or moves tickets.
+# This is the project's copy of the `jira-ticketing.toml` starter (bmad-ticket/config/), adapted on 2026-12-23
+# (chore backlog-moves-to-jira): the open backlog moved to Jira that day; before it this file was the repo starter.
+# The tool is the Atlassian MCP server the private workspace wires under the name `postquality-jira`, not acli
+# (the starter names MCP as the alternative; it has no link-creation tool). The site's address and the account
+# are in the private workspace's Jira page (connectors/jira.md), never in this repository.
+# The house rules of the repo starter still hold: the `write` verb never pushes; since 2026-10-29 the session
+# commits the ticket files with its PR and the user merges; the active initiative is committed in
+# _bmad/custom/config.toml, not in config.user.toml. Skills read [tickets] and [verbs] through a script, so
+# comments are never loaded.
 # Every ticketing config has the same fields; only the prose and the maps differ. `description` sits
 # outside [tickets] so it is never loaded; it is for choosing a config.
 #
-# Tickets and artifacts live together as markdown files under `output_folder` (layout in references/board.md,
-# Layout), committed in the monorepo or in a repo of their own. Status and assignee change by commit, and the skill never pushes,
-# so others see them only after a push and pull.
-#
-# The active initiative is `core.active_initiative` in _bmad/custom/config.toml (committed, one product = one
-# initiative), read at activation. Do not set it in config.user.toml: the user layer overrides the team layer
-# and would silently point this clone at a different tree.
+# The active initiative is `core.active_initiative` in _bmad/custom/config.toml, read at activation. The ticket
+# tree under `output_folder` keeps the plans and the done tickets (the archive); the open backlog is the space.
 # An empty field below that an operation needs, and that cannot be inferred from what the user gave:
 # use what they tell you for this run and offer to record it in this file (references/store-setup.md).
 
-description = "Quick setup, and the default when nothing else is chosen. Tickets are markdown files under version control: in the monorepo, or in their own repo (recommended for mono and poly repos alike). No tracker or account needed. The simplest store — right for a solo developer or a very small team with no other tracking."
+description = "Jira Cloud space PQM through the Atlassian MCP server (postquality-jira): work types, transitions, JQL. The open backlog since 2026-12-23; plans and done tickets stay as files."
 
 [tickets]
-store = "repo"
-
+store = "jira"
+key = "PQM"   # the Jira project key; Jira assigns the number
+site = ""     # the site's address is in the private workspace's Jira page (connectors/jira.md), not in this repository
 access = """
-Read and write the files under `output_folder`. If it is missing, tell the user what is blocking and confirm the setup with them.
+Use only the Atlassian MCP server the workspace wires under the name `postquality-jira`, only the space
+`PQM`, and plain JQL only (always `project = PQM AND ...`). Call no other Atlassian server and touch no
+other space. Custom fields and work types are addressed by id where the site translates names. If a call
+fails on auth, a work type, or a status, tell the user what is blocking, confirm the setup with them, and
+ask them to sign in again (`/connect jira`) when that is the cause.
 """
 
 fields = """
-risk and severity live in the frontmatter (risk: low|medium|high on any ticket; severity: P0-P3
-on bugs); estimate and estimate_basis the same way. Nothing else carries them.
+Every Story and Task carries two numbers: the estimate is Jira's "Story point estimate" (`customfield_10016`)
+and Business Value is `customfield_10044`, both on the scale 1, 2, 3, 5, 8, 13. Every item carries exactly one
+label for the repository it touches: `plugin`, `website` or `workspace`, and a parent epic. No due date and no
+version. severity is Jira's priority: P0 = Highest, P1 = High, P2 = Medium, P3 = Low; set it at create and
+change it the same way. risk is a label risk-low, risk-medium, or risk-high. Empty field: default priority,
+no risk label.
 """
 
 reference = """
 A reference is a line in the ticket's References section: `type — location, section`, location a
-path from {project-root} or a url for a remote source, opened before it is cited.
+path from {project-root} or a url for a remote source, opened before it is cited. The MCP server has no
+tool for web links; the description line is the reference.
 """
 
 # Verb prose lives in its own table so a skill can load one verb at a time.
 [verbs]
 setup = """
-Tickets live in `output_folder` beside the documents. To keep them outside the project, set `output_folder`
-under `[core]` in `_bmad/custom/config.toml` to a folder beside it — the session then launches one level
-up — or in the workspace that already holds the repos. `git init` a new folder so tickets have
-history; skip that when the user picks a folder already under git, the monorepo included. Then
-create `backlog/` and the active initiative's folder there when they do not exist.
+Connect: the workspace wires the Atlassian MCP server as `postquality-jira` (its `.mcp.json`); each person
+signs in as themselves (`/connect jira`, the page connectors/jira.md of the private workspace). The server
+cannot create work types or statuses; those live in the space's settings. At first use, read an existing
+item (`getJiraIssue`) and the space's work types, compare with [tickets.types] and [tickets.status], and tell
+the user exactly what to add or what to change in this file. The statuses of the space PQM are To Do,
+NOT READY (REFINEMENT), In Progress, REVIEW, Done and Rejected. Do not ask for a level above Epic: the
+initiative stays local and everything below it publishes.
 """
 
 write = """
-No entry yet: add an `[[entry]]` with the next unused `id` to the parent's `tickets.toml`; the file carries that `id`. Every change — body, parent (move the file and its plan, or the container folder, into the new
-parent's folder, and set the plan's `ticket` to the leaf's id there), after — is an edit to the file. A leaf's `status`, `assignee`, `blocked_at`, and `blocked_reason` live in its plan beside it, and a pulled file has none: the build writes draft, ready-for-dev, in-progress, in-review, and built as it works, and build-auto writes blocked; done is the user's or an orchestrator's, and dropped is `bmad-ticket`'s when the user says so. No skill moves a leaf past built. `bmad-ticket` sets a leaf's status or assignee only with `tickets.py mark [<folder>] <ref> <status> [--assignee <who>] [--blocked <reason>]`, which writes the plan and creates it when there is none. A container's `status` is `bmad-ticket`'s: absent until work under it starts, then in-progress, done, or dropped. Build records: the plan, `<type>-<slug>-plan.md`
-beside the leaf, whether or not the leaf has a file.
-Commit on the current feature branch with a Conventional Commits message (`chore(tickets): ...`), push it and open a
-draft PR without asking (house rule, AGENTS.md Policy, owner 2026-10-29); the user merges. Never work on `main`.
+The project is `key`. Create, parents before children, prerequisites first, with `createJiraIssue` (project
+PQM, the work type per [tickets.types] by its English name, which the create call takes where it refused the id (seen 2026-12-23), summary, description, `parent` the epic's key, the one
+repository label, the estimate and Business Value on a Story or Task). A chore is a Task. A priority goes on
+a bug per `fields`. Changes: `editJiraIssue` (body, labels, fields),
+`transitionJiraIssue` to [tickets.status].<state> (the ticket's state, `state` in `tickets.py` rows) — status
+never moves by edit — and `addOrEditJiraIssueComment` for a comment. The MCP tools have no link-creation
+tool: record "is blocked by" in the description until the owner adds the link in Jira. No parent: omit `parent`;
+the item sits loose in the space. A ticket still to refine sits in "NOT READY (REFINEMENT)" and moves to
+To Do when its criteria are written; dropped is "Rejected".
+Initiative: with [tickets.types].initiative empty, the default, it is never sent — everything below it
+publishes, the initiative stays local, and epics sit loose in the space.
+The body sent is the whole local file, without the frontmatter lines tracker_id,
+remote, tracker_status, status, assignee.
+After a write, mirror tracker_id (the key), remote (the url), tracker_status, assignee, and after in the
+local file — never status, which is the build's; commit local files on the current branch when `output_folder`
+is in a git repo, never push.
+An `after` naming a sibling's id or `<epic id>.<entry id>` is that entry's item, published first when it is still local; `epic-<slug>` is the epic's item.
 """
 
 query = """
-A ticket is named by its path and its `id` under its epic. `tickets.py find <folder> <ref>` resolves an id, `"2.3"`, a file name, or title words to the one ticket: its row, its entry's text fields, and the paths `epic_file`, `story_file`, and `plan`; by a frontmatter field, `grep -rl "^type: bug" root` — same for parent; status and assignee come from `tickets.py status`, which reads the plans. A container's children are the ticket files and container folders in its folder; planned children with no file are the entries in its `tickets.toml`. Frontmatter holds id,
-type, title, parent, covers (the source requirement ids), after, refined, hitl, risk, estimate, and severity on bugs; a
-pulled file always carries after and hitl and the rest only when its entry sets them. An absent after or hitl reads as empty; an absent covers or estimate reads the entry's. The plan's frontmatter holds status (absent until a build starts),
-assignee, and blocked_at and blocked_reason when blocked; `tickets.py` reads a leaf file's own status only when there is no plan.
-Candidates to start (one that `tickets.py next` lists under `ready_to_refine` gets its criteria first): no status, or draft or ready-for-dev; blocked_at empty; everything in after done; unassigned. Several ready tickets are parallel work;
-offer them all. When one must be chosen, take the one that unblocks the most work behind it.
+One work item: `getJiraIssue` for the key (fields key, issuetype, summary, status, assignee, parent, labels,
+issuelinks, resolution, description). after is the "is blocked by" links; Rejected is dropped; the
+description's covers holds the source requirement ids. Children: `searchJiraIssuesUsingJql` with
+`project = PQM AND parent = <key>`. Words: `project = PQM AND text ~ "<words>"`, narrowed by issuetype or
+status per the maps. The local file, when there is one: `tickets.py find <folder> <key>`.
+A child the tracker holds with no file in the tree gets an `[[entry]]` with the next unused `id` in its parent's `tickets.toml`, then its file.
+Mirror the item's status into the local file as tracker_status, the BMad word per [tickets.status], beside tracker_id and remote — never into status, which is the build's.
+Candidates to start (one that `tickets.py next` lists under `ready_to_refine` gets its criteria first): tracker_status backlog ([tickets.status].backlog on the tracker), every "is blocked by" link done, no blocked_at (every item of the space is assigned to the owner, so an assignee does not mean started). Offer all
+ready tickets; when one must be chosen, the one that unblocks the most work behind it.
 """
 
-# BMad type -> this store's type.
+# BMad type -> this store's type. A chore is a "Task" (no key of its own here).
 [tickets.types]
-initiative = "initiative"
-epic = "epic"
-story = "story"
-spike = "spike"
-bug = "bug"
+initiative = ""   # empty: the initiative stays local; the space has no level above Epic
+epic = "Epic"
+story = "Story"
+spike = "Spike"
+bug = "Bug"
 
-# BMad state -> this store's status. The files are the store: the words in a plan's `status` read as these states (none, draft, ready-for-dev -> backlog; blocked -> in-progress; in-review, built -> review).
+# BMad state -> this store's status; `query` reads it back the other way into tracker_status. The file's `status` is the build's and is never sent.
+# A ticket still to refine sits in "NOT READY (REFINEMENT)" and reads as backlog but is not ready: refine it first.
 [tickets.status]
-backlog = "backlog"
-in-progress = "in-progress"
-review = "review"
-done = "done"
-dropped = "dropped"
+backlog = "To Do"
+in-progress = "In Progress"
+review = "REVIEW"
+done = "Done"
+dropped = "Rejected"
