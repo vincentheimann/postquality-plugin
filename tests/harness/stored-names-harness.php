@@ -580,7 +580,7 @@ check('no user (cron, WP-CLI): the reload runs once on user 0 and holds no caps'
 old_site();
 $migrate();
 check('... and writes nothing: the option and meta writes are the migration\'s alone, no user 0 stored',
-    [array_slice($writes[0], 0, -1), $writes[1]] === [$GLOBALS['tw']['writes'], $GLOBALS['tw']['meta_writes']] && $no_user_0);
+    end($writes[0]) === 'postquality_db_version' && [array_slice($writes[0], 0, -1), $writes[1]] === [$GLOBALS['tw']['writes'], $GLOBALS['tw']['meta_writes']] && $no_user_0);
 
 /* ─── Row 2b (PQM-9): the table version follows an in-place update ───── */
 echo "Row 2b — PQM-9: maybe_upgrade() records the running version once per release, only after the names have moved\n";
@@ -601,6 +601,12 @@ old_site();
 $GLOBALS['wpdb']->fail_rename = true;
 PostQuality_Activator::maybe_upgrade();
 check('a failed table rename: the names flag stays unset and no dbDelta runs (no empty new table beside the old one)',
-    !isset($GLOBALS['tw']['options'][FLAG]) && $GLOBALS['wpdb']->ddl === [] && $version() === '3.9.0');
+    !isset($GLOBALS['tw']['options'][FLAG]) && $GLOBALS['wpdb']->ddl === [] && $version() === '3.9.0'
+    && !in_array('postquality_db_version', array_slice($GLOBALS['tw']['writes'], array_search('postquality_db_version', $GLOBALS['tw']['writes'], true) + 1), true));
+$GLOBALS['wpdb']->fail_rename = false;
+PostQuality_Activator::maybe_upgrade();
+check('the next request, rename now succeeding: the migration finishes, and only then dbDelta runs and the running version is written',
+    ($GLOBALS['tw']['options'][FLAG] ?? null) === 1 && $GLOBALS['wpdb']->ddl === ['wp_postquality_reviews'] && $version() === POSTQUALITY_VERSION
+    && array_slice($GLOBALS['tw']['writes'], -2) === [FLAG, 'postquality_db_version']);
 
 harness_exit();
