@@ -10,15 +10,15 @@ Release-please: x-release-please-end
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-See what would make each post stronger next, and keep your back-catalog sharp. AI reviews that leave the writing to you.
+See what would make each post stronger, and keep your back-catalog sharp. AI reviews that leave the writing to you.
 
 == Description ==
 
-PostQuality Content Review Manager gives each of your posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. The results stay in WP Admin, and you decide what changes in the post.
+PostQuality Content Review Manager gives each of your posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. The results are kept in WP Admin, and a review never changes your post.
 
 * Review: the top edits to make, then a score on four pillars (Structure, Readability, Engagement, Credibility) to follow the post over time.
 * Key Takeaways: the post's main points as a list, ready to insert into the post.
-* Dashboard: the posts to work on next, with your average score and its trend over time.
+* Dashboard: the posts to work on next, with the blog's average score and its trend over time.
 
 The reviews run in your own n8n workflow with your own Anthropic API key. The plugin generates the workflow for your site, and a setup guide walks you through connecting it.
 

@@ -8,7 +8,7 @@ _This file is the single source of truth for brand, copy, and tone decisions in 
 
 **Name:** PostQuality Content Review Manager (full name) — short form **PostQuality**, one word; see [Naming](#naming) for which surface uses which
 **Slug / text domain:** `postquality` (permanent once the WordPress.org listing is approved; ADR 0019)
-**Tagline (readme short description):** See what would make each post stronger next, and keep your back-catalog sharp. AI reviews that leave the writing to you.
+**Tagline (readme short description):** See what would make each post stronger, and keep your back-catalog sharp. AI reviews that leave the writing to you.
 **Category:** AI content review for WordPress posts
 **Target audience:** The person who writes the post comes first: the persona of [`docs/user-paths.md`](user-paths.md), a solo professional blogger in any niche. Editors and whoever runs the blog benefit because authors choose to use it.
 
@@ -21,7 +21,7 @@ _This file is the single source of truth for brand, copy, and tone decisions in 
 
 ## Value Proposition
 
-> A second reader for every post: see what would make it stronger, decide what changes, and keep your own voice.
+> A second reader for every post: see what would make it stronger and keep your own voice. A review never changes the post.
 
 Promotional wording and the KPI figures behind it: story 53 (needs refinement with the owner's real KPIs) writes them to `docs/messaging.md`, which then replaces this line as the canon for public surfaces. That file answers to the North Star too.
 
@@ -128,7 +128,7 @@ _Owner decision 2026-12-07 (story 154, [ADR 0019](adr/0019-plugin-renamed-after-
 | Page headings (`<h1>`, React app shells) | Screen name only, never the product | "Dashboard", not "Content Quality Dashboard" |
 | Slug, plugin folder, main file, text domain, Free zip root, release asset; the Pro build's root (Freemius's paid version slug) | `postquality`; `postquality-premium` | `postquality/postquality.php`, `postquality-<version>.zip`, `postquality-premium/postquality.php` |
 | Fallback slug, if the review team refuses `postquality` (owner, 2026-12-07): a second, mechanical pass | `postquality-content-review-manager` | — |
-| `readme.txt` short description | The tagline above, verbatim (120 chars, limit 150) | — |
+| `readme.txt` short description | The tagline above, verbatim (115 chars, limit 150) | — |
 | Code names: classes, functions, hooks, nonces, AJAX and admin-post actions, the option group, query args, constants, admin page slugs, script and style handles, JS globals (story 88, 2026-10-26; `tests/harness/prefix-harness.php` enumerates them) | `PostQuality_` / `postquality_` / `POSTQUALITY_` / `postquality-` / `postquality…` camel case | code-only: `PostQuality_Admin`, `postquality_fs()`, `POSTQUALITY_VERSION`, `admin.php?page=postquality-dashboard`, `postqualityAdmin` |
 | Stored names: options, user meta keys, capabilities, the cron hook and schedule, the `postquality_reviews` table, the `postquality_settings[…]` form fields (story 91, 2026-10-26; `tests/harness/prefix-harness.php` Row 10 enumerates them). A one-time upgrade, `PostQuality_Activator::migrate_stored_names()`, moves an existing site's data from the old `pqm_` names, which live only in that class's legacy map | `postquality_` | code-only: `postquality_settings`, `postquality_view_reviews`, `postquality_cron_review_posts` |
 | Kept as they are (owner, 2026-10-26): the `X-PQM-Token` header, the REST namespace `post-quality/v1`, the `WP_Error` codes in REST responses (`pqm_forbidden`, `pqm_feature_gated`…), CSS classes, DOM ids and `data-pqm-*`, element expandos (`el.pqmBusy`…), the per-site webhook path prefix `pqm-execute-`, the template's `__PQM_*__` placeholders and node ids, the `metadata.pqmInsert` block marker, file names | `pqm` / `PQM` | code-only |

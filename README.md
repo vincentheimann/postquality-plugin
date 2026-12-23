@@ -1,6 +1,6 @@
 # PostQuality Content Review Manager
 
-PostQuality Content Review Manager gives each of your WordPress posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time, and you decide what changes in the post. The results stay in WP Admin. The reviews run in your own n8n workflow with your own Anthropic API key, and a setup guide creates the workflow for you. Built for professional bloggers, in any niche.
+PostQuality Content Review Manager gives each of your WordPress posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. The results are kept in WP Admin, and a review never changes your post. The reviews run in your own n8n workflow with your own Anthropic API key, and a setup guide creates the workflow for you. Built for professional bloggers, in any niche.
 
 ## Free and Pro
 
