@@ -126,6 +126,18 @@ Contract details, by the workflow version that introduced them:
   read, so nothing was saved. Run the command again." (Rewrite: "so your post was not
   changed" in the first three, its delimiter message unchanged for an unreadable answer).
   Before v12 all four read "returned invalid JSON." (Rewrite: the delimiter message).
+- **Takeaways proposes, scores nothing (v12 revision 2, PQM-74).** Its prompt asks for a proposal the
+  author may use or leave, states no place or number of items the post must have (the blog's editorial
+  advice decides when it says so; otherwise 3 to 5 proposed items) and has a neutral example with no
+  figure. The reply is `block_found`, `current_items`, `notes`, `rewritten_items`; Parse Takeaways Result
+  needs a non-empty `rewritten_items` (else "no usable result", replacing v11's check of `block_found`
+  and the three checks below) and stores score 0 with an empty status. Before revision 2 a post scored
+  80 or 50 by a fixed format (block first, 3 to 5 items). The Audit's own takeaways step is unchanged.
+- **The prompts keep the author's voice (v12 revision 2, PQM-71).** No tone is sent when the blog set no
+  Editorial Standards; set ones reach Review, Takeaways, Rewrite and SEO in the system prompt under "THE
+  BLOG'S EDITORIAL ADVICE (follow where it fits the author's voice)", apart from the post, which only the
+  user message carries. Review and Rewrite say "Keep the author's own voice, and speak about the post, not
+  the writer."
 - **A call the workflow cannot run is refused in the answer (v12 revision 2, PQM-86).** The Webhook Trigger
   answers through Respond to Webhook nodes (response mode "Using Respond to Webhook node"). Parse Input marks
   `refused` a call with no `command`, a command no PostQuality template knows (`apply` since PQM-85) or no

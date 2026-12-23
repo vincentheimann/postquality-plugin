@@ -127,7 +127,7 @@ The 200 answer only says the workflow took the call. **The result comes later**,
 | `post_id` | integer | the payload's |
 | `command` | string | the payload's |
 | `overall_score` | integer | the result's score, `0` when none |
-| `status` | string | set by the command's Parse node: `ship`, `needs_revision` or `major_revision` for the scored commands (Takeaways and SEO: the first two only), `rewritten` for Rewrite, `''` for ping and errors |
+| `status` | string | set by the command's Parse node: `ship`, `needs_revision` or `major_revision` for the scored commands (SEO: the first two only; Takeaways too before revision 2), `rewritten` for Rewrite, `''` for Takeaways (a proposal with no score since revision 2, PQM-74: `overall_score` 0, `result` holds `block_found`, `current_items`, `notes`, `rewritten_items`), ping and errors |
 | `result` | object | the command's result (parsed JSON), `{}` for ping and errors |
 | `workflow_version` | integer | `12` |
 | `workflow_variant` | string | Free template only: `free` |

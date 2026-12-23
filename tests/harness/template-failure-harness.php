@@ -381,7 +381,9 @@ function reply_shapes(string $j, string $p): array {
 $tricky = "Show the rule in code: ```js\nconst rule = { max: 25 };\n``` then explain <thinking>...</thinking> in a sentence.";
 $review = json_decode($review_json, true);
 $review['top_edits'][0] = $tricky;
-$takeaways = ['block_found' => true, 'position_correct' => true, 'count' => 3, 'count_ok' => true, 'items_are_specific' => true,
+// PQM-74: Takeaways answers a proposal (no checks); the Audit prompt still asks for its own takeaways checks.
+$takeaways = ['block_found' => true, 'current_items' => ['An old item.'], 'notes' => ['The second item repeats the title.'], 'rewritten_items' => [$tricky, 'Two.', 'Three.']];
+$audit_takeaways = ['block_found' => true, 'position_correct' => true, 'count' => 3, 'count_ok' => true, 'items_are_specific' => true,
     'items_within_word_limit' => true, 'issues' => ['The second item repeats the title.'], 'rewritten_items' => [$tricky, 'Two.', 'Three.']];
 $sources = ['total_claims' => 2, 'sourced' => 1, 'unsourced_critical' => 1,
     'claims' => [['claim' => 'Most readers skim.', 'severity' => 'critical', 'issue' => 'No source.', 'suggestion' => $tricky]],
@@ -390,10 +392,10 @@ $seo = ['keyphrase_assessment' => 'ok', 'keyphrase_reason' => 'It leads the titl
     'metadesc_assessment' => 'weak', 'metadesc_reason' => $tricky, 'metadesc_changed' => true, 'proposed_metadesc' => 'A shorter description.', 'char_count' => 22];
 $reply_objects = [ // agent => [object, overall_score, status]
     'Review'    => [$review, 72, 'ship'],
-    'Takeaways' => [$takeaways, 80, 'ship'],
+    'Takeaways' => [$takeaways, 0, ''], // PQM-74: a proposal, no score and no status
     'Sources'   => [$sources, 55, 'needs_revision'],
     'SEO'       => [$seo, 55, 'needs_revision'],
-    'Audit'     => [['review' => $review, 'takeaways' => $takeaways, 'sources' => $sources, 'seo' => $seo], 72, 'ship'],
+    'Audit'     => [['review' => $review, 'takeaways' => $audit_takeaways, 'sources' => $sources, 'seo' => $seo], 72, 'ship'],
 ];
 foreach ($reply_objects as $agent => [$obj, $score, $status]) {
     $parse = $agents[$agent];
@@ -519,7 +521,8 @@ $lacking = [ // agent => [label => the bug 117 object without one field its scor
         'status ""' => ['status' => ''] + $review, 'status "major_revision_needed" (21 characters)' => ['status' => 'major_revision_needed'] + $review,
         'status "Ship"' => ['status' => 'Ship'] + $review, 'status "needs_minor_revision" (20 characters)' => ['status' => 'needs_minor_revision'] + $review,
         'status "needs_revision (<50)"' => ['status' => 'needs_revision (<50)'] + $review, 'status " "' => ['status' => ' '] + $review],
-    'Takeaways' => ['without count_ok' => $without($takeaways, 'count_ok'), 'block_found null' => ['block_found' => null] + $takeaways],
+    'Takeaways' => ['without rewritten_items' => $without($takeaways, 'rewritten_items'), 'rewritten_items []' => ['rewritten_items' => []] + $takeaways,
+        'rewritten_items of blanks and non-strings' => ['rewritten_items' => ['', '  ', null, 3]] + $takeaways], // PQM-74: the proposal is the result
     'Sources'   => ['without overall_verdict' => $without($sources, 'overall_verdict')],
     'SEO'       => ['without metadesc_assessment' => $without($seo, 'metadesc_assessment')],
     'Audit'     => ['review without overall_score' => ['review' => $without($review, 'overall_score')] + $audit,
@@ -536,12 +539,10 @@ $wrong_type = [ // agent => [label, the bug 117 object with one field the report
     'Audit'     => ['review.top_edits "x"', ['review' => ['top_edits' => 'x'] + $review] + $audit],
 ];
 $results = [ // replies that hold their results: [node, label, the object, the score sent, the status]
-    ['Parse Takeaways Result', 'no block found, the other three checks null', // v10's score 50: a null check is an answer
-        ['block_found' => false, 'position_correct' => null, 'count_ok' => null, 'items_are_specific' => null] + $takeaways, 50, 'needs_revision'],
-    ['Parse Takeaways Result', 'no block found, the other three checks absent', // v10's score 50: without a block they have no answer
-        array_diff_key(['block_found' => false] + $takeaways, array_flip(['position_correct', 'count_ok', 'items_are_specific'])), 50, 'needs_revision'],
-    ['Parse Takeaways Result', 'block_found "false", position_correct absent', // only block_found true needs the other three; v10's score 50
-        array_diff_key(['block_found' => 'false'] + $takeaways, ['position_correct' => true]), 50, 'needs_revision'],
+    // PQM-74: a post without a block, or a reply in the old checked shape, is a proposal: never marked down (score 0, no status)
+    ['Parse Takeaways Result', 'no block found', ['block_found' => false, 'current_items' => [], 'notes' => []] + $takeaways, 0, ''],
+    ['Parse Takeaways Result', 'block_found null, no notes', ['block_found' => null] + $without($takeaways, 'notes'), 0, ''],
+    ['Parse Takeaways Result', 'the old checked shape, every check failed', ['position_correct' => false, 'count_ok' => false, 'items_are_specific' => false] + $audit_takeaways, 0, ''],
     ['Parse Review Result', 'overall_score 72.5', ['overall_score' => 72.5] + $review, 73, 'ship'], // the site takes only a whole number
     ['Parse Review Result', 'overall_score "72"', ['overall_score' => '72'] + $review, 72, 'ship'],
     ['Parse Audit Result', 'review.overall_score 72.5', ['review' => ['overall_score' => 72.5] + $review] + $audit, 73, 'ship'],
@@ -565,13 +566,19 @@ foreach ($variants as $variant => $t) {
                 && notification($t, $item, $saved) === ['if' => $hook, 'url' => $hook, 'text' => '❌ ' . $want]);
         }
     }
-    $no_rewrite = $without($takeaways, 'rewritten_items');
-    $item = run_code('Parse Takeaways Result', text_reply($json_text($no_rewrite)), parse_refs(parsed_input('takeaways', ['notification_url' => $hook], $nodes), 'Parse Takeaways Result'), $nodes, true);
+    $no_block = ['block_found' => false, 'current_items' => [], 'notes' => [], 'rewritten_items' => ['One.', 'Two.']];
+    $item = run_code('Parse Takeaways Result', text_reply($json_text($no_block)), parse_refs(parsed_input('takeaways', ['notification_url' => $hook], $nodes), 'Parse Takeaways Result'), $nodes, true);
     $body = $item === null ? null : post_body($item, $nodes);
-    check('Parse Takeaways Result, without rewritten_items: a result, score 80 from its checks, no rewrite listed, notified',
-        $item !== null && $item['error'] === false && $body['overall_score'] === 80 && $body['status'] === 'ship' && $body['result'] === $no_rewrite
-        && $body['error_message'] === '' && str_ends_with($item['chat_message'], '✏️ **Suggested rewrite:**')
+    check('PQM-74, Parse Takeaways Result, no block in the post: the proposal leads the report, no check table, score 0, no status, notified',
+        $item !== null && $item['error'] === false && $body['overall_score'] === 0 && $body['status'] === '' && $body['result'] === $no_block
+        && str_contains($item['chat_message'], "✏️ **Proposed takeaways:**\n1. One.\n2. Two.") && !str_contains($item['chat_message'], '❌')
+        && !str_contains($item['chat_message'], '| Check |') && str_contains($item['chat_message'], 'insert the proposal if you want one')
         && notification($t, $item, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $item['chat_message']]);
+    $tk = built_prompt('Build Takeaways Body', 'takeaways', '', $nodes)[0];
+    check("PQM-74 ($variant): the Takeaways prompt states no place or count the post must have, and its example has no figure",
+        stripos($tk, 'Must exist') === false && stripos($tk, 'very first element') === false && stripos($tk, 'Must contain') === false
+        && str_contains($tk, "follow the blog's editorial advice when it says so") && preg_match('/FEW-SHOT EXAMPLES:\n[^\n]*\n[^\n]*/', $tk, $ex) === 1 && !preg_match('/\d/', $ex[0])
+        && str_contains($tk, 'not at fault'));
     foreach ($results as [$parse, $label, $obj, $score, $status]) {
         if (!isset($nodes[$parse])) {
             continue; // Audit: Pro only
@@ -614,7 +621,7 @@ function built_prompt(string $build, string $command, string $voice, array $node
 foreach ($variants as $variant => $t) {
     echo "Prompts: voice and advice ($variant template)\n";
     $tn     = array_column($t['nodes'], null, 'name');
-    $builds = array_filter(['Build Review Body' => 'review', 'Build Rewrite Body' => 'rewrite', 'Build SEO Body' => 'seo'], static fn($n) => isset($tn[$n]), ARRAY_FILTER_USE_KEY);
+    $builds = array_filter(['Build Review Body' => 'review', 'Build Takeaways Body' => 'takeaways', 'Build Rewrite Body' => 'rewrite', 'Build SEO Body' => 'seo'], static fn($n) => isset($tn[$n]), ARRAY_FILTER_USE_KEY);
     $codes  = implode("\n", array_map(static fn($n) => $n['parameters']['jsCode'] ?? '', $t['nodes']));
     check("$variant: no prompt carries the old fallback tone, calls the standards rules, or asks for an expert tone (AC 1, 2, 3)",
         stripos($codes, 'Professional yet accessible') === false && stripos($codes, 'Active voice preferred') === false
