@@ -110,4 +110,14 @@ foreach (['docs/policies/privacy.md' => $policy, 'postquality/readme.txt' => $re
     check("$file holds no such sentence", $bad === []);
 }
 
+/* ─── A draft: the policy says no notification goes, and the builder blanks it ── */
+echo "\nA draft's payload carries no notification address\n";
+$builder = (string) file_get_contents($root . '/postquality/includes/pqm-functions.php');
+check("the builder blanks notification_url for a draft's post status",
+    (bool) preg_match("/'draft' === \\\$post->post_status \\? '' : \\\$settings\\['notification_url'\\]/", $builder)
+    && str_contains($builder, "'notification_url'  => \$notification_url,"));
+check('the policy says a draft can be reviewed and no report goes to the notification address',
+    str_contains($policy, 'Review on a draft') && str_contains($policy, 'no report about it goes to your notification address'));
+check('readme.txt says a draft is sent the same way, with no notification', str_contains($readme, 'A Review on a draft sends that draft the same way, with no notification.'));
+
 harness_exit();
