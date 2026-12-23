@@ -262,6 +262,12 @@ check('Rewrite Parsed? on error: true → false', run_expr($cond['leftValue'], $
 check('false output → Format Rewrite Confirmation', if_target('Rewrite Parsed?', 1) === 'Format Rewrite Confirmation');
 $out = run_code('Format Rewrite Confirmation', $failed, ['Parse Rewrite Response' => $failed]);
 check('Format Rewrite Confirmation keeps it a failure', $out['error'] === true && post_body($out)['error_message'] === 'Rewrite Agent: could not find CONTENT_HTML delimiter.');
+// PQM-65: a cut-off rewrite never reaches Update WP Post, even when both CONTENT_HTML delimiters made it into the text.
+$cut_rw = run_code('Parse Rewrite Response', ['content' => [['type' => 'text', 'text' => "<<<CONTENT_HTML>>>\n<p>Whole.</p>\n<<<END_CONTENT_HTML>>>\n\n<<<EXCERPT>>>\nOne sen"]], 'stop_reason' => 'max_tokens'], parse_refs($rw_base, 'Parse Rewrite Response'));
+check('Rewrite cut off after its HTML: the cut-off message, Rewrite Parsed? → false, no rewritten_html',
+    $cut_rw['error'] === true && $cut_rw['message'] === msg_cut('Rewrite') && run_expr($cond['leftValue'], $cut_rw) === false && !array_key_exists('rewritten_html', $cut_rw));
+$out = run_code('Format Rewrite Confirmation', $cut_rw, ['Parse Rewrite Response' => $cut_rw]);
+check('Format Rewrite Confirmation sends the cut-off message on', $out['error'] === true && post_body($out)['error_message'] === msg_cut('Rewrite'));
 
 $good_rw = ['content' => [['type' => 'text', 'text' => "<<<CONTENT_HTML>>><p>New body.</p><<<END_CONTENT_HTML>>>\n<<<EXCERPT>>>New excerpt.<<<END_EXCERPT>>>"]]];
 $parsed  = run_code('Parse Rewrite Response', $good_rw, parse_refs($rw_base, 'Parse Rewrite Response'));
@@ -378,6 +384,10 @@ foreach ($reply_objects as $agent => [$obj, $score, $status]) {
     $item = run_code($parse, text_reply("```json\n$p\n```\n<thinking>One more {thought}.</thinking>"), parse_refs($base, $parse));
     check("$parse, fenced, then a passage holding a brace: the unreadable-answer message",
         $item['error'] === true && $item['message'] === msg_unreadable($agent) && post_body($item)['error_message'] === $item['message']);
+    // PQM-65: the stop reason is read before the parse, so a cut-off answer whose text still parses is never stored.
+    $item = run_code($parse, text_reply($j) + ['stop_reason' => 'max_tokens'], parse_refs($base, $parse));
+    check("$parse, a whole object but max_tokens: the cut-off message, no score",
+        $item['error'] === true && $item['message'] === msg_cut($agent) && post_body($item)['overall_score'] === 0 && post_body($item)['result'] === []);
 }
 
 /* ─── Bug 97: the notification branch reads the item at Result Ready, not WordPress's reply ── */
