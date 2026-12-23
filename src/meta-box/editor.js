@@ -11,8 +11,14 @@ import { dispatch, select, useSelect } from '@wordpress/data';
 
 const EDITOR_STORE = 'core/editor';
 
-/** The statuses a Review run accepts (POST /trigger-review answers 404 for any other). */
-export const REVIEWABLE = [ 'publish', 'pending' ];
+/** The statuses a Review run accepts (POST /trigger-review answers 404 for any other; a draft runs Review only, PQM-46). */
+export const REVIEWABLE = [ 'draft', 'publish', 'pending' ];
+
+/** The statuses Post Reviews lists: only these have a full review to open (a draft has none). */
+export const LISTED = [ 'publish', 'pending' ];
+
+/** A post never saved: the block editor's "Save and review" saves it as a draft first. */
+export const NEW_POST = 'auto-draft';
 
 /**
  * The block editor's saved status and unsaved-changes flag, kept live; null
@@ -39,8 +45,9 @@ export function useBlockEditor( isBlockEditor ) {
 
 /**
  * Block editor: save the post, then say whether a review may run — the
- * save went through, nothing is left unsaved and the post is still
- * published or pending. `savePost()` keeps the post's status, resolves once
+ * save went through, nothing is left unsaved and the post is a draft,
+ * published or pending (a new post is saved as a draft by the save).
+ * `savePost()` keeps the post's status, resolves once
  * the post and the meta boxes are saved, never rejects and does nothing
  * while another save runs; a failed save leaves the editor's own message.
  *
@@ -57,12 +64,17 @@ export async function saveBlockEditor() {
 }
 
 /**
- * Block editor: whether the post has unsaved changes right now.
+ * Block editor: whether the post must be saved before a run, because it
+ * has unsaved changes or was never saved (a new post).
  *
- * @return {boolean} Unsaved changes.
+ * @return {boolean} A save is due.
  */
-export function blockEditorDirty() {
-	return select( EDITOR_STORE ).isEditedPostDirty();
+export function blockEditorNeedsSave() {
+	const editor = select( EDITOR_STORE );
+	return (
+		editor.isEditedPostDirty() ||
+		editor.getCurrentPostAttribute( 'status' ) === NEW_POST
+	);
 }
 
 /**
