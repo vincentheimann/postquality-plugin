@@ -20,17 +20,23 @@ PostQuality Content Review Manager gives each of your posts a second reader: an 
 * Key Takeaways: the post's main points as a list, ready to insert into the post.
 * Dashboard: the posts to work on next, with your average score and its trend over time.
 
-The reviews run in your own n8n workflow with your own AI provider key. The plugin generates the workflow for your site, and a setup guide walks you through connecting it.
+The reviews run in your own n8n workflow with your own Anthropic API key. The plugin generates the workflow for your site, and a setup guide walks you through connecting it.
 
 == Installation ==
 
-You need your own n8n instance that can reach your site, and an Anthropic API key.
+You need your own n8n instance and an Anthropic API key. Your site and n8n must reach each other: an n8n on another network cannot call back a local or password-protected site.
 
 1. Install and activate the plugin.
-2. Open PostQuality → n8n Workflow and click Set up the workflow. The setup guide asks for your n8n address and an n8n API key (create one for this site alone, with an expiration date and with the scopes the setup guide lists), then for your Anthropic API key, once. It checks the key with Anthropic and passes it into an n8n credential without storing it, and creates the workflow and its credentials in n8n; then you run your first review from the guide. To set it up by hand instead, if your n8n's public API is off or out of reach or you prefer not to hand over a key, choose Set up by hand instead: the Set up by hand section of the same page walks you through importing the workflow, creating its credentials and publishing it, then takes the workflow's production webhook URL.
+2. Open PostQuality → n8n Workflow and click Set up n8n. The setup guide asks for your n8n address and an n8n API key (create one for this site alone, with an expiration date), then for your Anthropic API key, once. It checks that key with Anthropic, passes it into an n8n credential without storing it, and creates the workflow and its credentials in n8n. Then you run your first review from the guide.
 3. After the first review, the guide offers your Blog Profile and Editorial Standards. Change them any time under PostQuality → Settings.
 
+Is your n8n's public API off or out of reach, or do you prefer not to hand over an n8n key? In step 2, choose Set up by hand instead on the same page: it walks you through importing the workflow, creating its credentials, publishing it and pasting its production webhook URL.
+
 == Frequently Asked Questions ==
+
+= Do I need n8n? =
+
+Yes. n8n is the automation tool that runs the reviews: the plugin sends the post to your n8n workflow, which asks Anthropic and writes the result back. No n8n yet? See [n8n's hosting guide](https://docs.n8n.io/hosting/).
 
 = What does it cost me in AI calls? =
 
@@ -40,15 +46,15 @@ To cap what you spend, set a spend limit in your Anthropic account: the plugin's
 
 = Does it work on a multisite network? =
 
-No. The plugin is single-site only: multisite networks are not supported.
+No. Multisite networks are not supported.
 
 = What does Free include, and what does Pro add? =
 
-Free includes Review and Key Takeaways, the Dashboard, Post Reviews and Insert into Post. Pro adds the Rewrite, Sources, SEO and Audit agents, per-agent model, effort and instructions, Automated Reviews on a schedule and the Roles tab. See the [plans and prices](https://postquality.com/pricing/).
+Free includes Review and Key Takeaways, the Dashboard, Post Reviews and Insert into Post. Pro adds the Rewrite, Sources, SEO and Audit agents, per-agent model, effort and instructions, Automated Reviews on a schedule and the Roles tab. Rewrite replaces the post's text and excerpt and sets the post to Pending Review: a published post goes offline until you have read it and publish it again. See the [plans and prices](https://postquality.com/pricing/).
 
 = Where is the source code? =
 
-The admin app ships built, in `admin/build/`. Its source and the build steps are in the [GitHub repository](https://github.com/vincentheimann/post-quality-manager).
+The admin app ships built, in `admin/build/`. Its source and the build steps are in the [GitHub repository](https://github.com/vincentheimann/postquality-plugin).
 
 == External services ==
 

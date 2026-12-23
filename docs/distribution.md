@@ -50,7 +50,7 @@ Account and submission:
 |---|---|
 | Description | README.md "Why this exists" and "Features", to be rewritten for site owners by story 60 (the copywriting skill; handed over from story 41's copy sweep 2026-10-24, which checked the wording rules only); demo and cost FAQ from story 49 |
 | Installation | README.md installation steps; the n8n Workflow page's ordered steps (story 40) |
-| FAQ | README requirements (your own n8n, an AI provider key), single-site only, what Free includes, what the AI calls cost (story 49) |
+| FAQ | Whether n8n is needed and what it does (PQM-13), README requirements (your own n8n, an Anthropic API key), single-site only, what Free includes, what the AI calls cost (story 49) |
 | External services | story 46's draft, shortened by story 95 (2026-10-29), which ships it: the user's own n8n instance and its API, Anthropic (the AI provider the workflow calls, and the plugin's one-time key check during setup), the notification address the user sets (what the workflow posts there), Freemius opt-in and license check; what is sent, when, the terms and privacy links. The same facts go to WordPress's privacy policy guide (`PostQuality_Admin::privacy_policy_content()`) |
 | Screenshots | `assets/screenshot-1.png`, `-2.png`, `-3.png` (story 41, 2026-10-24: the postquality.com captures), one caption each in the readme's order |
 | Changelog | the current release only, in one or two lines, with a link to GitHub Releases, and no Upgrade Notice (audit D8; story 95 wrote `= 4.0.0 =`, "First release on WordPress.org"). The full notes stay in docs/release-notes/<version>.md and the release-please CHANGELOG (story 15); the entry for each later release is story 150's (owner, 2026-12-08, story 96's Decision 7) |
