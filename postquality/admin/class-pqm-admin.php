@@ -1042,6 +1042,7 @@ class PostQuality_Admin
                                    aria-label="<?php esc_attr_e('Custom Claude model ID', 'postquality'); ?>" />
                             <p class="description"><?php esc_html_e('The Claude model every agent uses unless it sets its own below. Prices are per million tokens (input / output). For a custom model ID that is not in the list, temperature and effort are not sent — the model runs with its own defaults.', 'postquality'); ?></p>
                             <p class="description"><?php esc_html_e('Claude Fable 5.2 costs more than the other models and can take longer to answer.', 'postquality'); ?></p>
+                            <p class="description"><?php esc_html_e('Claude Fable 5.2 and Claude Opus 5.6 need 30-day data retention on your Anthropic account. A standard account has it; an account with zero data retention may be refused.', 'postquality'); ?></p>
                         </td>
                     </tr>
                 </table>
