@@ -594,18 +594,21 @@ class PostQuality_DB {
      * status, independent of any active filter — the numbers behind the
      * Post Reviews chips and the Dashboard tiles.
      *
+     * @param int $author PQM-69: count this user's posts only; 0 = every author.
      * @return array { all: int, ship: int, needs_revision: int, major_revision: int, error: int, none: int }
      */
-    public static function count_posts_by_status(): array {
+    public static function count_posts_by_status( int $author = 0 ): array {
         global $wpdb;
 
         $latest_subquery = self::latest_review_subquery();
+        // PQM-69: one author's posts only (a prepared clause), for a viewer who may not see the others'. 0 = every author.
+        $author_sql = $author > 0 ? $wpdb->prepare( ' AND p.post_author = %d', $author ) : '';
 
         $sql = "
             SELECT lr.status AS status, COUNT(DISTINCT p.ID) AS cnt
             FROM {$wpdb->posts} p
             LEFT JOIN ( {$latest_subquery} ) lr ON p.ID = lr.post_id
-            WHERE p.post_status IN ('publish', 'pending') AND p.post_type = 'post'
+            WHERE p.post_status IN ('publish', 'pending') AND p.post_type = 'post'{$author_sql}
             GROUP BY lr.status
         ";
 

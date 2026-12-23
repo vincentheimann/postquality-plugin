@@ -276,7 +276,9 @@ class PostQuality_REST_API {
      * read that post's content (bug 153): the stored rows quote it.
      */
     public static function check_read_reviews( WP_REST_Request $request ): bool {
-        return self::check_view_reviews() && self::can_read_content( (int) $request->get_param( 'post_id' ) );
+        $post_id = (int) $request->get_param( 'post_id' );
+
+        return self::check_view_reviews() && self::may_see_scores_of( $post_id ) && self::can_read_content( $post_id );
     }
 
     /**
@@ -289,6 +291,31 @@ class PostQuality_REST_API {
      */
     public static function check_delete_reviews( WP_REST_Request $request ): bool {
         return self::check_view_reviews() && current_user_can( 'edit_post', (int) $request->get_param( 'post_id' ) );
+    }
+
+    /**
+     * PQM-69: whether the current user may see scores and reviews of every
+     * author's posts: WordPress's own right for other people's posts, never a
+     * role name, so a custom role follows the same rule. Without it the
+     * viewer sees their own posts only.
+     */
+    private static function sees_every_author(): bool {
+        return current_user_can( 'edit_others_posts' );
+    }
+
+    /**
+     * PQM-69: may the current user see this post's scores and reviews? A
+     * viewer of every author's posts: yes. Any other viewer: only a post they
+     * wrote. A post that does not exist answers like a post of someone else,
+     * so a refusal never confirms that the post is there.
+     */
+    private static function may_see_scores_of( int $post_id ): bool {
+        if ( self::sees_every_author() ) {
+            return true;
+        }
+        $post = get_post( $post_id );
+
+        return $post && get_current_user_id() > 0 && (int) $post->post_author === get_current_user_id();
     }
 
     /**
@@ -490,7 +517,8 @@ class PostQuality_REST_API {
             'no_found_rows'  => true,
         ] );
 
-        if ( ! $query->have_posts() ) {
+        // PQM-69: a viewer who may not see other authors' posts gets the same answer for another author's post as for a slug that does not exist.
+        if ( ! $query->have_posts() || ! self::may_see_scores_of( (int) $query->posts[0]->ID ) ) {
             return new WP_Error(
                 'pqm_not_found',
                 sprintf(
@@ -1277,7 +1305,10 @@ class PostQuality_REST_API {
         // server. It replaces any `author` the request sends, so
         // `mine=1&author=7` lists the viewer's posts, never user 7's.
         $mine = rest_sanitize_boolean( $request->get_param( 'mine' ) );
-        if ( $mine ) {
+        // PQM-69: a viewer who may not see other authors' posts gets their own only, whatever
+        // `author` or `mine` the request sends: chosen here on the server, in the query.
+        $own_only = ! self::sees_every_author();
+        if ( $mine || $own_only ) {
             $author_id = get_current_user_id();
         }
 
@@ -1300,7 +1331,7 @@ class PostQuality_REST_API {
             'reviewed'       => rest_sanitize_boolean( $request->get_param( 'reviewed' ) ),
         ];
 
-        if ( $mine && $author_id <= 0 ) {
+        if ( ( $mine || $own_only ) && $author_id <= 0 ) {
             // PQM-30: no signed-in user has no own posts; author 0 would mean every author.
             $result = [ 'items' => [], 'total' => 0, 'pages' => 0 ];
         } elseif ( '' === $search && ! $editable ) {
@@ -1412,7 +1443,8 @@ class PostQuality_REST_API {
             'pages'  => (int) $result['pages'],
             // Facet counts over all listable posts, independent of the active
             // filters, so a chip's number equals a Dashboard tile's.
-            'counts' => PostQuality_DB::count_posts_by_status(),
+            // PQM-69: for a viewer of their own posts only, the counts are theirs.
+            'counts' => PostQuality_DB::count_posts_by_status( $own_only ? $author_id : 0 ),
             'viewer' => [
                 'can_trigger'         => $can_trigger,
                 // Quota is meaningless for a user who cannot trigger at
@@ -1427,6 +1459,8 @@ class PostQuality_REST_API {
                 // buttons — the same two flags as GET /dashboard.
                 'connected'           => ! empty( $settings['n8n_webhook_url'] ),
                 'can_manage_settings' => current_user_can( 'postquality_manage_settings' ),
+                // PQM-69: false = the viewer sees their own posts only (no author name or filter on the page).
+                'can_see_others'      => ! $own_only,
             ],
             'yoast_active' => $yoast_active,
         ], 200 );

@@ -1285,6 +1285,31 @@ test( 'author line (story 176): the name sits under the title, outside the link;
 	expect( titles() ).toEqual( [ 'With author', 'Author gone' ] );
 } );
 
+test( 'a viewer of their own posts only (PQM-69): no author name, no author button, no author filter chip, even from a stale address', async () => {
+	await open( `${ PAGE }&author=7`, {
+		viewer: { ...VIEWER, can_see_others: false },
+		items: [ item( 3, 'My post', { author: 'Jane Doe', author_id: 7 } ) ],
+	} );
+
+	expect( titles() ).toEqual( [ 'My post' ] );
+	expect( document.querySelector( '.pqm-cell-author' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-author-filter' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-filter-author' ) ).toBeNull();
+	expect( document.body.textContent ).not.toContain( 'Jane Doe' );
+} );
+
+test( "a viewer of every author's posts keeps the author line and button (PQM-69)", async () => {
+	await open( PAGE, {
+		viewer: { ...VIEWER, can_see_others: true },
+		items: [ item( 3, 'By Jane', { author: 'Jane Doe', author_id: 7 } ) ],
+	} );
+
+	expect( document.querySelector( '.pqm-cell-author' ).textContent ).toBe(
+		'Jane Doe'
+	);
+	expect( document.querySelector( '.pqm-author-filter' ) ).not.toBeNull();
+} );
+
 test( 'author filter (PQM-47): the name is a button, it sends author, writes the address, labels the filter and clears', async () => {
 	await open( PAGE, {
 		items: [

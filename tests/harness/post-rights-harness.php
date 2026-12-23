@@ -428,8 +428,13 @@ as_user(11);
 [$status, $code] = reviews($ID['P2']);
 check('[fix] A asks the reviews of P2 (another author\'s pending post) → 403 rest_forbidden, no row read', $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
 
+/* PQM-69: an Author reads the reviews of their own posts only; the full matrix is own-posts-harness.php. */
+as_user(11);
+[$status, $code] = reviews($ID['P1']);
+check('[PQM-69] A asks the reviews of P1 (another author\'s published post) → 403 rest_forbidden, no row read', $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
+
 echo "Reviews the user can read\n";
-foreach ([[11, 'P1'], [11, 'A1'], [11, 'A2'], [13, 'P2'], [14, 'P2'], [13, 'A1'], [14, 'PG']] as [$u, $p]) {
+foreach ([[11, 'A1'], [11, 'A2'], [13, 'P2'], [14, 'P2'], [13, 'A1'], [14, 'PG']] as [$u, $p]) {
     as_user($u);
     [$status, $rows] = reviews($ID[$p]);
     check("[kept] {$who[$u]} asks the reviews of $p → 200 with the rows", $status === 200 && is_array($rows) && count($rows) === 1 && $rows[0]['post_id'] === (string) $ID[$p]);
@@ -471,7 +476,7 @@ foreach ([13, 14, 12] as $u) {
 echo "Protected content\n";
 as_user(11);
 [$status, $code] = score('p3');
-check('[fix] A asks /post-score for P3 → 403 pqm_forbidden, no content, no excerpt', $status === 403 && $code === 'pqm_forbidden');
+check('[fix] A asks /post-score for P3 → 404 pqm_not_found (PQM-69: the same answer as for a slug that does not exist), no content, no excerpt', $status === 404 && $code === 'pqm_not_found');
 
 echo "Protected content, editors\n";
 foreach ([13, 14, 12] as $u) {
@@ -484,9 +489,10 @@ foreach ([13, 14, 12] as $u) {
 echo "/post-score, other posts\n";
 as_user(11);
 [$status, $data] = score('p1');
-check('[kept] A asks /post-score for P1 → 200 with the content', $status === 200 && ($data['content'] ?? '') === 'The body of P1.');
+$code = $data;
+check('[PQM-69] A asks /post-score for P1 (another author\'s published post) → 404 pqm_not_found', $status === 404 && $code === 'pqm_not_found');
 [$status, $code] = score('p2');
-check('[kept] A asks /post-score for P2 → 403 pqm_forbidden', $status === 403 && $code === 'pqm_forbidden');
+check('[PQM-69] A asks /post-score for P2 → 404 pqm_not_found', $status === 404 && $code === 'pqm_not_found');
 foreach ([[11, 'A1'], [11, 'A2'], [13, 'P1'], [13, 'P2']] as [$u, $p]) {
     as_user($u);
     [$status, $data] = score(strtolower($p));
