@@ -501,6 +501,22 @@ check('uninstall() queries users for the capabilities of both prefixes',
     array_filter($GLOBALS['tw']['users_queries'], static fn($q) => array_intersect(array_map('new_name', OLD_CAPS), $q['capability__in'] ?? []) !== []
         && array_intersect(OLD_CAPS, $q['capability__in'] ?? []) !== []) !== []);
 
+/* PQM-56 / PQM-48: the Post Reviews view choices sit in WordPress's per-user preferences (user meta wp_persisted_preferences, one array of scopes).
+   Deletion removes this plugin's scope from every user and leaves the other scopes, and the users without it, untouched. */
+old_site();
+PostQuality_Activator::maybe_upgrade();
+$prefs_key = 'wp_persisted_preferences';
+$core_scope = ['core/edit-post' => ['fullscreenMode' => false], 'other-plugin/screen' => ['a' => 1]];
+$GLOBALS['tw']['user_meta'][7][$prefs_key] = $core_scope + ['postquality/post-reviews' => ['perPage' => 100, 'hiddenColumns' => ['score']], '_modified' => '2026-12-23T10:00:00.000Z'];
+$GLOBALS['tw']['user_meta'][9][$prefs_key] = ['postquality/post-reviews' => ['perPage' => 50], '_modified' => '2026-12-23T10:00:00.000Z']; // only our scope
+$GLOBALS['tw']['user_meta'][11] = ['nickname' => 'eleven', $prefs_key => $core_scope]; // never touched ours
+PostQuality_Activator::uninstall();
+check('PQM-56: deletion removes the postquality/post-reviews scope from every user\'s persisted_preferences, the other scopes stay as they were',
+    $GLOBALS['tw']['user_meta'][7][$prefs_key] === $core_scope + ['_modified' => '2026-12-23T10:00:00.000Z']);
+check('PQM-56: a copy that held only our scope (and the modified stamp) is deleted, not left empty', !array_key_exists($prefs_key, $GLOBALS['tw']['user_meta'][9] ?? []));
+check('PQM-56: a user who never stored our scope keeps the meta byte for byte', $GLOBALS['tw']['user_meta'][11][$prefs_key] === $core_scope);
+check('PQM-56: nothing else of the plugin is left either' . describe($l = any_leftovers()), $l === []);
+
 /* A site that never ran the migration (deactivated on 3.9.0, updated, deleted: init has fired, maybe_upgrade() never ran): uninstall()
    moves the names first, so the revoke (bug 73) finds the setup map under its new name and the Application Password it names. */
 class WP_Application_Passwords {

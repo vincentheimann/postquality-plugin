@@ -52,6 +52,14 @@
  * Story 176: a sortable "Updated" column (`modified_display`, the later of
  * last edit and publication; `orderby=modified`) and the author's name in a
  * muted line under the title.
+ *
+ * PQM-56: a "Posts per page" select (20, 50, 100) in the bottom navigation,
+ * remembered for the user in WordPress's preferences store
+ * (post-reviews/view-prefs.js); the page address does not carry it.
+ *
+ * PQM-48: a "Columns" menu switches the optional columns off and on, and one
+ * new optional column, Published, is off by default; the choice is remembered
+ * the same way. A hidden column is not rendered, header and cells.
  */
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -74,13 +82,14 @@ import StatusBadge from './kit/status-badge';
 import Toasts from './kit/toasts';
 import useSingleRun from './kit/use-single-run';
 import BulkBar from './post-reviews/bulk-bar';
+import ColumnsMenu from './post-reviews/columns-menu';
 import DetailPanel from './post-reviews/detail-panel';
 import FilterBar from './post-reviews/filter-bar';
 import Pagination from './post-reviews/pagination';
 import SortableHeader from './post-reviews/sortable-header';
+import useViewPrefs, { OPTIONAL_COLUMNS } from './post-reviews/view-prefs';
 import './post-reviews/style.css';
 
-const PER_PAGE = 20;
 // No `processing`: placeholders never form a post's latest status (5.4), so that filter would be empty.
 // `error`: a failed run's own chip (bug 141).
 const STATUSES = [
@@ -90,7 +99,14 @@ const STATUSES = [
 	'error',
 	STATUS_NONE,
 ];
-const ORDERBYS = [ 'title', 'score', 'status', 'reviewed_at', 'modified' ];
+const ORDERBYS = [
+	'title',
+	'score',
+	'status',
+	'reviewed_at',
+	'modified',
+	'date', // PQM-48: the Published column
+];
 
 /** URL ⇄ state defaults; a param at its default is dropped from the URL. */
 const DEFAULT_QUERY = {
@@ -191,13 +207,14 @@ function writeQueryToUrl( query ) {
 /**
  * The REST path for a query — also the identity the polling hook keys on.
  *
- * @param {Object} query Table query state.
+ * @param {Object} query   Table query state.
+ * @param {number} perPage The page size (20, 50 or 100).
  * @return {string} GET /posts path with the query's params.
  */
-function restPath( query ) {
+function restPath( query, perPage ) {
 	const { paged, ...rest } = activeParams( query );
 	return addQueryArgs( POSTS_PATH, {
-		per_page: PER_PAGE,
+		per_page: perPage,
 		page: paged || 1,
 		...rest,
 		...( query.post ? { post_id: query.post } : {} ),
@@ -260,6 +277,16 @@ function YoastBadges( { yoast } ) {
 	);
 }
 
+/** A missing date: a dash for the eye, "No date" for a screen reader. */
+function NoDate() {
+	return (
+		<>
+			<span aria-hidden="true">—</span>
+			<VisuallyHidden>{ __( 'No date', 'postquality' ) }</VisuallyHidden>
+		</>
+	);
+}
+
 function PostRow( {
 	item,
 	isOpen,
@@ -268,7 +295,7 @@ function PostRow( {
 	canSelect,
 	isSelected,
 	onSelect,
-	yoastActive,
+	visible,
 	onAuthor,
 } ) {
 	const detailId = `pqm-detail-${ item.post_id }`;
@@ -339,41 +366,49 @@ function PostRow( {
 					</span>
 				) }
 			</td>
-			<td className="pqm-cell-score">
-				<ScoreBadge score={ item.latest_score } />
-			</td>
-			{ yoastActive && (
+			{ visible.has( 'score' ) && (
+				<td className="pqm-cell-score">
+					<ScoreBadge score={ item.latest_score } />
+				</td>
+			) }
+			{ visible.has( 'yoast' ) && (
 				<td className="pqm-cell-yoast">
 					<YoastBadges yoast={ item.yoast } />
 				</td>
 			) }
-			<td className="pqm-cell-status">
-				{ /* A running review shows Processing; the stored latest_*
-				     (and so score, order and membership) stay its last result. */ }
-				<StatusBadge
-					status={
-						inFlight( item ) ? 'processing' : item.latest_status
-					}
-				/>
-			</td>
-			<td className="pqm-cell-progress">
-				<ProgressPills commands={ item.commands || [] } />
-			</td>
-			<td className="pqm-cell-updated">
-				{ item.modified_display || (
-					<>
-						<span aria-hidden="true">—</span>
-						<VisuallyHidden>
-							{ __( 'No date', 'postquality' ) }
-						</VisuallyHidden>
-					</>
-				) }
-			</td>
-			<td className="pqm-cell-date">
-				{ item.latest_reviewed_display || (
-					<em>{ __( 'Never', 'postquality' ) }</em>
-				) }
-			</td>
+			{ visible.has( 'status' ) && (
+				<td className="pqm-cell-status">
+					{ /* A running review shows Processing; the stored latest_*
+					     (and so score, order and membership) stay its last result. */ }
+					<StatusBadge
+						status={
+							inFlight( item ) ? 'processing' : item.latest_status
+						}
+					/>
+				</td>
+			) }
+			{ visible.has( 'progress' ) && (
+				<td className="pqm-cell-progress">
+					<ProgressPills commands={ item.commands || [] } />
+				</td>
+			) }
+			{ visible.has( 'updated' ) && (
+				<td className="pqm-cell-updated">
+					{ item.modified_display || <NoDate /> }
+				</td>
+			) }
+			{ visible.has( 'published' ) && (
+				<td className="pqm-cell-published">
+					{ item.published_display || <NoDate /> }
+				</td>
+			) }
+			{ visible.has( 'reviewed' ) && (
+				<td className="pqm-cell-date">
+					{ item.latest_reviewed_display || (
+						<em>{ __( 'Never', 'postquality' ) }</em>
+					) }
+				</td>
+			) }
 			<td className="pqm-cell-actions">
 				{ /* Closed + actively awaited: wait for the result (mockup);
 				     an open panel can always be hidden again. The toggle
@@ -400,6 +435,8 @@ function PostRow( {
 }
 
 export default function PostReviewsTable() {
+	const { perPage, hidden, setPerPage, setHidden, resetColumns } =
+		useViewPrefs();
 	const [ query, setQuery ] = useState( readQueryFromUrl );
 	const [ items, setItems ] = useState( null );
 	const [ loadedKey, setLoadedKey ] = useState( '' ); // the query the items answer
@@ -448,7 +485,7 @@ export default function PostReviewsTable() {
 		let cancelled = false; // a newer request supersedes this one
 		const silent = seenRefreshKey.current !== refreshKey;
 		seenRefreshKey.current = refreshKey;
-		const path = restPath( query );
+		const path = restPath( query, perPage );
 
 		writeQueryToUrl( query );
 		if ( ! silent ) {
@@ -485,7 +522,7 @@ export default function PostReviewsTable() {
 		return () => {
 			cancelled = true;
 		};
-	}, [ query, refreshKey, settlePending ] );
+	}, [ query, perPage, refreshKey, settlePending ] );
 
 	// Selection is page-local: any filter, sort or page change clears it.
 	useEffect( () => {
@@ -527,6 +564,11 @@ export default function PostReviewsTable() {
 	const setUpdated = ( updated ) =>
 		setQuery( { ...query, updated, paged: 1 } );
 	const setPage = ( paged ) => setQuery( { ...query, paged } );
+	// PQM-56: a new size starts at page 1; the filters and the sort stay.
+	const changePerPage = ( size ) => {
+		setPerPage( size );
+		setQuery( { ...query, paged: 1 } );
+	};
 	// Also "Show all posts" for the meta box's one-post link (story 109).
 	const clearFilters = () =>
 		setQuery( {
@@ -564,7 +606,14 @@ export default function PostReviewsTable() {
 
 	// Bulk Review (5.5): same rule as the panel's Review button.
 	const canBulk = canRender( viewer, 'review' );
-	const columns = 7 + ( canBulk ? 1 : 0 ) + ( yoastActive ? 1 : 0 );
+	const visible = new Set(
+		OPTIONAL_COLUMNS.filter(
+			( key ) =>
+				! hidden.includes( key ) && ( yoastActive || 'yoast' !== key )
+		)
+	);
+	// The title and Actions always show; the detail row and the empty state span what is shown.
+	const columns = 2 + visible.size + ( canBulk ? 1 : 0 );
 	const selectable = items.filter(
 		( item ) => item.edit_link && ! inFlight( item )
 	);
@@ -623,7 +672,14 @@ export default function PostReviewsTable() {
 				authorId={ query.author }
 				authorName={ authorName }
 				onAuthorClear={ () => setAuthor( null ) }
-			/>
+			>
+				<ColumnsMenu
+					hidden={ hidden }
+					yoastActive={ yoastActive }
+					onChange={ setHidden }
+					onReset={ resetColumns }
+				/>
+			</FilterBar>
 			{ canBulk && (
 				<BulkBar
 					selection={ selection }
@@ -688,13 +744,15 @@ export default function PostReviewsTable() {
 								className="pqm-col-title"
 								{ ...sortProps }
 							/>
-							<SortableHeader
-								column="score"
-								label={ __( 'Score', 'postquality' ) }
-								className="pqm-col-score"
-								{ ...sortProps }
-							/>
-							{ yoastActive && (
+							{ visible.has( 'score' ) && (
+								<SortableHeader
+									column="score"
+									label={ __( 'Score', 'postquality' ) }
+									className="pqm-col-score"
+									{ ...sortProps }
+								/>
+							) }
+							{ visible.has( 'yoast' ) && (
 								<th
 									scope="col"
 									className="pqm-col-yoast"
@@ -742,27 +800,46 @@ export default function PostReviewsTable() {
 									/>
 								</th>
 							) }
-							<SortableHeader
-								column="status"
-								label={ __( 'Status', 'postquality' ) }
-								className="pqm-col-status"
-								{ ...sortProps }
-							/>
-							<th scope="col" className="pqm-col-progress">
-								{ __( 'Agents run', 'postquality' ) }
-							</th>
-							<SortableHeader
-								column="modified"
-								label={ __( 'Updated', 'postquality' ) }
-								className="pqm-col-updated"
-								{ ...sortProps }
-							/>
-							<SortableHeader
-								column="reviewed_at"
-								label={ __( 'Last reviewed', 'postquality' ) }
-								className="pqm-col-date"
-								{ ...sortProps }
-							/>
+							{ visible.has( 'status' ) && (
+								<SortableHeader
+									column="status"
+									label={ __( 'Status', 'postquality' ) }
+									className="pqm-col-status"
+									{ ...sortProps }
+								/>
+							) }
+							{ visible.has( 'progress' ) && (
+								<th scope="col" className="pqm-col-progress">
+									{ __( 'Agents run', 'postquality' ) }
+								</th>
+							) }
+							{ visible.has( 'updated' ) && (
+								<SortableHeader
+									column="modified"
+									label={ __( 'Updated', 'postquality' ) }
+									className="pqm-col-updated"
+									{ ...sortProps }
+								/>
+							) }
+							{ visible.has( 'published' ) && (
+								<SortableHeader
+									column="date"
+									label={ __( 'Published', 'postquality' ) }
+									className="pqm-col-published"
+									{ ...sortProps }
+								/>
+							) }
+							{ visible.has( 'reviewed' ) && (
+								<SortableHeader
+									column="reviewed_at"
+									label={ __(
+										'Last reviewed',
+										'postquality'
+									) }
+									className="pqm-col-date"
+									{ ...sortProps }
+								/>
+							) }
 							<th scope="col" className="pqm-col-actions">
 								{ __( 'Actions', 'postquality' ) }
 							</th>
@@ -793,7 +870,7 @@ export default function PostReviewsTable() {
 											onSelect={ () =>
 												toggleSelect( item.post_id )
 											}
-											yoastActive={ yoastActive }
+											visible={ visible }
 											onAuthor={ pickAuthor }
 										/>
 										{ isOpen && (
@@ -893,6 +970,8 @@ export default function PostReviewsTable() {
 				page={ query.paged }
 				pages={ pages }
 				onChange={ setPage }
+				perPage={ perPage }
+				onPerPageChange={ changePerPage }
 			/>
 		</>
 	);

@@ -279,3 +279,37 @@ test( 'a post refused in one batch can be started again in the next', async () =
 	expect( startRun ).toHaveBeenCalledTimes( 2 );
 	expect( lines() ).toEqual( [ 'One: Review requested' ] );
 } );
+
+// PQM-56: a page of 100 can be selected; the confirmation says how long the starts take.
+test.each( [
+	[ 20, '' ],
+	[ 30, '' ],
+	[ 100, 'Requesting all of them takes about 17 minutes.' ],
+] )(
+	'the confirmation for %d posts carries the time sentence %p (99 gaps of 10 s: about 17 minutes)',
+	async ( total, sentence ) => {
+		const posts = Array.from( { length: total }, ( _, i ) => ( {
+			post_id: i + 1,
+			title: `Post ${ i + 1 }`,
+		} ) );
+		await act( async () => {
+			root.render(
+				<BulkBar
+					selection={ posts }
+					viewer={ VIEWER }
+					startRun={ jest.fn() }
+					onStart={ () => {} }
+				/>
+			);
+		} );
+		await act( async () => {
+			buttons()
+				.find( ( b ) => /^Review selected/.test( b.textContent ) )
+				.click();
+		} );
+
+		const text = document.querySelector( '.mock-modal' ).textContent;
+		expect( text.includes( 'takes about' ) ).toBe( sentence !== '' );
+		expect( text.includes( sentence ) ).toBe( true );
+	}
+);

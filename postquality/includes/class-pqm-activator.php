@@ -22,6 +22,8 @@ class PostQuality_Activator {
      */
     const NAMES_VERSION = 1;
     const NAMES_OPTION  = 'postquality_names_version';
+    /** PQM-56: the scope of the Post Reviews view choices in the persisted_preferences user meta (src/post-reviews/view-prefs.js names the same). */
+    const VIEW_PREFERENCES_SCOPE = 'postquality/post-reviews';
 
     /**
      * Every name the plugin stored before story 91 (release 3.9.0 and the
@@ -129,6 +131,7 @@ class PostQuality_Activator {
         // The scheduled-reviews nudge dismissed per user (bug 144, PostQuality_REST_API::CRON_NUDGE_META): it has
         // no legacy name; the site-wide option it replaced still goes with the options above.
         delete_metadata( 'user', 0, 'postquality_cron_nudge_dismissed', '', true );
+        self::remove_view_preferences();
 
         PostQuality_Features::remove_capabilities( array_merge(
             array_keys( PostQuality_Features::capabilities() ),
@@ -138,6 +141,35 @@ class PostQuality_Activator {
         foreach ( self::LEGACY_NAMES['cron_hook'] as $old => $new ) {
             wp_clear_scheduled_hook( $new );
             wp_clear_scheduled_hook( $old );
+        }
+    }
+
+    /**
+     * PQM-56 / PQM-48: the Post Reviews view choices (posts per page, hidden
+     * columns) live in WordPress's own per-user preferences, the user meta
+     * `<prefix>persisted_preferences` (an array of scopes). Removes this
+     * plugin's one scope from every user's copy and leaves the other scopes
+     * (the block editor's, other plugins') untouched; a copy left empty is deleted.
+     */
+    private static function remove_view_preferences(): void {
+        global $wpdb;
+
+        $key = $wpdb->prefix . 'persisted_preferences';
+        $args = [ 'fields' => 'ID', 'number' => -1 ];
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- the users holding the preferences meta, read once on deletion
+        $args['meta_key'] = $key;
+        $holders = get_users( $args );
+        foreach ( $holders as $user_id ) {
+            $preferences = get_user_meta( (int) $user_id, $key, true );
+            if ( ! is_array( $preferences ) || ! array_key_exists( self::VIEW_PREFERENCES_SCOPE, $preferences ) ) {
+                continue;
+            }
+            unset( $preferences[ self::VIEW_PREFERENCES_SCOPE ] );
+            if ( array_diff( array_keys( $preferences ), [ '_modified' ] ) ) {
+                update_user_meta( (int) $user_id, $key, $preferences );
+            } else {
+                delete_user_meta( (int) $user_id, $key );
+            }
         }
     }
 

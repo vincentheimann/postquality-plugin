@@ -15,6 +15,18 @@ import apiFetch from '@wordpress/api-fetch';
 import PostReviewsTable from '../../src/post-reviews-table';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
+// The view choices (PQM-56 / PQM-48) read WordPress's preferences store: nothing stored here.
+jest.mock(
+	'@wordpress/data',
+	() => ( {
+		useSelect: ( map ) => map( () => ( { get: () => undefined } ) ),
+		useDispatch: () => ( { set: () => {} } ),
+	} ),
+	{ virtual: true }
+);
+jest.mock( '@wordpress/preferences', () => ( { store: 'core/preferences' } ), {
+	virtual: true,
+} );
 jest.mock(
 	'@wordpress/url',
 	() => {
