@@ -131,7 +131,7 @@ This only says the workflow took the call. **The result comes later**, as the ca
 - A non-empty `error_message` or `status` `error` stores an error row (`result` becomes `{"error": …}`).
 - `400 pqm_invalid_result` when `result` is not a JSON object and the call reports no error (L614).
 - A successful result for a post longer than what its agent reads gets `"partial_read": true` added to `result` (L624; `postquality_read_is_partial()`, `pqm-functions.php` L544): the agent read only the start. The limits are `POSTQUALITY_TEXT_LIMIT` (15000, plain text: Review, Sources, SEO, Audit), `POSTQUALITY_HTML_LIMIT` (20000, HTML: Takeaways) and `POSTQUALITY_AUDIT_HTML_LIMIT` (12000, the HTML Audit's prompt carries). It is judged on the post as it is when the callback arrives, never added to an error, and never for `score`, `rewrite` or `ping`.
-- Success: `201 {"success": true, "id": <row id>, "message": "..."}`. A `workflow_version` above 0 is recorded for the version check, with its `workflow_revision` (absent reads 0).
+- Success: `201 {"success": true, "id": <row id>, "message": "..."}`. A `workflow_version` above 0 is recorded for the version check, with its `workflow_revision` (absent reads 0). The revision is bounded wherever it arrives, here and in the ping's reply (`postquality_workflow_revision_of()`): a negative or non-numeric value reads 0 and a value above 1,000,000 is capped, so it never fails the callback, never stores an unbounded number and never offers an update to a newer workflow.
 
 **How a chat channel gets the result.** Two ways, both after the callback has been stored:
 

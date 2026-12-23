@@ -2558,7 +2558,7 @@ class PostQuality_Admin
             $version = is_array($body) ? absint($body['workflow_version'] ?? 0) : 0;
             $variant = is_array($body) && ($body['workflow_variant'] ?? '') === 'free' ? 'free' : 'pro';
             // PQM-58: recorded beside the version; it changes none of this reply's words.
-            $revision = is_array($body) ? absint($body['workflow_revision'] ?? 0) : 0;
+            $revision = is_array($body) ? postquality_workflow_revision_of($body['workflow_revision'] ?? 0) : 0;
             if ($version >= POSTQUALITY_WORKFLOW_VERSION) {
                 // Story 2: a current workflow calls this site back; the wait lets the
                 // callback claim the pending id (a v7 Free template calls back too,

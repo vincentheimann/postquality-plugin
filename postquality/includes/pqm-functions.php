@@ -456,10 +456,27 @@ function postquality_workflow_report(): ?array
         'via'     => ($report['via'] ?? '') === 'test' ? 'test' : 'command',
         'at'      => absint($report['at'] ?? 0),
     ] + (($report['variant'] ?? '') === 'free' ? ['variant' => 'free'] : [])
-      + (absint($report['revision'] ?? 0) > 0 ? ['revision' => absint($report['revision'])] : [])
+      + (postquality_workflow_revision_of($report['revision'] ?? 0) > 0 ? ['revision' => postquality_workflow_revision_of($report['revision'])] : [])
       + (is_string($report['miswired'] ?? null) && $report['miswired'] !== '' ? ['miswired' => $report['miswired']] : [])
       + (is_array($failed) && is_string($failed['message'] ?? null) && $failed['message'] !== ''
           ? ['failed' => ['message' => $failed['message'], 'at' => absint($failed['at'] ?? 0)] + (empty($failed['gone']) ? [] : ['gone' => true])] : []);
+}
+
+/**
+ * A template revision as a workflow reported it (PQM-58), bounded: a whole
+ * number from 0 to 1,000,000. Anything else reads 0 (a negative, a value
+ * that is not a number, an array, true), and a larger number is capped, so a
+ * forged value can neither fail the request (absint(PHP_INT_MIN) is a float,
+ * which an int parameter refuses) nor turn a newer workflow into an older one.
+ */
+function postquality_workflow_revision_of(mixed $raw): int
+{
+    if (!is_int($raw) && !is_float($raw) && !(is_string($raw) && is_numeric($raw))) {
+        return 0;
+    }
+    $n = (float) $raw;
+
+    return is_finite($n) && $n >= 1 ? (int) min(floor($n), 1000000) : 0;
 }
 
 /**
@@ -479,6 +496,7 @@ function postquality_record_workflow_version(int $version, string $via, string $
     if ($variant === 'free') {
         $report['variant'] = 'free';
     }
+    $revision = postquality_workflow_revision_of($revision);
     if ($revision > 0) {
         $report['revision'] = $revision;
     }

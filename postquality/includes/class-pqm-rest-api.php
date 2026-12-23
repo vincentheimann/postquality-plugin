@@ -655,7 +655,7 @@ class PostQuality_REST_API {
         // 0 (a v1 import sends none) leaves the last report as it is.
         $wf_version = absint( $request->get_param( 'workflow_version' ) );
         if ( $wf_version > 0 ) {
-            postquality_record_workflow_version( $wf_version, 'command', (string) $request->get_param( 'workflow_variant' ), null, absint( $request->get_param( 'workflow_revision' ) ) );
+            postquality_record_workflow_version( $wf_version, 'command', (string) $request->get_param( 'workflow_variant' ), null, postquality_workflow_revision_of( $request->get_param( 'workflow_revision' ) ) );
         }
 
         $row_id = PostQuality_DB::save_review( $post_id, $command, $score, $status, $result );
