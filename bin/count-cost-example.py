@@ -17,7 +17,7 @@ checks that each transcribed segment is still in the two nodes' code
 when it is not: update the transcription, then re-measure.
 
 The key comes from $ANTHROPIC_API_KEY or, failing that, from the private
-workspace folder `../.secrets/anthropic-key.txt` beside this repository. It is
+workspace folder `../../.secrets/anthropic-key.txt` two folders above this repository. It is
 read at run time and never printed, logged or written anywhere. The request
 carries the fictional fixture text and nothing else.
 
@@ -232,7 +232,7 @@ def find_key() -> str | None:
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if key:
         return key
-    f = REPO.parent / ".secrets" / "anthropic-key.txt"
+    f = REPO.parent.parent / ".secrets" / "anthropic-key.txt"
     if f.is_file():
         key = f.read_text(encoding="utf-8").strip()
         return key or None
@@ -281,7 +281,7 @@ def main() -> int:
     key = None if args.estimate else find_key()
     method = "measured" if key else "estimate (characters / 4)"
     if not key and not args.estimate:
-        print("No key found ($ANTHROPIC_API_KEY or ../.secrets/anthropic-key.txt): estimating.", file=sys.stderr)
+        print("No key found ($ANTHROPIC_API_KEY or ../../.secrets/anthropic-key.txt): estimating.", file=sys.stderr)
 
     rows = []
     for p in posts:

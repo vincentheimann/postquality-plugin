@@ -41,7 +41,7 @@ Anthropic sets the prices and changes them without notice to this page. Before q
 python -I bin/count-cost-example.py --prices 2,10 --figures "4 November 2026"
 ```
 
-The script reads the key from `$ANTHROPIC_API_KEY` or from `../.secrets/anthropic-key.txt` beside the repository, never prints it, and sends the fixture text only.
+The script reads the key from `$ANTHROPIC_API_KEY` or from `../../.secrets/anthropic-key.txt` two folders above the repository, never prints it, and sends the fixture text only.
 
 ## Figures
 
