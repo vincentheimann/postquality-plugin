@@ -1337,8 +1337,12 @@ class PostQuality_REST_API {
         $post_ids  = array_map( 'intval', array_column( $result['items'], 'post_id' ) );
         $commands  = PostQuality_DB::get_commands_for_posts( $post_ids );
         $in_flight = PostQuality_DB::get_in_flight_for_posts( $post_ids );
-        // PQM-30: the next step of each own post, read from its stored review (own posts only).
-        $next_steps = $mine ? PostQuality_DB::get_next_steps_for_posts( $post_ids ) : [];
+        // PQM-30: the next step of each own post, read from its stored review (own posts only),
+        // and only where the viewer may read the post today: the step quotes the review, which
+        // GET /reviews/{id} gives under that same rule (bug 153).
+        $next_steps = $mine
+            ? PostQuality_DB::get_next_steps_for_posts( array_values( array_filter( $post_ids, static fn( int $id ): bool => self::can_read_content( $id ) ) ) )
+            : [];
 
         $yoast_active = defined( 'WPSEO_VERSION' );
         if ( $yoast_active && ! empty( $post_ids ) ) {
