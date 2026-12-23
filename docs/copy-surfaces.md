@@ -38,7 +38,7 @@ What a surface may say comes from these files only, in this order; where two dis
 | Plugin repository About (description, website, topics) | GitHub repository settings of `postquality-plugin` (no file; read with `gh repo view`) | `[VERIFY]` | 350 characters `[VERIFY]`; a setting change is recorded in `docs/github.md` (workspace rule 13) | Tagline |
 | Website repository About | GitHub repository settings of `postquality.com` | `[VERIFY]` | As above | Name |
 | README | `README.md` | PQM-14, PQM-38 | Full name first; the opening lines follow the tagline and value proposition | Value proposition, mission (pointer to the North Star), Free and Pro split |
-| Release notes | `docs/release-notes/<version>.md`, appended to the GitHub Release body by `release.yml`'s `package` job | each release | House style of `unreleased.md`: a bold first sentence, plain words, what the site owner must do or "Nothing to do"; a pull request writes its paragraph in its description, the session adds it at merge | — |
+| Release notes | `docs/release-notes/<version>.md`, appended to the GitHub Release body by `release.yml`'s `package` job | each release | House style of the notes in `docs/release-notes/unreleased/` (one file each, joined into `<version>.md` at release): a bold first sentence, plain words, what the site owner must do or "Nothing to do"; a pull request writes its paragraph in its description, the pull request also adds it as its own file in that folder | — |
 | Changelog | `CHANGELOG.md`, written by release-please from Conventional Commit subjects | release-please | Its lines are the Conventional Commit subjects of the release, so a subject is public copy once released | — |
 
 ## postquality.com (repository `postquality.com`)
