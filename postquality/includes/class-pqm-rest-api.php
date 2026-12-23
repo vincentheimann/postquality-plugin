@@ -305,17 +305,23 @@ class PostQuality_REST_API {
 
     /**
      * PQM-69: may the current user see this post's scores and reviews? A
-     * viewer of every author's posts: yes. Any other viewer: only a post they
-     * wrote. A post that does not exist answers like a post of someone else,
-     * so a refusal never confirms that the post is there.
+     * viewer of every author's posts: yes. Any other viewer: a post they
+     * wrote, or one they may edit (a co-author a plugin lets edit it: the
+     * person who may run an agent on the post and delete its results may read
+     * them too). A post that does not exist answers like a post of someone
+     * else, so a refusal never confirms that the post is there.
      */
     private static function may_see_scores_of( int $post_id ): bool {
         if ( self::sees_every_author() ) {
             return true;
         }
         $post = get_post( $post_id );
+        if ( ! $post ) {
+            return false;
+        }
+        $user_id = get_current_user_id();
 
-        return $post && get_current_user_id() > 0 && (int) $post->post_author === get_current_user_id();
+        return ( $user_id > 0 && (int) $post->post_author === $user_id ) || current_user_can( 'edit_post', $post_id );
     }
 
     /**
@@ -1437,14 +1443,20 @@ class PostQuality_REST_API {
         $can_trigger = self::check_can_trigger();
         $settings    = postquality_get_settings();
 
+        // Facet counts over all listable posts, independent of the active
+        // filters, so a chip's number equals a Dashboard tile's. PQM-69: for a
+        // viewer of their own posts only, the counts are theirs; with no
+        // signed-in user they are all 0 (author 0 would count every author's).
+        $counts = PostQuality_DB::count_posts_by_status( $own_only ? $author_id : 0 );
+        if ( $own_only && $author_id <= 0 ) {
+            $counts = array_fill_keys( array_keys( $counts ), 0 );
+        }
+
         return new WP_REST_Response( [
             'items'  => $items,
             'total'  => (int) $result['total'],
             'pages'  => (int) $result['pages'],
-            // Facet counts over all listable posts, independent of the active
-            // filters, so a chip's number equals a Dashboard tile's.
-            // PQM-69: for a viewer of their own posts only, the counts are theirs.
-            'counts' => PostQuality_DB::count_posts_by_status( $own_only ? $author_id : 0 ),
+            'counts' => $counts,
             'viewer' => [
                 'can_trigger'         => $can_trigger,
                 // Quota is meaningless for a user who cannot trigger at

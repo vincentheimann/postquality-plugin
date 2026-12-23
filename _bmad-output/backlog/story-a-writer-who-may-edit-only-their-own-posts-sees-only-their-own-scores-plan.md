@@ -54,3 +54,5 @@ route_source: 'permissions'
 ## Plan Change Log
 
 ## Review Triage Log
+
+- 2026-12-23, second-model security review (Claude Opus 5.5): (1) medium, patched: a viewer granted `edit_post` on another author's post by a plugin (a co-author) could run an agent on it and delete its results but got 403 on `GET /reviews/{id}`, so the post editor's meta box failed ("Must not change: the meta box"); `may_see_scores_of()` now also allows a post the viewer may edit, which for core roles is their own posts only. The list stays by `post_author`. (2) medium, patched: with no signed-in user holding the view capability (only through a site filter), `counts` fell back to every author's; it is now all 0. (3) docs patched: README route table and the access matrix's Author cell. Rows added to `own-posts-harness.php`, each seen failing on the code before the patch.

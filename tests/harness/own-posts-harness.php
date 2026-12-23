@@ -107,6 +107,9 @@ function harness_map_meta_cap(string $cap, int $user_id, ...$args): array {
     if (!$post) {
         return ['do_not_allow']; // L211 (edit_post), L310 (read_post): no such post
     }
+    if ($cap === 'edit_post' && in_array($post->ID, $GLOBALS['tw']['coedit'][$user_id] ?? [], true)) {
+        return []; // a co-author plugin's map_meta_cap filter: this one post of someone else, nothing more
+    }
     $own = $post->post_author && $user_id === (int) $post->post_author; // L252, L374
     if ($cap === 'read_post') {
         if ($post->post_status === 'publish' || $own) {
@@ -292,6 +295,7 @@ function as_user(int $user, array $extra = [], bool $pro = false): void {
     global $wpdb;
     $GLOBALS['tw']['user']      = $user;
     $GLOBALS['tw']['extra']     = $extra ? [$user => $extra] : [];
+    $GLOBALS['tw']['coedit']    = []; // user id => post ids a co-author filter lets them edit
     $GLOBALS['tw']['user_meta'] = [];
     $GLOBALS['tw']['webhook']   = [];
     $GLOBALS['tw']['options']   = [
@@ -482,6 +486,29 @@ foreach ([[13, 'p1'], [13, 'p3'], [14, 'c1']] as [$u, $slug]) {
 as_user(16, ['postquality_view_reviews']);
 [$status, $code] = score('p1');
 check('V (view capability, no edit right) asks /post-score for p1 → 404', $status === 404 && $code === 'pqm_not_found');
+
+echo "A co-author: a plugin lets A edit B's P1 (edit_post by a filter, no edit_others_posts)\n";
+as_user(11);
+$GLOBALS['tw']['coedit'] = [11 => [$ID['P1']]];
+[$status, $rows] = reviews($ID['P1']);
+check('A reads the reviews of P1, a post A may edit → 200 with the rows (the meta box of the post A edits keeps working)', $status === 200 && count($rows) === 1 && $rows[0]['post_id'] === (string) $ID['P1']);
+[$status, $data] = score('p1');
+check('A asks /post-score for p1, a post A may edit → 200 with the content', $status === 200 && ($data['content'] ?? '') === 'The body of P1.');
+as_user(11);
+$GLOBALS['tw']['coedit'] = [11 => [$ID['P1']]];
+[$status, $code] = reviews($ID['P2']);
+check('A still asks the reviews of P2 (B\'s, not granted) → 403, no row read', $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
+[$status, $d] = posts();
+check('the list stays A\'s own posts (it goes by post_author, in SQL): 101 and 102, counts 2, no other name', ids($d) === [101, 102] && $d['counts']['all'] === 2 && !preg_match('/Bob/', names($d)));
+
+echo "No signed-in user with the view capability (a site filter): nothing, never every author's counts\n";
+as_user(0, ['postquality_view_reviews']);
+[$status, $d] = posts();
+check('user 0 with the view capability asks /posts → 200, no row, total 0, and every count 0 (not the blog\'s six)',
+    $status === 200 && $d['items'] === [] && $d['total'] === 0 && $d['counts']['all'] === 0 && array_sum($d['counts']) === 0 && $d['viewer']['can_see_others'] === false);
+as_user(0, ['postquality_view_reviews']);
+[$status, $code] = reviews($ID['A1']);
+check('user 0 with the view capability asks the reviews of A1 → refused, no row read', $status !== 200 && $GLOBALS['wpdb']->reads === 0);
 
 echo "DELETE /reviews/{post_id}: the rule stays edit_post\n";
 foreach ([[11, 'P1', 403], [11, 'A1', 200], [13, 'P1', 200]] as [$u, $p, $want]) {
