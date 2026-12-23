@@ -1,7 +1,8 @@
 <?php
 /**
  * Plugin activation — creates the reviews database table and registers the
- * plugin capabilities; maybe_upgrade() does the same on upgraded installs.
+ * plugin capabilities; maybe_upgrade() does the same on upgraded installs,
+ * and applies the table definition once per release (PQM-9).
  * Either grants a capability's defaults only while no role holding
  * manage_options has it yet, so roles set on Settings → Roles (story 42) are
  * never reset. Both first run migrate_stored_names(), the one-time move of
@@ -146,7 +147,10 @@ class PostQuality_Activator {
      * names (once) and registers any capability the stored version is
      * behind on — Admins are never locked out. When either ran, the current
      * user's capabilities are reloaded, so that same request's pages open
-     * (bug 94); a finished site skips the reload.
+     * (bug 94); a finished site skips the reload. Once the names have moved,
+     * a stored database version that differs from the running version runs
+     * create_table() (dbDelta, then the version is recorded): once per
+     * release, never beside an unfinished table rename (PQM-9).
      */
     public static function maybe_upgrade(): void {
         $changed = (int) get_option( self::NAMES_OPTION, 0 ) < self::NAMES_VERSION;
@@ -154,6 +158,10 @@ class PostQuality_Activator {
         if ( (int) get_option( 'postquality_caps_version', 0 ) < PostQuality_Features::CAPS_VERSION ) {
             self::register_capabilities();
             $changed = true;
+        }
+        if ( (int) get_option( self::NAMES_OPTION, 0 ) >= self::NAMES_VERSION
+            && get_option( 'postquality_db_version' ) !== POSTQUALITY_VERSION ) {
+            self::create_table();
         }
         if ( $changed ) {
             wp_get_current_user()->for_site(); // Why the current user needs it: memory/freemium-and-roles.md (bug 94).

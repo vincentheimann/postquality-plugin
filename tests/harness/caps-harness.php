@@ -15,7 +15,8 @@
  * capabilities after a grant, and only then.
  */
 
-define('ABSPATH', __DIR__ . '/');
+define('ABSPATH', __DIR__ . '/lib/'); // create_table() requires ABSPATH . 'wp-admin/includes/upgrade.php' (the dbDelta stub)
+define('POSTQUALITY_VERSION', '3.10.0');
 
 /* ─── Mutable test world ─────────────────────────────────────────────── */
 $GLOBALS['tw'] = [
@@ -352,18 +353,21 @@ function holders_of($cap) {
 }
 
 reset_world();
+$GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; public $tables = []; public $ddl = []; public function get_charset_collate() { return ''; } }; // PQM-9: a site with no stored table version also runs dbDelta (stored-names-harness.php Row 2b proves that part)
 PostQuality_Activator::maybe_upgrade();
 foreach ($default_map as $cap => $granted_roles) {
     check("option absent: $cap granted to exactly its default roles", holders_of($cap) === $granted_roles);
 }
-check('option absent: postquality_caps_version stored as CAPS_VERSION, one write',
-    ($GLOBALS['tw']['options']['postquality_caps_version'] ?? null) === PostQuality_Features::CAPS_VERSION && count($GLOBALS['tw']['writes'] ?? []) === 1);
+check('option absent: postquality_caps_version stored as CAPS_VERSION, and postquality_db_version (PQM-9), exactly two writes',
+    ($GLOBALS['tw']['options']['postquality_caps_version'] ?? null) === PostQuality_Features::CAPS_VERSION
+    && ($GLOBALS['tw']['options']['postquality_db_version'] ?? null) === POSTQUALITY_VERSION
+    && ($GLOBALS['tw']['writes'] ?? []) === ['postquality_caps_version', 'postquality_db_version']);
 check('option absent: the current user is reloaded once, after the grant: the administrator role then holds all five caps (bug 94)',
     count($GLOBALS['tw']['reloads'] ?? []) === 1 && array_keys(array_filter($GLOBALS['tw']['reloads'][0])) === array_keys($default_map));
 
 reset_world();
 PostQuality_Features::register_capabilities();
-$GLOBALS['tw']['options'] = ['postquality_names_version' => 1, 'postquality_caps_version' => (string) PostQuality_Features::CAPS_VERSION]; // real get_option returns the stored scalar as a string
+$GLOBALS['tw']['options'] = ['postquality_names_version' => 1, 'postquality_db_version' => POSTQUALITY_VERSION, 'postquality_caps_version' => (string) PostQuality_Features::CAPS_VERSION]; // real get_option returns the stored scalar as a string
 $GLOBALS['tw']['writes'] = [];
 unset($GLOBALS['tw']['roles']['author']->capabilities['postquality_view_reviews']); // an admin removed it by hand
 $before = role_caps_snapshot();
@@ -379,7 +383,7 @@ reset_world();
 $GLOBALS['tw']['roles']['administrator']->add_cap('manage_options');
 PostQuality_Features::register_capabilities();
 /* Ceiling: with CAPS_VERSION = 1 this stores 0 — distinct from 'absent' only once CAPS_VERSION > 1. */
-$GLOBALS['tw']['options'] = ['postquality_names_version' => 1, 'postquality_caps_version' => (string) (PostQuality_Features::CAPS_VERSION - 1)];
+$GLOBALS['tw']['options'] = ['postquality_names_version' => 1, 'postquality_db_version' => POSTQUALITY_VERSION, 'postquality_caps_version' => (string) (PostQuality_Features::CAPS_VERSION - 1)];
 $GLOBALS['tw']['writes'] = [];
 unset($GLOBALS['tw']['roles']['author']->capabilities['postquality_view_reviews']); // set on the Roles tab
 foreach ($GLOBALS['tw']['roles'] as $role) { $role->remove_cap('postquality_manage_agents'); } // as if new in this version
@@ -434,7 +438,7 @@ $activate_caps->invoke(null);
 check('second re-activation: still byte-identical', role_caps_snapshot() === $before);
 foreach (['absent' => null, 'lower' => (string) (PostQuality_Features::CAPS_VERSION - 1)] as $label => $stored) {
     $set_on_tab();
-    $GLOBALS['tw']['options'] = ['postquality_names_version' => 1] + ($stored === null ? [] : ['postquality_caps_version' => $stored]);
+    $GLOBALS['tw']['options'] = ['postquality_names_version' => 1, 'postquality_db_version' => POSTQUALITY_VERSION] + ($stored === null ? [] : ['postquality_caps_version' => $stored]);
     $before = role_caps_snapshot();
     PostQuality_Activator::maybe_upgrade();
     check("upgrade, stored version $label: every role byte-identical", role_caps_snapshot() === $before);
