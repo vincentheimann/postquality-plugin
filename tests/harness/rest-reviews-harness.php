@@ -667,6 +667,16 @@ $wpdb = delete_world([], false);            // not connected: not set up whateve
 PostQuality_REST_API::delete_reviews_callback($del_request(7));
 check('not connected: no flag written', !isset($GLOBALS['tw']['options']['postquality_setup_progress']));
 
+/* a result that arrives after the delete (a run older than 15 minutes, or one started between the
+   in-flight check and the delete) is stored as a new row: save_review() inserts, it never updates a
+   placeholder, so nothing fails and nothing points at a deleted row */
+$wpdb = delete_world();
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+$res = PostQuality_REST_API::save_review_callback(new WP_REST_Request(['post_id' => 7, 'command' => 'review', 'overall_score' => 70, 'status' => 'ship', 'result' => ['top_edits' => []]]));
+check('a result arriving after the delete: 201, stored as one new row of that post',
+    $res instanceof WP_REST_Response && $res->get_status() === 201 && count($wpdb->deleted) === 1
+    && count($wpdb->inserted) === 1 && (int) $wpdb->inserted[0]['data']['post_id'] === 7 && $wpdb->inserted[0]['data']['status'] === 'ship');
+
 /* the DB method alone */
 $wpdb = fresh_wpdb([]);
 check('PostQuality_DB::delete_for_post() returns the row count', PostQuality_DB::delete_for_post(5) === 1 && $wpdb->deleted[0]['where'] === ['post_id' => 5]);

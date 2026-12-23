@@ -592,7 +592,7 @@ function deleted_post(): ?int {
 }
 
 echo "Delete results: allowed\n";
-foreach ([[11, 'A1'], [11, 'A2'], [12, 'P1'], [13, 'P1'], [13, 'P2'], [13, 'P3'], [14, 'P1'], [14, 'PG']] as [$u, $p]) {
+foreach ([[11, 'A1'], [11, 'A2'], [12, 'P1'], [13, 'P1'], [13, 'P2'], [13, 'P3'], [14, 'P1'], [14, 'PG'], [11, 'D1'], [11, 'PV'], [13, 'D2']] as [$u, $p]) { // D1, PV, D2: a draft or private post's results (PQM-46 stores them)
     as_user($u);
     [$status, $data] = delete_results($ID[$p]);
     check("{$who[$u]} deletes the results of $p (may edit it) → 200, { deleted: 3 }, only that post's rows (post_id {$ID[$p]})",
@@ -600,7 +600,7 @@ foreach ([[11, 'A1'], [11, 'A2'], [12, 'P1'], [13, 'P1'], [13, 'P2'], [13, 'P3']
 }
 
 echo "Delete results: refused\n";
-foreach ([[11, 'P1'], [11, 'P2'], [11, 'P3'], [11, 'PG'], [15, 'C1'], [15, 'A1']] as [$u, $p]) {
+foreach ([[11, 'P1'], [11, 'P2'], [11, 'P3'], [11, 'PG'], [15, 'C1'], [15, 'A1'], [11, 'D2'], [15, 'D1']] as [$u, $p]) {
     as_user($u);
     [$status, $code] = delete_results($ID[$p]);
     check("{$who[$u]} deletes the results of $p (may not edit it) → 403 rest_forbidden, nothing deleted", $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->deleted === []);
