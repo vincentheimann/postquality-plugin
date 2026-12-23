@@ -724,11 +724,13 @@ class PostQuality_Admin
         if ($raw === null || (is_numeric($raw) && (float) $raw === (float) $kept)) {
             return;
         }
-        $range = $max === null
+        if ($max === null) {
             /* translators: %d: the lowest value */
-            ? sprintf(__('%d or more', 'postquality'), $min)
+            $range = sprintf(__('%d or more', 'postquality'), $min);
+        } else {
             /* translators: 1: the lowest value, 2: the highest value */
-            : sprintf(__('between %1$d and %2$d', 'postquality'), $min, $max);
+            $range = sprintf(__('between %1$d and %2$d', 'postquality'), $min, $max);
+        }
         self::settings_notice($code, sprintf(
             /* translators: 1: the field's name, 2: the allowed range, 3: the value kept */
             __('%1$s must be %2$s, so %3$d was kept.', 'postquality'),
