@@ -75,6 +75,15 @@ foreach ([
     'P3' => [203, 12, 'publish', 'post', 'open-sesame'],
     'PG' => [301, 14, 'publish', 'page', ''],
     'C1' => [401, 15, 'publish', 'post', ''],
+    // PQM-46: drafts and the statuses that stay refused. D1 is A's draft, D2 is B's, D3 is A's draft with no text,
+    // D4 is A's draft with no title; AD, FU and PV are A's auto-draft, scheduled and private posts.
+    'D1' => [111, 11, 'draft', 'post', ''],
+    'D2' => [112, 12, 'draft', 'post', ''],
+    'D3' => [113, 11, 'draft', 'post', ''],
+    'D4' => [114, 11, 'draft', 'post', ''],
+    'AD' => [115, 11, 'auto-draft', 'post', ''],
+    'FU' => [116, 11, 'future', 'post', ''],
+    'PV' => [117, 11, 'private', 'post', ''],
 ] as $name => [$id, $author, $status, $type, $password]) {
     $ID[$name] = $id;
     $GLOBALS['posts'][$id] = new WP_Post([
@@ -83,6 +92,8 @@ foreach ([
         'post_content' => "<p>The body of $name.</p>",
     ]);
 }
+$GLOBALS['posts'][$ID['D3']]->post_content = "<!-- wp:paragraph -->\n<p> </p>\n<!-- /wp:paragraph -->"; // no text once the tags are gone
+$GLOBALS['posts'][$ID['D4']]->post_title   = '';
 const MISSING_POST = 999;
 
 /* ─── Capabilities: core's map_meta_cap() for edit_post and read_post ── */
@@ -341,6 +352,64 @@ as_user(15, ['postquality_run_free_agents']);
 check('[fix] C granted Run Review and Key Takeaways, on their own published C1 → 403 rest_forbidden (core: edit_published_posts), nothing spent',
     $status === 403 && $code === 'rest_forbidden' && nothing_spent());
 
+echo "Run a draft (PQM-46)\n";
+/** The post as it is stored, to prove a run leaves it as it was. */
+$snapshot = static fn(int $id): string => serialize(get_object_vars($GLOBALS['posts'][$id]));
+foreach ([[11, 'D1'], [13, 'D1'], [14, 'D1'], [13, 'D2'], [14, 'D2'], [12, 'D2']] as [$u, $p]) {
+    as_user($u);
+    $before = $snapshot($ID[$p]);
+    [$status, $data] = run($ID[$p]);
+    check("[draft] {$who[$u]} runs review on the draft $p → 200, started", $status === 200 && ($data['success'] ?? null) === true);
+    check("[draft] {$who[$u]} on $p: one webhook call for the draft, with its title and text, one processing row, one AI action spent",
+        count($GLOBALS['tw']['webhook']) === 1 && ($GLOBALS['tw']['webhook'][0]['post_id'] ?? 0) === $ID[$p]
+        && ($GLOBALS['tw']['webhook'][0]['command'] ?? '') === 'review' && ($GLOBALS['tw']['webhook'][0]['title'] ?? '') === "Post $p"
+        && ($GLOBALS['tw']['webhook'][0]['content'] ?? '') === "The body of $p."
+        && count($GLOBALS['wpdb']->inserted) === 1 && $GLOBALS['wpdb']->inserted[0]['status'] === 'processing'
+        && ($GLOBALS['tw']['user_meta'][$u]['postquality_monthly_usage']['count'] ?? 0) === ($u === 13 || $u === 14 ? 0 : 1));
+    check("[draft] {$who[$u]} on $p: the draft is untouched (status, title, content, slug, author)", $snapshot($ID[$p]) === $before && $GLOBALS['posts'][$ID[$p]]->post_status === 'draft');
+}
+as_user(11);
+[$status, $code] = run($ID['D2']);
+check('[draft] A runs review on B\'s draft D2 → 403 rest_forbidden, nothing sent, stored or spent', $status === 403 && $code === 'rest_forbidden' && nothing_spent());
+as_user(12);
+[$status, $code] = run($ID['D1']);
+check('[draft] B (another Author) runs review on A\'s draft D1 → 403 rest_forbidden, nothing sent, stored or spent', $status === 403 && $code === 'rest_forbidden' && nothing_spent());
+as_user(15, ['postquality_run_free_agents']);
+$GLOBALS['posts'][$ID['D1']]->post_author = '15'; // a Contributor's own draft (core: edit_posts), run capability granted
+[$status, $data] = run($ID['D1']);
+check('[draft] C, granted Run, runs review on their own draft → 200 (core\'s edit_post decides, as for a pending post)', $status === 200 && ($data['success'] ?? null) === true);
+$GLOBALS['posts'][$ID['D1']]->post_author = '11';
+as_user(15);
+[$status, $code] = run($ID['D1']);
+check('[draft] C without any plugin capability → 403 rest_forbidden, nothing spent', $status === 403 && $code === 'rest_forbidden' && nothing_spent());
+
+echo "Another command on a draft\n";
+foreach (['takeaways', 'sources', 'seo', 'audit', 'rewrite', 'score', 'apply'] as $command) {
+    as_user(11, ['postquality_run_paid_agents'], true);
+    [$status, $code] = run($ID['D1'], $command);
+    check("[draft] A (paid agents granted, Pro licensed) runs $command on the draft D1 → 400 pqm_review_only_on_draft, nothing sent, stored or spent, the draft untouched",
+        $status === 400 && $code === 'pqm_review_only_on_draft' && nothing_spent() && $GLOBALS['posts'][$ID['D1']]->post_status === 'draft');
+}
+foreach (['A1', 'A2'] as $p) {
+    as_user(11);
+    [$status, $data] = run($ID[$p], 'takeaways');
+    check("[kept] takeaways on $p (published, pending) still runs → 200, one webhook call", $status === 200 && ($data['success'] ?? null) === true && count($GLOBALS['tw']['webhook']) === 1);
+}
+
+echo "A draft with nothing to read\n";
+foreach (['D3' => 'no text (an empty paragraph block)', 'D4' => 'no title'] as $p => $why) {
+    as_user(11);
+    [$status, $code] = run($ID[$p]);
+    check("[draft] A runs review on $p, $why → 400 pqm_draft_empty, nothing sent, stored or spent", $status === 400 && $code === 'pqm_draft_empty' && nothing_spent());
+}
+
+echo "Statuses that stay refused\n";
+foreach (['AD' => 'auto-draft', 'FU' => 'future', 'PV' => 'private'] as $p => $label) {
+    as_user(11);
+    [$status, $code] = run($ID[$p]);
+    check("[draft] A runs review on a $label post → 404 pqm_invalid_post, nothing sent, stored or spent", $status === 404 && $code === 'pqm_invalid_post' && nothing_spent());
+}
+
 /* ─── GET /reviews/{post_id} ────────────────────────────────────────── */
 
 echo "Reviews the user cannot read\n";
@@ -354,6 +423,27 @@ foreach ([[11, 'P1'], [11, 'A1'], [11, 'A2'], [13, 'P2'], [14, 'P2'], [13, 'A1']
     [$status, $rows] = reviews($ID[$p]);
     check("[kept] {$who[$u]} asks the reviews of $p → 200 with the rows", $status === 200 && is_array($rows) && count($rows) === 1 && $rows[0]['post_id'] === (string) $ID[$p]);
 }
+
+echo "Reviews of a draft (PQM-46)\n";
+as_user(11);
+[$status, $code] = reviews($ID['D2']);
+check('[draft] A asks the reviews of B\'s draft D2 → 403 rest_forbidden, no row read', $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
+as_user(12);
+[$status, $code] = reviews($ID['D1']);
+check('[draft] B asks the reviews of A\'s draft D1 → 403 rest_forbidden, no row read', $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
+foreach ([[11, 'D1'], [12, 'D2'], [13, 'D1'], [13, 'D2'], [14, 'D2']] as [$u, $p]) {
+    as_user($u);
+    [$status, $rows] = reviews($ID[$p]);
+    check("[draft] {$who[$u]} asks the reviews of the draft $p → 200 with the rows", $status === 200 && is_array($rows) && count($rows) === 1 && $rows[0]['post_id'] === (string) $ID[$p]);
+}
+as_user(0);
+[$status, $code] = reviews($ID['D1']);
+check('[draft] nobody signed in asks the reviews of the draft D1 → 401 rest_forbidden, no row read', $status === 401 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->reads === 0);
+
+echo "A draft is not found by slug\n";
+as_user(11);
+[$status, $code] = score('d1');
+check('[draft] A asks /post-score for their own draft D1 → 404 (the lookup takes published and pending posts only)', $status === 404);
 
 echo "Reviews of a protected post\n";
 as_user(11);

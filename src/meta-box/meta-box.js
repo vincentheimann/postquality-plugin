@@ -3,15 +3,16 @@
  * in the block editor and the Classic Editor. Top to bottom: the latest
  * Review (or its running / failed note), the quota note, one action
  * (Review, Save and review, the not-connected notice or the sentence that
- * reviews run on published and pending posts), the link to the post's
- * review on Post Reviews.
+ * says which posts a review runs on), the link to the post's review on
+ * Post Reviews (not for a draft: Post Reviews does not list drafts).
  *
  * Data: GET /posts?post_id (its `viewer` block: gating, quota, connection,
  * never a localized snapshot) and GET /reviews/{id} (the latest Review
  * row). A run goes through the one trigger path (requestRun(), POST
  * /trigger-review); the wait is the kit's useReviewWait. A run starts only
- * on a saved published or pending post: the block editor saves first
- * (Save and review), the Classic Editor asks for a save.
+ * on a saved draft, published or pending post (PQM-46): the block editor
+ * saves first (Save and review, a new post is saved as a draft), the Classic
+ * Editor asks for a save.
  */
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice, Spinner, VisuallyHidden } from '@wordpress/components';
@@ -37,8 +38,10 @@ import {
 } from '../kit/runs';
 import useReviewWait from '../kit/use-review-wait';
 import {
+	LISTED,
+	NEW_POST,
 	REVIEWABLE,
-	blockEditorDirty,
+	blockEditorNeedsSave,
 	classicEditorDirty,
 	saveBlockEditor,
 	useBlockEditor,
@@ -154,7 +157,10 @@ export default function MetaBox( {
 
 	const savedStatus = ( editor && editor.status ) || status;
 	const reviewable = REVIEWABLE.includes( savedStatus );
-	const dirty = !! ( editor && editor.dirty );
+	// A new post: the block editor's Save and review saves it as a draft first.
+	const newPost = savedStatus === NEW_POST;
+	const startable = reviewable || ( isBlockEditor && newPost );
+	const saveFirst = !! ( editor && ( editor.dirty || newPost ) );
 	const state = rowState( row );
 	const busy = [ 'saving', 'starting', 'waiting' ].includes( phase );
 
@@ -162,7 +168,7 @@ export default function MetaBox( {
 		setStartError( '' );
 		setNeedsSave( false );
 		setOutcome( '' );
-		if ( isBlockEditor && blockEditorDirty() ) {
+		if ( isBlockEditor && blockEditorNeedsSave() ) {
 			setPhase( 'saving' );
 			if ( ! ( await saveBlockEditor() ) ) {
 				// The editor shows why its save did not go through.
@@ -183,13 +189,18 @@ export default function MetaBox( {
 	};
 
 	let action = null;
-	if ( ! reviewable ) {
+	if ( ! startable ) {
 		action = (
 			<p className="pqm-muted pqm-detail-note">
-				{ __(
-					'Reviews run on published and pending posts.',
-					'postquality'
-				) }
+				{ newPost
+					? __(
+							'Save the draft first, then run the review.',
+							'postquality'
+						)
+					: __(
+							'Reviews run on drafts, and on published and pending posts.',
+							'postquality'
+						) }
 			</p>
 		);
 	} else if ( ! canRender( viewer, 'review' ) ) {
@@ -209,7 +220,7 @@ export default function MetaBox( {
 						disabled={ busy }
 						isBusy={ phase === 'saving' || phase === 'starting' }
 					>
-						{ isBlockEditor && dirty
+						{ isBlockEditor && saveFirst
 							? __( 'Save and review', 'postquality' )
 							: runLabel( 'review', !! row ) }
 					</Button>
@@ -232,7 +243,7 @@ export default function MetaBox( {
 			{ state === 'failed' && phase !== 'waiting' && (
 				<FailedNote row={ row } command="review" />
 			) }
-			{ state === 'none' && reviewable && phase === 'idle' && (
+			{ state === 'none' && startable && phase === 'idle' && (
 				<p className="pqm-muted pqm-detail-note">
 					{ __( 'Not reviewed yet.', 'postquality' ) }
 				</p>
@@ -255,7 +266,7 @@ export default function MetaBox( {
 				</Notice>
 			) }
 			{ action }
-			{ reviewable && (
+			{ LISTED.includes( savedStatus ) && (
 				<p className="pqm-meta-box-link">
 					<a href={ reviewsUrl }>
 						{ __( 'Open full review', 'postquality' ) }
