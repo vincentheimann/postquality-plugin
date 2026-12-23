@@ -1301,12 +1301,16 @@ test( 'the bulk report names an untitled post "(no title)", a titled one as befo
 			.find( ( b ) => /^Review selected/.test( b.textContent ) )
 			.click();
 	} );
+	// PQM-67: the starts are 10 s apart; the clock is faked from here on, polling keeps its own.
+	jest.useFakeTimers( { doNotFake: [ 'setInterval', 'clearInterval' ] } );
 	await act( async () => {
 		document
 			.querySelector( '.mock-modal .pqm-confirm-actions button + button' )
 			.click();
 	} );
-	await settle();
+	await act( async () => {
+		await jest.advanceTimersByTimeAsync( 20000 );
+	} );
 
 	const lines = [
 		...document.querySelectorAll( '.mock-notice-success li' ),

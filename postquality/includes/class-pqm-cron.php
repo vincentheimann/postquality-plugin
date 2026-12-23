@@ -15,6 +15,21 @@ class PostQuality_Cron {
     const CHECK_HOOK = 'postquality_check_workflow';
 
     /**
+     * PQM-67: the single event that sends the next post of a scheduled
+     * batch. Each run sends one post and schedules itself again for the
+     * rest, so the starts stay spaced even when WP-Cron runs late.
+     */
+    const SEND_HOOK = 'postquality_cron_send_next';
+
+    /**
+     * PQM-67: seconds between two starts sent in a row, at most six a
+     * minute, so a batch never reaches the AI provider as a burst (its
+     * rate limits: plan-pqm-67-rate-limit.md, Design Notes). The bulk
+     * bar's START_GAP_MS (src/post-reviews/bulk-bar.js) is the same gap.
+     */
+    const START_GAP = 10;
+
+    /**
      * Add custom cron schedules.
      */
     public static function add_custom_schedules( array $schedules ): array {
@@ -53,6 +68,11 @@ class PostQuality_Cron {
         if ( $timestamp ) {
             wp_unschedule_event( $timestamp, self::HOOK );
         }
+
+        // PQM-67: a batch still being sent stops too (scheduled reviews
+        // switched off, deactivation); a settings save that keeps them on
+        // starts a new batch at once, which picks the unsent posts again.
+        wp_unschedule_hook( self::SEND_HOOK );
     }
 
     /**
@@ -105,25 +125,61 @@ class PostQuality_Cron {
         $max_age_days = absint( $settings['cron_max_age_days'] ?? 30 );
         $command      = sanitize_key( $settings['cron_command'] ?? 'review' );
 
-        // Site-level plan gate: a stored paid-tier command (e.g. left
-        // behind after a license lapse) must never fire on a free site.
-        // Cron runs with no user, so only the plan half applies; skip the
-        // whole batch before querying any posts.
-        if ( ! PostQuality_Features::plan_allows( $command ) ) {
-            return;
-        }
-
-        // Bug 177: a paid command is skipped while the stored report says the
-        // workflow is still the Free one (it would never be answered).
-        if ( 'paid' === ( PostQuality_Features::registry()[ $command ]['tier'] ?? '' ) && PostQuality_Features::workflow_is_free__premium_only() ) {
+        // Skip the whole batch before querying any posts.
+        if ( ! self::command_may_run( $command ) ) {
             return;
         }
 
         $posts = PostQuality_DB::get_posts_needing_review( $min_score, $max_age_days, $batch_size, $command );
 
-        foreach ( $posts as $post_data ) {
-            self::trigger_single_review( (int) $post_data['post_id'], $command, $settings );
+        // PQM-67: one batch at a time. A batch still being sent (WP-Cron ran
+        // late on a quiet site) is replaced: its unsent posts have no row
+        // yet, so this selection holds them again.
+        wp_unschedule_hook( self::SEND_HOOK );
+
+        // The first post now, the others one every START_GAP seconds.
+        self::send_next( array_column( $posts, 'post_id' ), $command );
+    }
+
+    /**
+     * PQM-67: send the first post of `$post_ids` and schedule the same
+     * event for the rest, START_GAP seconds from now. The URL and the gates
+     * are read again before each send: a batch stops when the site lost
+     * them in between, and sends nothing more.
+     *
+     * @param array  $post_ids The posts still to send, in order.
+     * @param string $command  The scheduled command.
+     */
+    public static function send_next( array $post_ids, string $command ): void {
+        $post_ids = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
+        $command  = sanitize_key( $command );
+        $settings = postquality_get_settings();
+
+        if ( ! $post_ids || empty( $settings['n8n_webhook_url'] ) || ! self::command_may_run( $command ) ) {
+            return;
         }
+
+        self::trigger_single_review( array_shift( $post_ids ), $command, $settings );
+
+        if ( $post_ids ) {
+            wp_schedule_single_event( time() + self::START_GAP, self::SEND_HOOK, [ $post_ids, $command ] );
+        }
+    }
+
+    /**
+     * Whether the site may run `$command` with no user present.
+     */
+    private static function command_may_run( string $command ): bool {
+        // Site-level plan gate: a stored paid-tier command (e.g. left
+        // behind after a license lapse) must never fire on a free site.
+        // Cron runs with no user, so only the plan half applies.
+        if ( ! PostQuality_Features::plan_allows( $command ) ) {
+            return false;
+        }
+
+        // Bug 177: a paid command is skipped while the stored report says the
+        // workflow is still the Free one (it would never be answered).
+        return ! ( 'paid' === ( PostQuality_Features::registry()[ $command ]['tier'] ?? '' ) && PostQuality_Features::workflow_is_free__premium_only() );
     }
 
     /**
