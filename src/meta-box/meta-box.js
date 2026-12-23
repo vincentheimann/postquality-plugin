@@ -41,6 +41,7 @@ import {
 	LISTED,
 	NEW_POST,
 	REVIEWABLE,
+	blockEditorIsNew,
 	blockEditorNeedsSave,
 	classicEditorDirty,
 	saveBlockEditor,
@@ -171,8 +172,17 @@ export default function MetaBox( {
 		if ( isBlockEditor && blockEditorNeedsSave() ) {
 			setPhase( 'saving' );
 			if ( ! ( await saveBlockEditor() ) ) {
-				// The editor shows why its save did not go through.
 				setPhase( 'idle' );
+				// A failed save leaves the editor's own message; a new post
+				// the editor would not save (nothing written yet) gets ours.
+				if ( blockEditorIsNew() ) {
+					setStartError(
+						__(
+							'Add a title and some text, then run the review.',
+							'postquality'
+						)
+					);
+				}
 				return;
 			}
 		} else if ( ! isBlockEditor && classicEditorDirty() ) {
