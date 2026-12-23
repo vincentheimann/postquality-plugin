@@ -91,7 +91,7 @@ Edit the flagged post guided by the top edits (or, in theory, run rewrite).
 Re-review an edited post; compare against history.
 
 - **CV:** full review history is stored per post; since story 109 (3.13.0) an edited post is re-reviewed from its own edit screen (Re-run Review in the meta box).
-- **UV:** history is stored but not *told* — no before/after comparison, no automatic re-review after a post update, no "your blog average moved from 62 → 71" trend. The motivational payoff of the loop is invisible. *(Story 109's slice (d), the box offering the before/after score after a review, is listed in its Notes, not built.)*
+- **UV:** history is stored; since PQM-62 (2026-12-23) a re-reviewed post's latest Review says how its score and pillars moved since the previous one (a before/after comparison of the two reviews, in neutral words, not a claim that an edit caused it). Still missing: edit tracking, no automatic re-review after a post update, no "your blog average moved from 62 → 71" trend. The motivational payoff of the loop is invisible. *(Story 109's slice (d), the before/after score, is built by PQM-62.)*
 - **Signal:** re-review rate after edits; blog-level average score over time.
 
 ### B5. Maintain the system
@@ -110,7 +110,7 @@ Unrealized Value ranked by size of the gap between the current and the desired e
 
 | # | Unrealized Value | Path stage | Why it ranks here |
 |---|---|---|---|
-| 1 | Insight → action loop (edit tracking, deep-links, proof that reviews cause edits) | B3–B4 | The core promise; currently unmeasured and unproven even for the owner *(2026-11-09: in part — story 109's meta box shows the latest review and runs Review on the post's edit screen, and links to that post's review on Post Reviews; edit tracking and the proof that reviews cause edits remain)* |
+| 1 | Insight → action loop (edit tracking, deep-links, proof that reviews cause edits) | B3–B4 | The core promise; currently unmeasured and unproven even for the owner *(2026-11-09: in part — story 109's meta box shows the latest review and runs Review on the post's edit screen, and links to that post's review on Post Reviews; edit tracking and the proof that reviews cause edits remain)* *(2026-12-23: in part — PQM-62 shows, with a post's latest review, how its score and pillars moved since the previous review; edit tracking and the proof that reviews cause edits remain)* |
 | 2 | Perceived no-re-import (validate the pivot, say it in the UI) | B5 | *(2026-10-07: converted — owner-verified, backlog stories 1 and 6)* |
 | 3 | Pull-back mechanism (digest / notifications) | A6, B1 | Retention; silent results are unrealized value by definition |
 | 4 | Guided activation (welcome screen → checklist → first review) | A3–A5 | Converts evaluators into activated users *(2026-10-07: converted — the guided setup dialog, story 36, owner-verified)* |

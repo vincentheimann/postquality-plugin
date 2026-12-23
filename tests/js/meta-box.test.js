@@ -693,3 +693,53 @@ test( 'a run still in flight past 3 minutes keeps reading Running: no client giv
 	expect( text() ).not.toContain( 'Not reviewed yet.' );
 	expect( action().disabled ).toBe( true );
 } );
+
+test( 'PQM-62: a run that lands is compared with the review the box showed before it, without a reload', async () => {
+	const now = Date.parse( '2026-11-09T10:00:00Z' );
+	jest.useFakeTimers();
+	jest.setSystemTime( now );
+	const before = {
+		...DONE,
+		id: 1,
+		result_data: {
+			structure: { score: 50 },
+			top_edits: [ 'Shorten the intro.' ],
+		},
+	};
+	const landed = {
+		...DONE,
+		id: 3,
+		overall_score: 71,
+		result_data: {
+			structure: { score: 58 },
+			top_edits: [ 'Cite a source.' ],
+		},
+		reviewed_at: gmt( now + 60 * 1000 ),
+		reviewed_at_display: '2026-11-09 10:01',
+	};
+	// The server's rows: the run's `processing` row until it lands, then its result.
+	let started = false;
+	await mount( {}, [ before ], {
+		[ `POST ${ TRIGGER }` ]: () => {
+			started = true;
+			return { success: true };
+		},
+		[ `GET ${ REVIEWS }` ]: () => {
+			if ( ! started ) {
+				return [ before ];
+			}
+			return Date.now() < now + 60 * 1000
+				? [ processing( gmt( now ) ), before ]
+				: [ landed, before ];
+		},
+	} );
+	expect( text() ).not.toContain( 'Since the review' );
+
+	await clickAction();
+	await wait( 60 * 1000 + POLL_INTERVAL );
+	expect( text() ).toContain( 'Cite a source.' );
+	expect( text() ).toContain(
+		'Since the review of 2026-11-01 10:00, the score moved from 64 to 71.'
+	);
+	expect( text() ).toContain( '(was 50)' );
+} );

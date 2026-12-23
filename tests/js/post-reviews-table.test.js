@@ -1317,3 +1317,44 @@ test( 'the bulk report names an untitled post "(no title)", a titled one as befo
 		'(no title): Review requested',
 	] );
 } );
+
+test( 'PQM-62: the Review tab says how the review moved since the previous done Review, skipping other rows', async () => {
+	const row = ( id, extra ) => ( {
+		id,
+		command: 'review',
+		status: 'needs_revision',
+		overall_score: 64,
+		result_data: {
+			readability: { score: 62 },
+			top_edits: [ 'An edit.' ],
+		},
+		reviewed_at: `2026-11-0${ id } 10:00:00`,
+		reviewed_at_display: `2026-11-0${ id } 10:00`,
+		...extra,
+	} );
+	await open( `${ PAGE }&postquality_post=9`, {
+		items: [ item( 9, 'Linked post' ) ],
+		reviews: [
+			row( 4, {
+				overall_score: 71,
+				result_data: { readability: { score: 71 }, top_edits: [] },
+			} ),
+			row( 3, { command: 'takeaways' } ),
+			row( 2, {
+				status: 'failed',
+				overall_score: 0,
+				error_message: 'x',
+			} ),
+			row( 1 ),
+		],
+	} );
+
+	const panel = document.getElementById( 'pqm-detail-9' );
+	expect( panel.textContent ).toContain(
+		'Since the review of 2026-11-01 10:00, the score moved from 64 to 71.'
+	);
+	expect( panel.textContent ).toContain( '(was 62)' );
+	expect( panel.textContent ).toContain(
+		'Two reviews of the same text can give slightly different scores.'
+	);
+} );
