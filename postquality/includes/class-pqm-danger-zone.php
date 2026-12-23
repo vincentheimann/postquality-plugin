@@ -28,9 +28,6 @@ class PostQuality_Danger_Zone {
     /** The one right that opens the tab and passes the routes (the Roles tab's rule, story 42). */
     const CAPABILITY = 'manage_options';
 
-    /** The pending batch event of scheduled reviews (PostQuality_Cron::SEND_HOOK, a Pro-only class, so written out). */
-    const SEND_HOOK = 'postquality_cron_send_next';
-
     /** The admin-post action and nonce action of the JSON download. */
     const EXPORT_ACTION = 'postquality_download_reviews';
 
@@ -198,8 +195,8 @@ class PostQuality_Danger_Zone {
 
     /**
      * In this order: n8n (only when asked; a refusal stops everything before
-     * any local deletion), the pending batch event, uninstall() (the one
-     * removal list, unchanged), activate() (empty table, default role grants,
+     * any local deletion), uninstall() (the one
+     * removal list, pending batch event included), activate() (empty table, default role grants,
      * a new webhook token), then the current user's capabilities reloaded as
      * maybe_upgrade() does (bug 94), so the Administrator is not locked out.
      * Runs in flight: their callbacks carry the old token, which is refused
@@ -221,7 +218,6 @@ class PostQuality_Danger_Zone {
             }
         }
 
-        wp_unschedule_hook( self::SEND_HOOK );
         PostQuality_Activator::uninstall();
         PostQuality_Activator::activate();
         wp_get_current_user()->for_site();

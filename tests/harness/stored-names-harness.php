@@ -128,7 +128,21 @@ function wp_schedule_event($timestamp, $recurrence, $hook, $args = [], $wp_error
     return true;
 }
 function wp_unschedule_event($timestamp, $hook, $args = [], $wp_error = false) { unset($GLOBALS['tw']['cron'][$hook]); return true; }
-function wp_clear_scheduled_hook($hook, $args = [], $wp_error = false) { $n = isset($GLOBALS['tw']['cron'][$hook]) ? 1 : 0; unset($GLOBALS['tw']['cron'][$hook]); return $n; }
+/* Single events with arguments (PQM-89): tw.single[hook] = list of argument arrays, as core stores one event per hook + arguments.
+   wp_clear_scheduled_hook() finds only the events whose arguments equal $args ("If the arguments do not match exactly, the event
+   will not be found"); wp_unschedule_hook() takes every event of the hook ("Unschedules all events attached to the hook"). */
+function wp_clear_scheduled_hook($hook, $args = [], $wp_error = false) {
+    $n = isset($GLOBALS['tw']['cron'][$hook]) ? 1 : 0;
+    unset($GLOBALS['tw']['cron'][$hook]);
+    foreach ($GLOBALS['tw']['single'][$hook] ?? [] as $i => $event_args) { if ($event_args === $args) { unset($GLOBALS['tw']['single'][$hook][$i]); $n++; } }
+    return $n;
+}
+function wp_unschedule_hook($hook, $wp_error = false) {
+    $n = isset($GLOBALS['tw']['cron'][$hook]) ? 1 : 0;
+    $n += count($GLOBALS['tw']['single'][$hook] ?? []);
+    unset($GLOBALS['tw']['cron'][$hook], $GLOBALS['tw']['single'][$hook]);
+    return $n;
+}
 
 /* The reviews table: tw-independent $wpdb stand-in with named tables holding rows. */
 class Harness_WPDB {
@@ -275,6 +289,7 @@ function any_leftovers(): array {
     foreach ($GLOBALS['tw']['roles'] as $name => $role) { foreach (array_keys($role->capabilities) as $c) { if (preg_match('/^(pqm|postquality)_/', $c)) { $out[] = "role $name:$c"; } } }
     foreach ($GLOBALS['tw']['users'] as $uid => $user) { foreach (array_keys($user->caps) as $c) { if (preg_match('/^(pqm|postquality)_/', $c)) { $out[] = "user $uid:$c"; } } }
     foreach (array_keys($GLOBALS['tw']['cron']) as $h) { $out[] = "cron $h"; }
+    foreach ($GLOBALS['tw']['single'] ?? [] as $h => $events) { if ($events) { $out[] = "single event $h (" . count($events) . ')'; } }
     foreach (array_keys($GLOBALS['wpdb']->tables) as $t) { if (preg_match('/_(pqm|postquality)_/', $t)) { $out[] = "table $t"; } }
     return $out;
 }
@@ -502,6 +517,27 @@ check('a site that still holds old names: nothing with either prefix is left' . 
 check('uninstall() queries users for the capabilities of both prefixes',
     array_filter($GLOBALS['tw']['users_queries'], static fn($q) => array_intersect(array_map('new_name', OLD_CAPS), $q['capability__in'] ?? []) !== []
         && array_intersect(OLD_CAPS, $q['capability__in'] ?? []) !== []) !== []);
+
+/* PQM-89: every scheduled hook the plugin can create is gone after deletion: the review event (recurring; both names), the one-time
+   workflow check and the batch's next-post event, a single event whose arguments are the post ids and the command. Core finds an
+   event by hook AND arguments, so wp_clear_scheduled_hook() with no arguments would leave the batch event (proved first). */
+$GLOBALS['tw']['single'] = ['postquality_cron_send_next' => [[[41, 42], 'review']]];
+check('PQM-89 (premise): clearing the batch hook by its name alone finds nothing, as core documents', wp_clear_scheduled_hook('postquality_cron_send_next') === 0
+    && count($GLOBALS['tw']['single']['postquality_cron_send_next']) === 1);
+$GLOBALS['tw']['single'] = [];
+old_site();
+PostQuality_Activator::maybe_upgrade();
+$GLOBALS['tw']['cron']['postquality_check_workflow'] = ['timestamp' => 5, 'schedule' => '', 'interval' => 0];
+$GLOBALS['tw']['single'] = ['postquality_cron_send_next' => [[[41, 42], 'review'], [[7], 'takeaways']], 'unrelated_plugin_hook' => [['x']]];
+$GLOBALS['tw']['cron']['unrelated_recurring'] = ['timestamp' => 6, 'schedule' => 'daily', 'interval' => DAY_IN_SECONDS];
+PostQuality_Activator::uninstall();
+check('PQM-89: the review event (new name), the one-time check and the batch\'s next-post events (two batches, different arguments) are all gone',
+    !isset($GLOBALS['tw']['cron'][NEW_HOOK], $GLOBALS['tw']['cron']['postquality_check_workflow']) && empty($GLOBALS['tw']['single']['postquality_cron_send_next']));
+check('PQM-89: another plugin\'s events stay', array_keys($GLOBALS['tw']['cron']) === ['unrelated_recurring'] && $GLOBALS['tw']['single']['unrelated_plugin_hook'] === [['x']]);
+unset($GLOBALS['tw']['cron']['unrelated_recurring'], $GLOBALS['tw']['single']);
+old_site(); // the old name of the review event, never migrated (deleted before the first load of this version)
+PostQuality_Activator::uninstall();
+check('PQM-89: the review event under its old name is gone too' . describe($l = any_leftovers()), $l === []);
 
 /* PQM-56 / PQM-48: the Post Reviews view choices sit in WordPress's per-user preferences (user meta wp_persisted_preferences, one array of scopes).
    Deletion removes this plugin's scope from every user and leaves the other scopes, and the users without it, untouched. */
