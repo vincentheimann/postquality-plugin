@@ -1,6 +1,6 @@
 # Terms of service for PostQuality Content Review Manager Pro
 
-_Vincent Heimann, acting as a private person. Last updated 2026-12-07. Published at https://postquality.com/terms; questions to hello@postquality.com._
+_Vincent Heimann, acting as a private person. Last updated 2026-12-23. Published at https://postquality.com/terms; questions to hello@postquality.com._
 
 ## 1. What you buy
 
@@ -36,7 +36,7 @@ Do not use the license key on more sites than the pack allows, share it publicly
 
 ## 7. Requirements and your responsibilities
 
-The Pro features need a working n8n instance and an AI provider account that you own and pay for. The plugin sends your post content to those services on your instruction; what the AI returns is a suggestion, and you decide what to publish. Keep backups: the Rewrite agent and the Insert into post actions change post content.
+The plugin, Free and Pro, needs a working n8n instance and an AI provider account that you own and pay for. The plugin sends your post content to those services on your instruction; what the AI returns is a suggestion, and you decide what to publish. Keep backups: the Rewrite agent and the Insert into Post actions change post content.
 
 ## 8. Warranty and liability
 
