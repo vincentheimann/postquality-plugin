@@ -52,7 +52,7 @@ Both files are in `.github/workflows/`. Their header comments hold the story-by-
 
 **What a red `wporg` job leaves.** The GitHub Release stays published. Fix the cause, then re-run that job.
 
-**Which actions are pinned how.** In `release.yml`, the `release-please` and `build` jobs pin every action by tag; `scan`, `package` and `wporg` pin by commit sha. `ci.yml` pins by tag except Plugin Check. See § 7.
+**Which actions are pinned how.** Every action of `ci.yml` and `release.yml` is pinned by full commit sha, with the release it stands for in a trailing comment (`# vX.Y.Z`). Each pin is the commit the former tag pointed to on 2026-12-23, so the versions that run did not change. The repository setting that would require pinning (`sha_pinning_required`) stays off until the owner turns it on after a Release run has proven the pins. See § 7.
 
 ## 3. A release, step by step for the owner
 
@@ -227,6 +227,6 @@ Notes on the answers:
 Found by the read of 2026-12-23. This page does not fix them; each is a question for the owner. A backlog ticket is filed separately.
 
 1. The four "Story 131 … (throwaway)" workflows are still registered although their files are not on `main`. Remove them?
-2. In `release.yml`, the `release-please` job (no secret, but a token that can write contents, issues and pull requests) and the `build` job (it holds `FREEMIUS_API_TOKEN`) pin every action by tag, while `scan`, `package` and `wporg` pin by commit sha. Pin those two jobs' actions by sha too?
+2. Pinning (a), done: every action of both workflows is pinned by commit sha (pull request of PQM-37). Requiring it (b), waiting for the owner: turn on `sha_pinning_required` only after that pull request is merged and a Release run has shown the `Release PR` and `build` jobs green.
 3. Dependabot alerts and security updates are off on a public repository. Turn them on?
 4. `postquality.com` has no ruleset and allows every merge method, unlike the plugin repository. Align it?
