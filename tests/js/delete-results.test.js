@@ -93,9 +93,13 @@ jest.mock(
 			);
 		},
 		// Rendered only while open, so the bulk confirmation can be clicked (bug 184).
-		Modal: ( { title, children } ) => (
+		// Its close control stands for Escape and the × (onRequestClose).
+		Modal: ( { title, children, onRequestClose } ) => (
 			<div className="mock-modal">
 				<h1>{ title }</h1>
+				<button className="mock-modal-close" onClick={ onRequestClose }>
+					×
+				</button>
 				{ children }
 			</div>
 		),
@@ -326,6 +330,30 @@ test( 'Confirm sends DELETE for that post, then the row reads Not analyzed and t
 	expect( document.querySelector( '.mock-toasts' ).textContent ).toContain(
 		'Results deleted'
 	);
+	// The button went away with the rows: focus is on the panel, not lost.
+	expect( document.activeElement ).toBe(
+		panel.querySelector( '.pqm-detail-panel' )
+	);
+} );
+
+test( 'closing the confirmation (Escape or ×) sends nothing', async () => {
+	await open();
+	await click( button( 'Delete results' ) );
+	const before = apiFetch.mock.calls.length;
+	await click( document.querySelector( '.mock-modal-close' ) );
+
+	expect( document.querySelector( '.mock-modal' ) ).toBeNull();
+	expect( deleteCalls() ).toHaveLength( 0 );
+	expect( apiFetch.mock.calls.length ).toBe( before );
+} );
+
+test( 'while a command of the post runs, Delete results is disabled', async () => {
+	await open( { in_flight: [ 'review' ] } );
+
+	expect( button( 'Delete results' ).disabled ).toBe( true );
+	await click( button( 'Delete results' ) );
+	expect( document.querySelector( '.mock-modal' ) ).toBeNull();
+	expect( deleteCalls() ).toHaveLength( 0 );
 } );
 
 test( 'a refusal (409 while a command runs) shows its message and changes nothing', async () => {
