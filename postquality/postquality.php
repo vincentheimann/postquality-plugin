@@ -169,7 +169,7 @@ add_action('uninstall_' . plugin_basename(__FILE__), ['PostQuality_License', 'fo
 // the SDK cleared it (bug 135). See memory/freemium-and-roles.md.
 add_action('activate_' . plugin_basename(__FILE__), ['PostQuality_License', 'note_opt_out'], 9);
 add_action('activate_' . plugin_basename(__FILE__), ['PostQuality_License', 'keep_opt_out'], 11);
-// Capability upgrade for installs updated without reactivation (REST and cron requests included).
+// Upgrade for installs updated without reactivation (REST and cron requests included): stored names, capabilities, table version.
 add_action('init', ['PostQuality_Activator', 'maybe_upgrade']);
 
 /* ─── REST API ───────────────────────────────────────────────────────── */

@@ -330,9 +330,10 @@ $caps_before = caps_snapshot();
 PostQuality_Activator::maybe_upgrade();
 $moved = [];
 foreach ($old_values as $old => $value) {
+    if ($old === 'pqm_db_version') { continue; } // moves as 3.9.0, then the table version check records the running version (PQM-9, Row 2b)
     if (array_key_exists($old, $GLOBALS['tw']['options']) || serialize($GLOBALS['tw']['options'][new_name($old)] ?? null) !== serialize($value)) { $moved[] = $old; }
 }
-check('each of the 11 options sits under its new name with the identical value, and the old name is gone' . describe($moved), $moved === []);
+check('each of the 11 options (the table version aside, see Row 2b) sits under its new name with the identical value, and the old name is gone' . describe($moved), $moved === []);
 check('the autoload flag travels with the option (the version report and the dismissed nudge stay unautoloaded)',
     $GLOBALS['tw']['autoload']['postquality_workflow_version_seen'] === false && $GLOBALS['tw']['autoload']['postquality_cron_nudge_dismissed'] === false
     && $GLOBALS['tw']['autoload']['postquality_settings'] === true);
@@ -357,7 +358,8 @@ check('the table is renamed with every row kept',
 check('the capability version check found the moved version and granted nothing (postquality_caps_version = CAPS_VERSION, written once by the move)',
     $GLOBALS['tw']['options']['postquality_caps_version'] === (string) PostQuality_Features::CAPS_VERSION
     && array_count_values($GLOBALS['tw']['writes'])['postquality_caps_version'] === 1);
-check('the finished flag is set last', end($GLOBALS['tw']['writes']) === FLAG && $GLOBALS['tw']['options'][FLAG] === 1);
+check('the finished flag is set last of the migration; only the table version (PQM-9) is written after it',
+    array_slice($GLOBALS['tw']['writes'], -2) === [FLAG, 'postquality_db_version'] && $GLOBALS['tw']['options'][FLAG] === 1);
 check('nothing under pqm_ anywhere' . describe($l = pqm_leftovers()), $l === []);
 $state = serialize([$GLOBALS['tw']['options'], caps_snapshot(), $GLOBALS['tw']['user_meta'], $GLOBALS['tw']['cron'], $GLOBALS['wpdb']->tables]);
 $GLOBALS['tw']['writes'] = []; $GLOBALS['tw']['users_queries'] = []; $GLOBALS['wpdb']->queries = [];
@@ -578,6 +580,27 @@ check('no user (cron, WP-CLI): the reload runs once on user 0 and holds no caps'
 old_site();
 $migrate();
 check('... and writes nothing: the option and meta writes are the migration\'s alone, no user 0 stored',
-    [$GLOBALS['tw']['writes'], $GLOBALS['tw']['meta_writes']] === $writes && $no_user_0);
+    [array_slice($writes[0], 0, -1), $writes[1]] === [$GLOBALS['tw']['writes'], $GLOBALS['tw']['meta_writes']] && $no_user_0);
+
+/* ─── Row 2b (PQM-9): the table version follows an in-place update ───── */
+echo "Row 2b — PQM-9: maybe_upgrade() records the running version once per release, only after the names have moved\n";
+$version = static fn() => $GLOBALS['tw']['options']['postquality_db_version'] ?? null;
+old_site();
+PostQuality_Activator::maybe_upgrade();
+check('an in-place update from 3.9.0: dbDelta ran once on the new table and the stored version is the running one',
+    $GLOBALS['wpdb']->ddl === ['wp_postquality_reviews'] && $version() === POSTQUALITY_VERSION);
+$ddl = $GLOBALS['wpdb']->ddl; $writes = $GLOBALS['tw']['writes'];
+PostQuality_Activator::maybe_upgrade();
+check('the next request: no dbDelta, no write', $GLOBALS['wpdb']->ddl === $ddl && $GLOBALS['tw']['writes'] === $writes);
+reset_world();
+PostQuality_Activator::activate();
+$ddl = $GLOBALS['wpdb']->ddl; $GLOBALS['tw']['writes'] = [];
+PostQuality_Activator::maybe_upgrade();
+check('a fresh install or an already current site: no dbDelta, no write', $GLOBALS['wpdb']->ddl === $ddl && $GLOBALS['tw']['writes'] === [] && $version() === POSTQUALITY_VERSION);
+old_site();
+$GLOBALS['wpdb']->fail_rename = true;
+PostQuality_Activator::maybe_upgrade();
+check('a failed table rename: the names flag stays unset and no dbDelta runs (no empty new table beside the old one)',
+    !isset($GLOBALS['tw']['options'][FLAG]) && $GLOBALS['wpdb']->ddl === [] && $version() === '3.9.0');
 
 harness_exit();
