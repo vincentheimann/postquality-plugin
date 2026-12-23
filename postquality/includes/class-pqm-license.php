@@ -23,6 +23,9 @@ class PostQuality_License {
      */
     const LAPSED_OPTION = 'postquality_license_lapsed';
 
+    /** The SDK's hidden pricing page: the menu slug plus `-pricing` (PQM-26). */
+    const PRICING_PAGE = 'postquality-dashboard-pricing';
+
     /**
      * The time the Pro build first ran licensed on this site (bug 177): written
      * once, so the one workflow check at the move to Pro is never repeated.
@@ -85,6 +88,23 @@ class PostQuality_License {
     /** The SDK's after_license_activation: a license is on the site again, the lapse is over (bug 93). */
     public static function forget_lapse__premium_only(): void {
         delete_option( self::LAPSED_OPTION );
+    }
+
+    /**
+     * The SDK's hidden pricing page (menu config `'pricing' => false`) is registered under no menu, so core
+     * finds no title for it and passes null to strip_tags() in admin-header.php (PHP 8.1 deprecation, PQM-26).
+     * Called late on admin_menu: gives that one page the title core would have read, on the page's own load
+     * hook, which runs before the header prints. The SDK, its page and the pricing_url filter stay as they are.
+     */
+    public static function register_pricing_title__premium_only(): void {
+        add_action( 'load-' . get_plugin_page_hookname( self::PRICING_PAGE, '' ), [ self::class, 'set_pricing_title__premium_only' ] );
+    }
+
+    /** The load hook of the page above: a title only where core found none. */
+    public static function set_pricing_title__premium_only(): void {
+        if ( empty( $GLOBALS['title'] ) ) {
+            $GLOBALS['title'] = sprintf( '%s – %s', 'PostQuality', __( 'Pricing', 'postquality' ) );
+        }
     }
 
     /**

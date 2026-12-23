@@ -147,6 +147,8 @@ if ( postquality_fs()->is__premium_only() ) {
     postquality_fs()->add_action('after_license_activation', ['PostQuality_License', 'forget_lapse__premium_only']);
     // Bug 177: the first licensed admin load notes the move to Pro and schedules the one workflow check.
     add_action('admin_init', ['PostQuality_Admin', 'note_pro__premium_only']);
+    // PQM-26: the SDK's hidden pricing page gets the title core finds no menu for (no strip_tags() deprecation).
+    add_action('admin_menu', ['PostQuality_License', 'register_pricing_title__premium_only'], 99);
     postquality_fs()->add_filter('sticky_message_license_expired', static fn($message) => sprintf(
         '%s <a href="%s">%s</a>',
         $message,
