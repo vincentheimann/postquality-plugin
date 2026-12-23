@@ -65,6 +65,7 @@ jest.mock(
 			children,
 			isBusy,
 			isPressed,
+			isDestructive,
 			variant,
 			size,
 			__next40pxDefaultSize,
