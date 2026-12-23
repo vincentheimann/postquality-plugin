@@ -1057,6 +1057,25 @@ $GLOBALS['tw']['caps'] = ['read'];
 check('rights: the permission callback still needs postquality_view_reviews, with or without the filters', PostQuality_REST_API::check_view_reviews() === false);
 $GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'read', 'edit_others_posts', 'edit_published_posts'];
 check('rights: the route is registered with check_view_reviews', ($routes[$ns . '/posts']['permission_callback'] ?? null) === ['PostQuality_REST_API', 'check_view_reviews']);
+// Review of PQM-47: the filters only narrow. The listable-post clauses stay in both queries,
+// injected text never reaches the SQL, and the editable path still drops posts the viewer may not edit.
+[$items, $wpdb] = $clause_in(['author' => 7, 'updated' => 'older-12m'], 'scope');
+check('scope: with both filters, both queries keep publish/pending posts of type post only',
+    strpos($items['sql'], "p.post_status IN ('publish', 'pending')") !== false && strpos($items['sql'], "p.post_type = 'post'") !== false
+    && strpos($count_sql($wpdb), "p.post_status IN ('publish', 'pending')") !== false && strpos($count_sql($wpdb), "p.post_type = 'post'") !== false);
+[$items, $wpdb] = $clause_in(['author' => '7 OR 1=1'], 'inject');
+check('author "7 OR 1=1": cast to the integer 7 and prepared, nothing else reaches the SQL',
+    prepared_with($wpdb, 'post_author = %d')['args'] === [7] && strpos($items['sql'], 'OR 1=1') === false && strpos($count_sql($wpdb), 'OR 1=1') === false);
+$base = limit_args(pick_request([], [[]])[1])['sql'];
+foreach (["30d' OR '1'='1", '30d) OR (1', '<= NOW()'] as $bad) {
+    [$items, $wpdb] = $clause_in(['updated' => $bad], 'inject');
+    check('updated ' . var_export($bad, true) . ': not a preset, both queries as without it',
+        $items['sql'] === $base && strpos($count_sql($wpdb), 'GREATEST(p.post_modified_gmt, p.post_date_gmt) ') === false
+        && strpos($count_sql($wpdb), "'1'='1") === false && strpos($count_sql($wpdb), 'NOW()') === false);
+}
+[$data, $wpdb] = pick_request(['editable' => true, 'author' => 5, 'per_page' => 20], [[pick_row('7', 'Mine'), pick_row('8', 'Not mine')]], [5 => 'Ada'], [8]);
+check('editable + author: the author clause is in the batch query and a post the viewer may not edit is still dropped',
+    prepared_with($wpdb, 'post_author = %d')['args'] === [5] && array_column($data['items'], 'post_id') === [7]);
 
 /** How many item batches were read (prepare()s carrying LIMIT). */
 function batch_reads(PQM_Stub_WPDB $wpdb): int { return count(array_filter($wpdb->prepared, fn($p) => strpos($p['sql'], 'LIMIT %d OFFSET %d') !== false)); }
