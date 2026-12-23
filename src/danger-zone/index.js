@@ -279,7 +279,7 @@ const ACTIONS = [
 		description: ( state ) =>
 			state.multisite
 				? __(
-						'Removes what the plugin stores for this site, then sets it up again, as after a fresh activation. The sites of the network share users, so what the plugin keeps per user stays.',
+						'Removes what the plugin stores for this site, then sets it up again, as after a fresh activation. The monthly counters and dismissed notices of users stay: every site of the network shares them.',
 						'postquality'
 					)
 				: __(
