@@ -110,7 +110,7 @@ function parsed_input(string $command, array $extra = [], ?array $nodes = null):
 
 echo "Parse Input\n";
 $base = parsed_input('review');
-check('stamps workflow_version 11', $base['workflow_version'] === 11 && $base['error'] === false);
+check('stamps workflow_version 12', $base['workflow_version'] === 12 && $base['error'] === false);
 check('passes post_rest_url through unchanged (story 35)', $base['post_rest_url'] === 'http://example.test:8080/blog/?rest_route=/wp/v2/pages/7');
 
 /* Row (story 2): the test ping — Parse Input → Ping OK → the body POST Result to WordPress sends back */
@@ -119,14 +119,14 @@ $ping_url = 'https://example.test/wp-json/post-quality/v1/ping/abcdefghij0123456
 $ping = run_code('Parse Input', ['body' => ['command' => 'ping', 'source' => 'pqm-test-connection', 'callback_url' => $ping_url, 'auth_token' => 'token']]);
 check('Parse Input: the ping item carries the callback address and token, stamps 11, no post, no notification',
     $ping['command'] === 'ping' && $ping['ping'] === true && $ping['error'] === false && $ping['callback_url'] === $ping_url && $ping['auth_token'] === 'token'
-    && $ping['notification_url'] === '' && $ping['workflow_version'] === 11 && !array_key_exists('post_id', $ping));
+    && $ping['notification_url'] === '' && $ping['workflow_version'] === 12 && !array_key_exists('post_id', $ping));
 $ok = run_code('Ping OK', $ping);
 check('Ping OK passes the item through with score 0, status \'\', result \'{}\' (no error)', $ok['callback_url'] === $ping_url && $ok['auth_token'] === 'token'
-    && $ok['overall_score'] === 0 && $ok['status'] === '' && $ok['result'] === '{}' && $ok['error'] === false && $ok['workflow_version'] === 11);
+    && $ok['overall_score'] === 0 && $ok['status'] === '' && $ok['result'] === '{}' && $ok['error'] === false && $ok['workflow_version'] === 12);
 check('Ping OK → Result Ready → POST Result to WordPress, the same connections every review takes',
     if_target('Ping OK', 0) === 'Result Ready' && if_target('Result Ready', 0) === 'POST Result to WordPress');
-check('the callback body: command ping, no post_id, score 0, status \'\', result {}, version 11, error_message \'\'',
-    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 11, 'error_message' => '']);
+check('the callback body: command ping, no post_id, score 0, status \'\', result {}, version 12, error_message \'\'',
+    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'error_message' => '']);
 $post_node = $NODES['POST Result to WordPress']['parameters'];
 check('the callback node reads its address and X-PQM-Token header from the item: /ping/{id} and the site\'s token', run_expr($post_node['url'], $ok) === $ping_url
     && run_expr(array_column($post_node['headerParameters']['parameters'], 'value', 'name')['X-PQM-Token'], $ok) === 'token');
@@ -169,7 +169,7 @@ foreach ($agents as $agent => $parse) {
     $body = post_body($item);
     check("$parse: error true, message names the agent and the API text", $item['error'] === true && $item['message'] === $want);
     check("$parse: POST body error_message = message, status '', result {}",
-        $body['error_message'] === $want && $body['status'] === '' && $body['result'] === [] && $body['post_id'] === 7 && $body['workflow_version'] === 11);
+        $body['error_message'] === $want && $body['status'] === '' && $body['result'] === [] && $body['post_id'] === 7 && $body['workflow_version'] === 12);
 }
 $item = run_code('Parse Review Result', ['error' => ['message' => 'connect ECONNREFUSED']], parse_refs($base, 'Parse Review Result'));
 check('no description → falls back to the error message', $item['message'] === 'Review Agent could not get an answer from the model: connect ECONNREFUSED');
@@ -188,34 +188,69 @@ foreach ($agents as $agent => $parse) {
 $item = run_code('Parse Review Result', ['error' => ['message' => '502 - "Bad Gateway"', 'error' => 'Bad Gateway']], parse_refs($base, 'Parse Review Result'));
 check('StatusCodeError with a string body → the body as is', $item['message'] === 'Review Agent could not get an answer from the model: Bad Gateway');
 
-/* Row: unparseable output — 2xx but not JSON / no delimiter (bug 117: a reply with no object keeps this message) */
-echo "Unparseable output\n";
-$garbage = ['content' => [['type' => 'text', 'text' => 'Sorry, I cannot help with that.']]];
-foreach ($agents as $agent => $parse) {
-    $item = run_code($parse, $garbage, parse_refs($base, $parse));
-    $want = $agent === 'Rewrite' ? 'Rewrite Agent: could not find CONTENT_HTML delimiter.' : "$agent Agent returned invalid JSON.";
-    check("$parse: today's message, forwarded as error_message", $item['error'] === true && $item['message'] === $want && post_body($item)['error_message'] === $want);
+/** The four plain messages of the stop-reason contract (workflow version 12), per agent. */
+function msg_cut(string $agent): string {
+    $kept = $agent === 'Rewrite' ? 'so your post was not changed' : 'so nothing was saved';
+    return "$agent Agent returned an answer that was cut off before it ended, $kept. Run the command again; if it stops again, the post may be too long for one run.";
+}
+function msg_refused(string $agent): string {
+    $kept = $agent === 'Rewrite' ? 'so your post was not changed' : 'so nothing was saved';
+    return "$agent Agent: Claude declined to answer for this post, $kept. Run the command again, or ask an administrator to pick another model in Settings → AI.";
+}
+function msg_empty(string $agent): string {
+    $kept = $agent === 'Rewrite' ? 'so your post was not changed' : 'so nothing was saved';
+    return "$agent Agent returned an empty answer, $kept. Run the command again.";
+}
+function msg_unreadable(string $agent): string {
+    return $agent === 'Rewrite' ? 'Rewrite Agent: could not find CONTENT_HTML delimiter.'
+        : "$agent Agent returned an answer that could not be read, so nothing was saved. Run the command again.";
 }
 
-/* Row (story 164): HTTP 200 with no text block — an empty content, only thinking blocks (Fable 5.2's come back
-   with empty text), a refusal without text. Stored as an error with today's message, never a score; a node that
-   throws counts as a failed row (n8n would end the run before the callback). */
-echo "Reply with no text block\n";
-$no_text = [
-    'empty content'        => ['content' => [], 'stop_reason' => 'end_turn'],
-    'thinking blocks only' => ['content' => [['type' => 'thinking', 'thinking' => '', 'signature' => 'sig'], ['type' => 'thinking', 'thinking' => '', 'signature' => 'sig']], 'stop_reason' => 'max_tokens'],
-    'refusal with no text' => ['content' => [], 'stop_reason' => 'refusal'],
+/* Row: unparseable output — 2xx but not JSON / no delimiter (bug 117: a reply with no object keeps a distinct message) */
+echo "Unparseable output\n";
+$garbage = ['content' => [['type' => 'text', 'text' => 'Sorry, I cannot help with that.']], 'stop_reason' => 'end_turn'];
+foreach ($agents as $agent => $parse) {
+    $item = run_code($parse, $garbage, parse_refs($base, $parse));
+    $want = msg_unreadable($agent);
+    check("$parse: the unreadable-answer message, forwarded as error_message", $item['error'] === true && $item['message'] === $want && post_body($item)['error_message'] === $want);
+}
+
+/* Row (story 164, PQM-65): HTTP 200 with no text block or a stop reason that says why. An error with a distinct
+   plain message per cause, never a score; a node that throws counts as a failed row (n8n would end the run
+   before the callback). */
+echo "Reply with no text block, cut off, refused\n";
+$thinking = [['type' => 'thinking', 'thinking' => '', 'signature' => 'sig'], ['type' => 'thinking', 'thinking' => '', 'signature' => 'sig']];
+$cut_object = '{"overall_score": 72, "status": "ship", "structure": {"score": 80, "issues": ["The second para';
+$cases = [ // case => [reply, message builder]
+    'empty content'                    => [['content' => [], 'stop_reason' => 'end_turn'], 'msg_empty'],
+    'blank text'                       => [['content' => [['type' => 'text', 'text' => " \n"]], 'stop_reason' => 'end_turn'], 'msg_empty'],
+    'thinking blocks only, end_turn'   => [['content' => $thinking, 'stop_reason' => 'end_turn'], 'msg_empty'],
+    'thinking blocks only, max_tokens' => [['content' => $thinking, 'stop_reason' => 'max_tokens'], 'msg_cut'],
+    'cut-off object, max_tokens'       => [['content' => [['type' => 'text', 'text' => $cut_object]], 'stop_reason' => 'max_tokens'], 'msg_cut'],
+    'cut-off object in a fence'        => [['content' => [['type' => 'text', 'text' => "```json\n" . $cut_object]], 'stop_reason' => 'max_tokens'], 'msg_cut'],
+    'cut-off rewrite, no end delimiter' => [['content' => [['type' => 'text', 'text' => '<<<CONTENT_HTML>>><p>The first para']], 'stop_reason' => 'max_tokens'], 'msg_cut'],
+    'context window filled'            => [['content' => [['type' => 'text', 'text' => $cut_object]], 'stop_reason' => 'model_context_window_exceeded'], 'msg_cut'],
+    'refusal with no text'             => [['content' => [], 'stop_reason' => 'refusal'], 'msg_refused'],
+    'refusal with partial text'        => [['content' => [['type' => 'text', 'text' => 'I cannot']], 'stop_reason' => 'refusal'], 'msg_refused'],
 ];
-foreach ($no_text as $case => $reply) {
+foreach ($cases as $case => [$reply, $builder]) {
     foreach ($agents as $agent => $parse) {
         $item = run_code($parse, $reply, parse_refs($base, $parse), null, true);
-        $want = $agent === 'Rewrite' ? 'Rewrite Agent: could not find CONTENT_HTML delimiter.' : "$agent Agent returned invalid JSON.";
+        $want = $builder($agent);
         $body = $item === null ? null : post_body($item);
-        check("$parse, $case: error true, today's message, the same error_message in the callback, no score",
+        check("$parse, $case: error true, \"" . substr($want, strlen($agent) + 1, 28) . "…\", the same error_message in the callback, no score",
             $item !== null && $item['error'] === true && $item['message'] === $want
             && $body['error_message'] === $want && $body['status'] === '' && $body['overall_score'] === 0 && $body['result'] === []);
     }
 }
+// The three causes read differently, and each says what to do.
+foreach ($agents as $agent => $parse) {
+    check("$agent: cut off, refused, empty and unreadable are four distinct messages",
+        count(array_unique([msg_cut($agent), msg_refused($agent), msg_empty($agent), msg_unreadable($agent)])) === 4);
+}
+// A complete object that ended with end_turn is stored: the stop reason only matters when it says the answer is cut off or refused.
+$item = run_code('Parse Review Result', ['content' => [['type' => 'text', 'text' => json_encode(['overall_score' => 72, 'status' => 'ship'])]], 'stop_reason' => 'end_turn'], parse_refs($base, 'Parse Review Result'));
+check('Review, end_turn with the object: stored, no message', $item['error'] === false && $item['overall_score'] === 72);
 
 /* Row: rewrite parse failure — Rewrite Parsed? sends it away from Update WP Post */
 echo "Rewrite parse failure\n";
@@ -341,8 +376,8 @@ foreach ($reply_objects as $agent => [$obj, $score, $status]) {
         check("$parse, $shape: the bare run's item and callback body", $item === $bare && post_body($item) === $bare_body);
     }
     $item = run_code($parse, text_reply("```json\n$p\n```\n<thinking>One more {thought}.</thinking>"), parse_refs($base, $parse));
-    check("$parse, fenced, then a passage holding a brace: \"$agent Agent returned invalid JSON.\"",
-        $item['error'] === true && $item['message'] === "$agent Agent returned invalid JSON." && post_body($item)['error_message'] === $item['message']);
+    check("$parse, fenced, then a passage holding a brace: the unreadable-answer message",
+        $item['error'] === true && $item['message'] === msg_unreadable($agent) && post_body($item)['error_message'] === $item['message']);
 }
 
 /* ─── Bug 97: the notification branch reads the item at Result Ready, not WordPress's reply ── */
@@ -519,9 +554,9 @@ $free_nodes = array_column($free_t['nodes'], null, 'name');
 foreach (['sources', 'seo', 'audit', 'rewrite'] as $paid) {
     echo "Paid command on the Free template ($paid)\n";
     $in = parsed_input($paid, ['notification_url' => $hook], $free_nodes);
-    check("$paid: the rejected item keeps callback, token and post, error true, version 11, variant free",
+    check("$paid: the rejected item keeps callback, token and post, error true, version 12, variant free",
         $in['error'] === true && $in['command'] === $paid && $in['post_id'] === 7 && $in['auth_token'] === 'token'
-        && $in['callback_url'] === 'https://example.test/wp-json/post-quality/v1/save-review' && $in['workflow_version'] === 11 && ($in['workflow_variant'] ?? null) === 'free');
+        && $in['callback_url'] === 'https://example.test/wp-json/post-quality/v1/save-review' && $in['workflow_version'] === 12 && ($in['workflow_variant'] ?? null) === 'free');
     $out  = run_code('Error Fallback', $in, [], $free_nodes);
     $body = post_body($out, $free_nodes);
     check("$paid: the POST body carries post, command, variant free and the sentence as error_message",

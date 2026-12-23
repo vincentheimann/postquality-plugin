@@ -255,10 +255,10 @@ foreach ($expected_split as [$role_name, $is_pro, $exp_hidden, $exp_gated]) {
 
 /* Bug 177: the third reason, `workflow` — a licensed site whose stored report says Free holds its paid commands. */
 echo "Row 4b — role → plan → workflow; free-tier commands never held; the report decides, nothing else\n";
-$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$free_report = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 foreach (['administrator', 'editor', 'author', 'contributor'] as $role_name) {
     foreach ([false, true] as $is_pro) {
-        foreach ([null, ['version' => 11, 'via' => 'test', 'at' => 1], $free_report] as $report) {
+        foreach ([null, ['version' => 12, 'via' => 'test', 'at' => 1], $free_report] as $report) {
             reset_world(['administrator', 'editor', 'author', 'contributor'], $is_pro, $role_name);
             PostQuality_Features::register_capabilities();
             $GLOBALS['tw']['report'] = $report;

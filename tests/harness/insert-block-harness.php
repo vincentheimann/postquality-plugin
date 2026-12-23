@@ -406,7 +406,7 @@ $GLOBALS['tw']['options']['postquality_settings'] = [];
 /* Bug 177: a paid command held for its workflow is still inserted — the stored result calls no workflow. */
 echo "Sources held for the workflow (bug 177)\n";
 as_user($editor, [7], true);
-$GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 check('the gate reason is workflow, yet the insert route lets the command through', PostQuality_Features::why_not('sources') === 'workflow'
     && PostQuality_REST_API::check_can_insert(req(7, 'sources')) === true);
 $GLOBALS['tw']['options']['postquality_settings'] = ['n8n_webhook_url' => 'https://n8n.example/webhook'];
@@ -474,7 +474,7 @@ check('items trimmed, blanks and non-scalars dropped', str_starts_with(written()
 /* Row: no items */
 echo "Held sources inserted end to end (bug 177)\n";
 as_user($editor, [7], true);
-$GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 $GLOBALS['tw']['options']['postquality_settings'] = [];
 run_insert('sources', [stored('sources', 'ship', ['rewritten_sources' => $three])], $content, [$intro]);
 check('stored Sources items are inserted although the workflow is held', written() === serialize_blocks([$intro]) . "\n\n" . list_html($three, 'sources'));
