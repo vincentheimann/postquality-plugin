@@ -703,12 +703,21 @@ class PostQuality_DB {
     }
 
     /**
-     * Get posts that need a $command run (never run, low score, or stale),
-     * judged by each post's latest result of that command (ticket 3: a
+     * Get posts that need a $command run (never run, low score and changed
+     * since, or stale), judged by each post's latest result of that command (ticket 3: a
      * scheduled audit moves on instead of re-picking the same posts).
      * The latest row is the highest id, joined on that id alone, so a
      * placeholder and a result of the same second list the post once
      * (bug 137).
+     *
+     * PQM-77: a low score picks the post again only when it was changed
+     * after that result: the later of `post_modified_gmt` and
+     * `post_date_gmt` is compared with `reviewed_at`, both in GMT, in one
+     * condition of the same query. A post never run, one whose latest
+     * result is older than the age, and one whose latest row is a failed
+     * run (`error` or empty, stored with score 0, so that a failed Review is
+     * run again) or a placeholder that never got its result, are
+     * picked as before: nothing was said about those posts yet.
      */
     public static function get_posts_needing_review( int $min_score = 60, int $max_age_days = 30, int $limit = 10, string $command = 'review' ): array {
         global $wpdb;
@@ -720,7 +729,7 @@ class PostQuality_DB {
                    lr.overall_score, lr.reviewed_at
             FROM {$wpdb->posts} p
             LEFT JOIN (
-                SELECT r1.post_id, r1.overall_score, r1.reviewed_at
+                SELECT r1.post_id, r1.overall_score, r1.reviewed_at, r1.status
                 FROM {$table} r1
                 INNER JOIN (
                     SELECT MAX(id) AS max_id
@@ -733,7 +742,7 @@ class PostQuality_DB {
               AND p.post_type = 'post'
               AND (
                   lr.post_id IS NULL
-                  OR lr.overall_score < %d
+                  OR ( lr.overall_score < %d AND ( lr.status IN ('error', '', 'processing') OR GREATEST( p.post_modified_gmt, p.post_date_gmt ) > lr.reviewed_at ) )
                   OR lr.reviewed_at < %s
               )
             ORDER BY lr.reviewed_at ASC, p.post_date DESC

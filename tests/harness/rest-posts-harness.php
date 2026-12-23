@@ -1243,6 +1243,25 @@ check('items [] with yoast_active true, no cache prime',
     $data['items'] === [] && $data['yoast_active'] === true && $GLOBALS['tw']['meta_primes'] === []);
 $GLOBALS['tw']['post_meta'] = [];
 
+/* ─── PQM-77: a low score picks a post again only when it was changed after that result ── */
+echo "Cron selection: low score only when changed since the result (PQM-77)\n";
+defined('DAY_IN_SECONDS') || define('DAY_IN_SECONDS', 86400);
+$wpdb = fresh_wpdb([], []);
+PostQuality_DB::get_posts_needing_review(60, 30, 5, 'review');
+$p   = prepared_with($wpdb, 'MAX(id)');
+$sql = preg_replace('/\s+/', ' ', $p['sql'] ?? '');
+check('low score is conditioned on the later of modified and publication date (GMT) after reviewed_at',
+    str_contains($sql, 'GREATEST( p.post_modified_gmt, p.post_date_gmt ) > lr.reviewed_at ) )'));
+check('a failed run (error or empty status) or a placeholder is picked as before, changed or not',
+    str_contains($sql, "lr.overall_score < %d AND ( lr.status IN ('error', '', 'processing') OR GREATEST(") && str_contains($sql, 'r1.reviewed_at, r1.status FROM'));
+check('never-run reason kept (no latest row)', str_contains($sql, 'lr.post_id IS NULL OR ( lr.overall_score'));
+check('age reason kept and not conditioned on a change', str_contains($sql, ') OR lr.reviewed_at < %s )'));
+check('both sides in GMT: no local-time column, no time-zone conversion in the SQL',
+    !preg_match('/p\.post_(modified|date)(?!_gmt)\b/', explode(' ORDER BY ', $sql)[0]) && !str_contains($sql, 'CONVERT_TZ') && !str_contains($sql, 'UTC_TIMESTAMP'));
+check('no per-post query: one prepared statement; no new placeholder (command, min_score, cutoff, limit)',
+    count($p['args']) === 4 && substr_count($p['sql'], '%') === 4);
+check('order unchanged: oldest result first, then newest post', str_contains($sql, 'ORDER BY lr.reviewed_at ASC, p.post_date DESC LIMIT %d'));
+
 /* ─── Ticket 3: cron selection per command — PostQuality_DB::get_posts_needing_review()
        prepares the command as %s in the latest-row subquery; bug 137 joins that row on its id ── */
 echo "Cron selection per command (ticket 3, bug 137)\n";

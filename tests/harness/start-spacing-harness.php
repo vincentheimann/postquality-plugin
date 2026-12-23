@@ -213,7 +213,7 @@ check('every delay the code asked for was the gap (one second short only on a cl
 /* ─── Row: a failed Review can be run again ──────────────────────────── */
 echo "A failed Review is picked again\n";
 $db = (string) file_get_contents($base . '/includes/class-pqm-db.php');
-check('the next batch selects a post whose newest row scores under the minimum (a failed row stores 0)', str_contains($db, 'OR lr.overall_score < %d'));
+check('the next batch selects a post whose newest row scores under the minimum (a failed row stores 0)', str_contains($db, 'OR ( lr.overall_score < %d AND ( lr.status IN (\'error\', \'\', \'processing\') OR GREATEST('));
 $rest = (string) file_get_contents($base . '/includes/class-pqm-rest-api.php');
 $tpl = (string) file_get_contents($base . '/templates/n8n-workflow.json');
 check('a failed run reaches the site with score 0 (the callback sends `overall_score || 0`, stored absint)',
