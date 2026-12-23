@@ -158,18 +158,28 @@ check('no License Key field in any plan', strpos($html, 'postquality_settings[li
     && strpos(render_for($admin_caps, false), 'postquality_settings[license_key]') === false);
 postquality_fs()->has_license = false;
 $html = render_for($admin_caps, false);
-check('Free: plan line says Free + the one Get Pro link to the pricing page',
-    strpos($html, 'Current plan: Free') !== false && substr_count($html, $get_pro) === 1 && strpos($html, 'has lapsed') === false);
+// PQM-45: the line says what Pro adds, by outcome, naming no paid agent (the Free build shows this same line).
+$free_copy = 'Current plan: Free — Review and Key Takeaways are included. Pro adds a rewrite of the post\'s text, saved as Pending Review until you publish it, a check of the post\'s claims for sources, a suggested search keyphrase and meta description, reviews on a schedule, and a choice of what each role may do. ';
+check('Free: plan line says Free, what Pro adds, then the one Get Pro link to the pricing page',
+    strpos($html, $free_copy . $get_pro) !== false && substr_count($html, $get_pro) === 1 && strpos($html, 'has lapsed') === false
+    && !preg_match('/\b(Rewrite|Sources|SEO|Audit)\b/', $free_copy));
 postquality_fs()->has_license = true; // expired or cancelled: a license the SDK no longer lets unlock Pro
 $html = render_for($admin_caps, false);
 $renew_pro = '<a href="' . POSTQUALITY_PRICING_URL . '">Renew Pro</a>'; // owner decision on bug 93: the pricing page, not the Account page
-$lapse_copy = 'Current plan: Free — your Pro license has lapsed. Your overrides, schedules and role settings are kept and apply again once you renew. ';
+$lapse_copy = 'Current plan: Free — your Pro license has lapsed. Renewing brings back Rewrite, Sources, SEO and Audit; your overrides, schedules and role settings are kept and apply again. '; // PQM-45
 $shows_lapse = static fn(string $html) => strpos($html, $lapse_copy . $renew_pro) !== false && substr_count($html, $renew_pro) === 1
     && strpos($html, $get_pro) === false && strpos($html, 'Renew on the Account page') === false;
 check('Lapsed, license still attached (cancelled): the lapse copy + "Renew Pro" to the pricing page, no Get Pro', $shows_lapse($html));
+$editor_lapsed = render_for($editor_caps, false); // the same lapsed state, rendered for an Editor
 postquality_fs()->has_license = false;
+$editor_free = render_for($editor_caps, false);
 check('Editor: no License section', strpos(render_for($editor_caps, true), '>License</h2>') === false
-    && strpos(render_for($editor_caps, false), $get_pro) === false);
+    && strpos($editor_free, $get_pro) === false);
+// PQM-45 AC3, scoped to its License lines: the Pro build's locked-section notes ("Available with Pro…", rows above) are
+// the feature gate's, which the item must not change, and the Free build has none of them (free-build-harness).
+check('PQM-45 AC3, Editor: neither License line on a free or a lapsed site (no "Pro adds", no Get Pro, no Renew Pro)',
+    strpos($editor_free . $editor_lapsed, 'Pro adds') === false && strpos($editor_free . $editor_lapsed, '>Get Pro<') === false
+    && strpos($editor_free . $editor_lapsed, '>Renew Pro<') === false && strpos($editor_lapsed, 'has lapsed') === false);
 
 /* Rows (bug 93): the SDK's sync detaches an expired license, so the Pro build records the lapse. The hooks are fired
  * as the SDK fires them, in its order, through the callbacks the main file registered on postquality_fs() (WordPress

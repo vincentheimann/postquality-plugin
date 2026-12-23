@@ -294,10 +294,60 @@ describe( 'Setup dialog configuration steps', () => {
 			} )
 		);
 		expect( heading() ).toBe( 'Step 6 of 6: Turn on scheduled reviews' );
-		expect(
-			document.querySelector( '.mock-notice-info' ).textContent
-		).toContain( 'available with Pro' );
+		// PQM-45: what Pro gives here, in one sentence, and one Get Pro link.
+		const notice = document.querySelector( '.mock-notice-info' );
+		expect( notice.textContent ).toBe(
+			'With Pro, scheduled reviews run every day or every week: first on the posts not reviewed yet, then on those that score low or were reviewed long ago. Get Pro'
+		);
+		const links = notice.querySelectorAll( 'a' );
+		expect( links ).toHaveLength( 1 );
+		expect( links[ 0 ].getAttribute( 'href' ) ).toBe(
+			'https://postquality.com/pricing/'
+		);
+		expect( document.querySelectorAll( '.pqm-setup-step a' ) ).toHaveLength(
+			1
+		);
 		expect( button( 'Turn on scheduled reviews' ) ).toBeUndefined();
+	} );
+
+	test( 'PQM-45: a free site with a stored schedule: what Pro lets you change, one Get Pro link', async () => {
+		await openDialog(
+			completedState( {
+				cron_enabled: true,
+				steps: {
+					...completedState().steps,
+					profile: true,
+					standards: true,
+				},
+			} )
+		);
+		const notice = document.querySelector( '.mock-notice-info' );
+		expect( notice.textContent ).toBe(
+			'Scheduled reviews are set up on this site. With Pro you choose how often they run and which posts they pick. Get Pro'
+		);
+		expect( notice.querySelectorAll( 'a' ) ).toHaveLength( 1 );
+	} );
+
+	test( 'PQM-45: a pro site: the schedule step shows no Pro line and no Get Pro link', async () => {
+		await openDialog(
+			completedState( {
+				is_pro: true,
+				steps: {
+					...completedState().steps,
+					profile: true,
+					standards: true,
+				},
+			} )
+		);
+		expect( heading() ).toBe( 'Step 6 of 6: Turn on scheduled reviews' );
+		const step = document.querySelector( '.pqm-setup-step' ).textContent;
+		expect( step ).not.toMatch( /\bPro\b/ );
+		expect(
+			document.querySelector(
+				'.pqm-setup-step a[href="https://postquality.com/pricing/"]'
+			)
+		).toBeNull();
+		expect( button( 'Turn on scheduled reviews' ) ).toBeDefined();
 	} );
 
 	test( 'the Free build (story 54): the same n8n steps, no schedule step', async () => {
@@ -317,6 +367,10 @@ describe( 'Setup dialog configuration steps', () => {
 		expect( list ).toContain( 'Connect your n8n' );
 		expect( list ).toContain( 'Set up the workflow' );
 		expect( list ).not.toContain( 'scheduled reviews' );
+		// PQM-45: on the Free build the step list and the last step name no Pro.
+		expect(
+			document.querySelector( '.mock-modal' ).textContent
+		).not.toMatch( /\bPro\b/ );
 	} );
 
 	test( 'a failed save names the cause, leaves the step open and ticks nothing', async () => {
@@ -354,5 +408,22 @@ describe( 'Setup dialog configuration steps', () => {
 			document.querySelector( '.mock-notice-info' ).textContent
 		).toContain( 'your role does not include' );
 		expect( button( 'Turn on scheduled reviews' ) ).toBeUndefined();
+	} );
+
+	test( 'PQM-45: no postquality_manage_agents on a free site: no Pro line, no Get Pro link', async () => {
+		await openDialog(
+			completedState( {
+				can_manage_agents: false,
+				steps: {
+					...completedState().steps,
+					profile: true,
+					standards: true,
+				},
+			} )
+		);
+		const step = document.querySelector( '.pqm-setup-step' ).textContent;
+		expect( step ).toContain( 'your role does not include' );
+		expect( step ).not.toMatch( /\bPro\b/ );
+		expect( document.querySelector( '.pqm-setup-step a' ) ).toBeNull();
 	} );
 } );
