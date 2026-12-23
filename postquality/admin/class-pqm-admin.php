@@ -312,7 +312,7 @@ class PostQuality_Admin
         wp_enqueue_script(
             'postquality-admin',
             POSTQUALITY_PLUGIN_URL . 'admin/js/pqm-admin.js',
-        [],
+        ['wp-a11y'], // PQM-81: wp.a11y.speak() announces a model change's locks
             filemtime(POSTQUALITY_PLUGIN_DIR . 'admin/js/pqm-admin.js'),
             true
         );
@@ -349,6 +349,11 @@ class PostQuality_Admin
                 'stateLoading' => __('The page is still loading its state. Try again in a moment.', 'postquality'), // story 76
                 'copiedValue' => __('Copied.', 'postquality'),
                 'copyFailed' => __('Could not copy automatically. The value is selected — press Ctrl+C.', 'postquality'),
+                // PQM-81: said once when a model change locks or unlocks a control.
+                'effortOn' => __('Reasoning Effort is now available for the selected model.', 'postquality'),
+                'effortOff' => __('Reasoning Effort is not available for the selected model.', 'postquality'),
+                'temperatureOn' => __('Temperature is now available for the selected model.', 'postquality'),
+                'temperatureOff' => __('Temperature is not available for the selected model.', 'postquality'),
             ],
         ]);
     }
@@ -1150,8 +1155,9 @@ class PostQuality_Admin
                                    value="<?php echo esc_attr($settings['custom_model']); ?>"
                                    class="regular-text code<?php echo $settings['default_model'] === 'custom' ? '' : ' pqm-hidden'; ?>"
                                    placeholder="claude-…"
-                                   aria-label="<?php esc_attr_e('Custom Claude model ID', 'postquality'); ?>" />
-                            <p class="description"><?php esc_html_e('The Claude model every agent uses unless it sets its own below. Prices are per million tokens (input / output). For a custom model ID that is not in the list, temperature, effort and thinking are not sent — the model runs with its own defaults — and each answer gets extra room for the model to think.', 'postquality'); ?></p>
+                                   aria-label="<?php esc_attr_e('Custom Claude model ID', 'postquality'); ?>"
+                                   aria-describedby="pqm_custom_model_hint" />
+                            <p class="description" id="pqm_custom_model_hint"><?php esc_html_e('The Claude model every agent uses unless it sets its own below. Prices are per million tokens (input / output). For a custom model ID that is not in the list, temperature, effort and thinking are not sent — the model runs with its own defaults — and each answer gets extra room for the model to think.', 'postquality'); ?></p>
                             <p class="description"><?php esc_html_e('Claude Fable 5.2 costs more than the other models and can take longer to answer.', 'postquality'); ?></p>
                             <p class="description"><?php esc_html_e('Claude Fable 5.2 and Claude Opus 5.6 need 30-day data retention on your Anthropic account. A standard account has it; an account with zero data retention may be refused.', 'postquality'); ?></p>
                         </td>
@@ -1363,6 +1369,7 @@ class PostQuality_Admin
                        inert and out of the POST, whatever the model-caps JS
                        toggles on the controls themselves. */ ?>
                 <fieldset disabled class="pqm-locked-section">
+                <legend class="screen-reader-text"><?php esc_html_e('Per-agent overrides are locked until the site has a Pro license', 'postquality'); ?></legend>
                 <?php endif; ?>
                 <p class="description pqm-agents-intro"><?php esc_html_e('Optionally pick a different model, adjust how it works, and add instructions per agent. Only the controls the selected model supports are shown. Changes apply on the next command — no n8n re-import needed.', 'postquality'); ?></p>
 
@@ -1544,6 +1551,7 @@ class PostQuality_Admin
                 </table>
                 <?php endif; ?>
                 <fieldset disabled class="pqm-locked-section">
+                <legend class="screen-reader-text"><?php esc_html_e('Scheduled reviews are locked until the site has a Pro license', 'postquality'); ?></legend>
                 <?php endif; ?>
                 <table class="form-table">
                     <?php if (!$cron_off_switch): ?>
@@ -1627,6 +1635,7 @@ class PostQuality_Admin
                 <?php if (!$is_pro): ?>
                 <p class="description pqm-locked-note"><?php esc_html_e('Available with Pro. Upgrade to choose what each role can do — until then, every role keeps what is shown here.', 'postquality'); ?></p>
                 <fieldset disabled class="pqm-locked-section">
+                <legend class="screen-reader-text"><?php esc_html_e('Role permissions are locked until the site has a Pro license', 'postquality'); ?></legend>
                 <?php endif; ?>
                 <p class="description"><?php esc_html_e('Saving applies these choices to every user with that role. Locked rows belong to roles that run the whole site, such as Administrator: you cannot take anything away from them.', 'postquality'); ?></p>
                 <?php /* Tells "tab posted with every box cleared" from "tab not

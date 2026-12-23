@@ -268,6 +268,10 @@
             var c = caps(model);
 
             var tempRow = box.querySelector('.pqm-temp-row');
+            var changes = []; // PQM-81: the locks this refresh flipped, announced by the caller
+            if (tempRow.querySelector('.pqm-temp-range').disabled === c.temperature) {
+                changes.push(c.temperature ? 'temperatureOn' : 'temperatureOff');
+            }
             tempRow.classList.toggle('pqm-locked', !c.temperature);
             tempRow.querySelector('.pqm-temp-range').disabled = !c.temperature;
             box.querySelector('.pqm-temp-desc').classList.toggle('pqm-hidden', !c.temperature);
@@ -275,6 +279,9 @@
 
             var effortSelect = box.querySelector('.pqm-agent-effort');
             var hasEffort = c.effortLevels.length > 0;
+            if (effortSelect.disabled === hasEffort) {
+                changes.push(hasEffort ? 'effortOn' : 'effortOff');
+            }
             effortSelect.disabled = !hasEffort;
             box.querySelector('.pqm-effort-desc').classList.toggle('pqm-hidden', !hasEffort);
             box.querySelector('.pqm-effort-hint').classList.toggle('pqm-hidden', hasEffort);
@@ -284,20 +291,38 @@
             if (hasEffort && effortSelect.options[effortSelect.selectedIndex] && effortSelect.options[effortSelect.selectedIndex].disabled) {
                 effortSelect.value = 'high'; // every effort-capable model supports 'high'
             }
+            return changes;
         }
 
-        function refreshAll() {
+        // PQM-81: WordPress's own live region says what a change locked or
+        // unlocked, once per change however many agent boxes it reaches.
+        function announce(changes) {
+            var i18n = postqualityAdmin.i18n || {};
+            var said = [];
+            changes.forEach(function (key) {
+                if (i18n[key] && said.indexOf(i18n[key]) === -1) said.push(i18n[key]);
+            });
+            if (said.length && window.wp && window.wp.a11y && window.wp.a11y.speak) {
+                window.wp.a11y.speak(said.join(' '), 'polite');
+            }
+        }
+
+        function refreshAll(event) {
             if (globalSelect && customField) {
                 customField.classList.toggle('pqm-hidden', globalSelect.value !== 'custom');
             }
-            document.querySelectorAll('.pqm-agent-box').forEach(refreshAgentBox);
+            var changes = [];
+            document.querySelectorAll('.pqm-agent-box').forEach(function (box) {
+                changes = changes.concat(refreshAgentBox(box) || []);
+            });
+            if (event && event.type) announce(changes); // not for the first sync at load
         }
 
         if (globalSelect) globalSelect.addEventListener('change', refreshAll);
         if (customField) customField.addEventListener('input', refreshAll);
         document.querySelectorAll('.pqm-agent-model').forEach(function (sel) {
             sel.addEventListener('change', function () {
-                refreshAgentBox(sel.closest('.pqm-agent-box'));
+                announce(refreshAgentBox(sel.closest('.pqm-agent-box')) || []);
             });
         });
 
