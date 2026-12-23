@@ -94,10 +94,11 @@ class PostQuality_Activator {
      * (deactivated, updated, deleted: `init` has fired, maybe_upgrade() never
      * ran) first gets its names moved, so the revoke below finds the setup
      * map and the Application Password it names.
-     * On a multisite network WordPress runs the deletion once for the whole
-     * network, so this removes the network-wide user meta too (PQM-96); the
-     * Danger Zone's "Delete all plugin data" takes the site's own part only
-     * (uninstall_site()).
+     * On a multisite network (not supported) WordPress runs the deletion once,
+     * in the site it is run from (uninstall_plugin(), no loop over sites): this
+     * removes that site's data and the network-wide user meta (PQM-96); the
+     * other sites' tables, options, grants and events stay. The Danger Zone's
+     * "Delete all plugin data" takes the site's own part only (uninstall_site()).
      */
     public static function uninstall(): void {
         self::remove_all( true );
