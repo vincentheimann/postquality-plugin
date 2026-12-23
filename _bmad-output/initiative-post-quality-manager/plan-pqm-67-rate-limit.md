@@ -98,3 +98,7 @@ Why 10 s: the provider's rate-limit page (read 2026-12-23) says a sharp increase
 - `for f in tests/harness/*.php; do php "$f" || break; done` -- expected: all green
 - `npm run test:unit` and `npm run lint:js` -- expected: green
 - `php -l` on touched PHP files -- expected: no syntax errors
+
+## Workflow half (branch fix/pqm-67-rate-limit-message)
+
+Six Parse nodes return the plain rate-limit message when the error item has `httpCode` or `statusCode` 429, or n8n's hint text "spacing your requests out"; every other error is unchanged; Free re-derived; no version raise. Harness rows: three shapes of rate-limit item and one 503 per parser. Implementation Notes: built from the workspace root by a delegated agent, BMad skill not rendered (small change, plan written directly), plan checkpoint passed by default on the owner's sprint word of 2026-12-23, model Sonnet 5.5. Not verified: a live 429.
