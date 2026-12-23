@@ -41,7 +41,7 @@ The free version runs Review and Key Takeaways when you ask; Rewrite, Sources, S
 ## Requirements
 
 - WordPress 6.6+, PHP 8.1+
-- Your own n8n instance (self-hosted or cloud) and an Anthropic API key. Both bill you directly; a review costs about 3 to 4 cents on the default model (`postquality/readme.txt`, "What does it cost me in AI calls?")
+- Your own n8n instance (self-hosted or cloud) and an Anthropic API key. Both bill you directly; a review costs at most $0.03 to $0.04 on the default model (`postquality/readme.txt`, "What does it cost me in AI calls?")
 - WordPress and n8n must reach each other over the network: the plugin calls the n8n webhook, and n8n calls back the site's REST API (results, rewrites). A local or password-protected site cannot be reached from n8n Cloud. Rewrite *(Pro)* also needs HTTPS (or a WordPress environment type of `local`): it signs in with an Application Password, which WordPress core offers only there.
 - Yoast SEO (optional — its metadata enriches the review payload, and while it is active the Post Reviews screen shows its SEO and readability scores in a Yoast SEO column)
 
