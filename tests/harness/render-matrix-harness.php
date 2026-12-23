@@ -1576,8 +1576,12 @@ $page = render_for(['postquality_view_reviews'], true);
 check('no tab at all: no Save, one sentence naming the role that changes the settings, no empty form of panels',
     !$has_save($page) && substr_count($page, $role_sentence) === 1 && !str_contains($page, 'class="pqm-tab-panel'));
 $GLOBALS['tw_roles'] = [];
-check('no role holds the right: the sentence falls back to "an Administrator"',
-    str_contains(render_for(['postquality_view_reviews'], true), 'They are changed by: an Administrator.'));
+check('no role holds the right: the sentence says no role can change them, never "an Administrator"',
+    str_contains($page = render_for(['postquality_view_reviews'], true), 'You cannot change these settings, and no role can change them now.')
+    && !str_contains($page, 'an Administrator'));
+check('... and on a locked page: the license, then that no role can change the other settings',
+    str_contains($page = render_for(['manage_options'], false), 'Nothing here can be changed until the site has a Pro license, and no role can change the other settings now.')
+    && !$has_save($page));
 $GLOBALS['tw_roles'] = [];
 
 /* PQM-81: screen-reader pass: the Custom model hint is tied to its field, the locked sections have a legend */

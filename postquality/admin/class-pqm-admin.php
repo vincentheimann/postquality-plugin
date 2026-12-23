@@ -1321,7 +1321,15 @@ class PostQuality_Admin
                 $names[] = translate_user_role(wp_roles()->role_names[$slug] ?? $slug);
             }
         }
-        $who = $names ? implode(', ', $names) : __('an Administrator', 'postquality');
+        // No role holds it (a role editor took it from every role, the
+        // Administrator's included): naming "an Administrator" would be
+        // untrue, and the viewer is often that Administrator.
+        if ($names === []) {
+            return $has_sections && !$is_pro
+                ? __('Nothing here can be changed until the site has a Pro license, and no role can change the other settings now.', 'postquality')
+                : __('You cannot change these settings, and no role can change them now.', 'postquality');
+        }
+        $who = implode(', ', $names);
         if ($has_sections && !$is_pro) {
             /* translators: %s: the role (or roles) that can change the other settings */
             return sprintf(__('Nothing here can be changed until the site has a Pro license. The other settings are changed by: %s.', 'postquality'), $who);
