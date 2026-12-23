@@ -313,7 +313,9 @@
             }
             var changes = [];
             document.querySelectorAll('.pqm-agent-box').forEach(function (box) {
-                changes = changes.concat(refreshAgentBox(box) || []);
+                var flipped = refreshAgentBox(box) || [];
+                // A box in the locked fieldset (no Pro license) stays inert whatever the model: nothing to announce.
+                if (!box.closest('fieldset[disabled]')) changes = changes.concat(flipped);
             });
             if (event && event.type) announce(changes); // not for the first sync at load
         }
