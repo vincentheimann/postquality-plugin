@@ -203,3 +203,13 @@
 .pqm-feedback-reopen {
 	margin: 0 0 16px;
 }
+
+/* ─── Your posts (PQM-30): the viewer's own posts, next step first ───── */
+.pqm-your-posts-lead {
+	margin: 0 0 8px;
+}
+
+.pqm-your-posts .pqm-queue-meta {
+	display: block;
+	white-space: normal;
+}

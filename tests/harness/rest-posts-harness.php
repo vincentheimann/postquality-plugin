@@ -736,7 +736,7 @@ $r = dashboard_with($admin, $connected_pro, $rows);
 $d = $r['data'];
 check('200 response', $r['status'] === 200);
 check('shape: average_score, trend, connected, can_manage_settings, setup_attention (bug 144), cron_nudge (+ dismiss url when the nudge shows), feedback (story 79)',
-    array_keys($d) === ['average_score', 'trend', 'connected', 'can_manage_settings', 'setup_attention', 'cron_nudge', 'cron_nudge_dismiss_url', 'feedback']);
+    array_keys($d) === ['average_score', 'trend', 'connected', 'can_manage_settings', 'multi_author', 'setup_attention', 'cron_nudge', 'cron_nudge_dismiss_url', 'feedback']);
 check('8 points, each {label, average}', count($d['trend']) === 8 && array_keys($d['trend'][0]) === ['label', 'average']);
 check('as-of walk: 40, 40, 60, 60, 70, 70, 60, 60 (supersede, failed-latest exclusion)',
     array_column($d['trend'], 'average') === [40, 40, 60, 60, 70, 70, 60, 60]);

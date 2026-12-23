@@ -75,7 +75,7 @@ WP-Cron reviews batches on schedule; manual triggers fill the gaps.
 Scan scores, statuses, and top edits, with Yoast's SEO and readability scores alongside while Yoast is active (the Yoast column and the "— Pending" title marker, story 5.10).
 
 - **CV:** the global overview exists and informs — this is the plugin's core delivered value.
-- **CV (epic-ui-rebuild, owner-verified 2026-10-07 in the 5.9 pass):** the Dashboard prioritizes — a "Fix next" queue of 5 ordered by status severity, then score, then staleness, each row with Review + Open in Editor; tiles open the matching Post Reviews chip; an 8-week average-score sparkline. Takeaways/sources/seo/audit results are visible and triggerable per post; progress chips show what actually ran.
+- **CV (epic-ui-rebuild, owner-verified 2026-10-07 in the 5.9 pass):** the Dashboard prioritizes — a "Fix next" queue of 5 ordered by status severity, then score, then staleness, each row with Review + Open in Editor; tiles open the matching Post Reviews chip; an 8-week average-score sparkline. On a blog with two authors or more, a "Your posts" card above it lists the viewer's own reviewed posts, each with the next step its latest review suggests, then its score (PQM-30). Takeaways/sources/seo/audit results are visible and triggerable per post; progress chips show what actually ran.
 - **UV:** traffic and Yoast are not priority inputs — no analytics source yet; Yoast standing at review time isn't snapshotted, so past reviews lose their context (epic-yoast-context).
 - **Signal:** which sort/filter actions get used; % of dashboard sessions that lead to opening a post.
 
