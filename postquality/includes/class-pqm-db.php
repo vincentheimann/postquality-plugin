@@ -97,6 +97,20 @@ class PostQuality_DB {
     }
 
     /**
+     * Delete every stored row of one post, all commands (PQM-52). Only the
+     * rows of that post_id go: nothing else is touched.
+     *
+     * @return int|false Rows deleted, false when the query failed.
+     */
+    public static function delete_for_post( int $post_id ): int|false {
+        global $wpdb;
+
+        $deleted = $wpdb->delete( self::table_name(), [ 'post_id' => $post_id ], [ '%d' ] );
+
+        return false === $deleted ? false : (int) $deleted;
+    }
+
+    /**
      * Id of a post's newest row of $command, 0 when it has none. The
      * latest row per post and command is the one with the highest id:
      * ids follow write order, and `reviewed_at` only counts seconds

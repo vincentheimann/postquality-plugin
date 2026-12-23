@@ -23,7 +23,7 @@ import usePolling from './use-polling';
  * @param {Object}                                    callbacks             The page's own reactions.
  * @param {(postId: number, command: string) => void} [callbacks.onStarted] After a run was accepted.
  * @param {(postId: number, command: string) => void} [callbacks.onSettled] Once a run's result landed.
- * @return {Object} `refreshKey`, `settlePending( key )`, `awaited`, `pendingPostId`, `startRun( postId, command )`, `trigger( postId, command )`, `startError` (`{ postId, command, message }` or null), `dismissStartError()`, `toasts`, `addToast( content, status )`, `removeToast( id )`.
+ * @return {Object} `refreshKey`, `refetch()`, `settlePending( key )`, `awaited`, `pendingPostId`, `startRun( postId, command )`, `trigger( postId, command )`, `startError` (`{ postId, command, message }` or null), `dismissStartError()`, `toasts`, `addToast( content, status )`, `removeToast( id )`.
  */
 export default function useSingleRun( items, listKey, callbacks = {} ) {
 	const [ refreshKey, setRefreshKey ] = useState( 0 );
@@ -128,6 +128,7 @@ export default function useSingleRun( items, listKey, callbacks = {} ) {
 
 	return {
 		refreshKey,
+		refetch,
 		settlePending,
 		awaited,
 		pendingPostId,

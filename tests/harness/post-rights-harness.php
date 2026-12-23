@@ -189,7 +189,7 @@ function wp_date($format, $ts = null) { return gmdate($format, $ts ?? time()); }
 function wp_timezone() { return new DateTimeZone('UTC'); }
 function get_user_meta($uid, $key, $single = false) { return $GLOBALS['tw']['user_meta'][$uid][$key] ?? ''; }
 function update_user_meta($uid, $key, $value) { $GLOBALS['tw']['user_meta'][$uid][$key] = $value; return true; }
-function register_rest_route($ns, $route, $args) { $GLOBALS['pqm_routes'][$ns . $route] = $args; }
+function register_rest_route($ns, $route, $args) { $GLOBALS['pqm_routes'][$ns . $route . (($args['methods'] ?? '') === 'DELETE' ? '#DELETE' : '')] = $args; } // PQM-52: DELETE /reviews/{id} is its own entry
 function wp_remote_post($url, $args) {
     $GLOBALS['tw']['webhook'][] = json_decode((string) $args['body'], true);
     return ['response' => ['code' => 200], 'body' => '{"ok":true}'];
@@ -203,10 +203,12 @@ class PQM_Stub_WPDB {
     public $var_queue = [];     // values returned by successive get_var(), null once empty
     public $inserted = [];      // every insert()'s data
     public $insert_id = 0;
+    public $deleted = [];       // every delete(): ['where' => ...] (PQM-52)
     public $reads = 0;          // get_results() + get_var() calls
     public function prepare($sql, ...$args) { return $sql; }
     public function get_results($sql, $output = ARRAY_A) { $this->reads++; return array_shift($this->results_queue) ?: []; }
     public function get_var($sql) { $this->reads++; return array_shift($this->var_queue); }
+    public function delete($table, $where, $format = null) { $this->deleted[] = ['table' => $table, 'where' => $where, 'format' => $format]; return 3; }
     public function insert($table, $data, $format = null) { $this->inserted[] = $data; $this->insert_id = count($this->inserted); return 1; }
 }
 
@@ -244,8 +246,8 @@ function as_user(int $user, array $extra = [], bool $pro = false): void {
  *
  * @return array{0:int,1:mixed} [status, the error code or the response data]
  */
-function dispatch(string $route, array $params = [], array $headers = []): array {
-    $def = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . $route];
+function dispatch(string $route, array $params = [], array $headers = [], string $method = 'GET'): array {
+    $def = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . $route . ($method === 'DELETE' ? '#DELETE' : '')];
     foreach ($def['args'] ?? [] as $name => $arg) {
         if (!array_key_exists($name, $params) && array_key_exists('default', $arg)) {
             $params[$name] = $arg['default'];
@@ -577,5 +579,53 @@ foreach ([
 [$status, $items] = list_items(13);
 check('[fix] E: every listed post has a link and can_read true, P3 included',
     $status === 200 && count(array_filter($items, static fn($i) => is_string($i['edit_link']) && ($i['can_read'] ?? null) === true)) === 5);
+
+/* ─── DELETE /reviews/{post_id} (PQM-52) ────────────────────────────── */
+
+function delete_results(int $post_id): array {
+    return dispatch('/reviews/(?P<post_id>\d+)', ['post_id' => (string) $post_id], [], 'DELETE');
+}
+/** The one delete the route made: the post it named, or null when nothing was deleted. */
+function deleted_post(): ?int {
+    $d = $GLOBALS['wpdb']->deleted;
+    return count($d) === 1 && $d[0]['where'] === ['post_id' => $d[0]['where']['post_id']] && $d[0]['format'] === ['%d'] ? $d[0]['where']['post_id'] : null;
+}
+
+echo "Delete results: allowed\n";
+foreach ([[11, 'A1'], [11, 'A2'], [12, 'P1'], [13, 'P1'], [13, 'P2'], [13, 'P3'], [14, 'P1'], [14, 'PG']] as [$u, $p]) {
+    as_user($u);
+    [$status, $data] = delete_results($ID[$p]);
+    check("{$who[$u]} deletes the results of $p (may edit it) → 200, { deleted: 3 }, only that post's rows (post_id {$ID[$p]})",
+        $status === 200 && ($data['deleted'] ?? null) === 3 && deleted_post() === $ID[$p]);
+}
+
+echo "Delete results: refused\n";
+foreach ([[11, 'P1'], [11, 'P2'], [11, 'P3'], [11, 'PG'], [15, 'C1'], [15, 'A1']] as [$u, $p]) {
+    as_user($u);
+    [$status, $code] = delete_results($ID[$p]);
+    check("{$who[$u]} deletes the results of $p (may not edit it) → 403 rest_forbidden, nothing deleted", $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->deleted === []);
+}
+as_user(14);
+[$status, $code] = delete_results(MISSING_POST);
+check('Adm, a post that does not exist → 403, nothing deleted', $status === 403 && $GLOBALS['wpdb']->deleted === []);
+
+echo "Delete results: the view-reviews capability\n";
+$kept = $GLOBALS['role_caps']['author'];
+$GLOBALS['role_caps']['author'] = array_values(array_diff($kept, ['postquality_view_reviews']));
+as_user(11);
+[$status, $code] = delete_results($ID['A1']);
+check("A without postquality_view_reviews (revoked) deletes the results of the own post A1 → 403, nothing deleted", $status === 403 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->deleted === []);
+$GLOBALS['role_caps']['author'] = $kept;
+
+echo "Delete results: no user (a missing or wrong REST nonce reaches the route as nobody)\n";
+as_user(0);
+[$status, $code] = delete_results($ID['A1']);
+check('nobody signed in (core drops the user when the nonce is wrong) → 401 rest_forbidden, nothing deleted', $status === 401 && $code === 'rest_forbidden' && $GLOBALS['wpdb']->deleted === []);
+
+echo "Delete results: the check runs before the callback\n";
+as_user(11);
+$wpdb_before = $GLOBALS['wpdb'];
+delete_results($ID['P1']);
+check('a refused request reads and writes nothing (no query at all)', $GLOBALS['wpdb']->reads === 0 && $GLOBALS['wpdb']->deleted === [] && $GLOBALS['wpdb']->inserted === []);
 
 harness_exit();
