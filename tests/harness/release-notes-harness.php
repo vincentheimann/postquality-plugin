@@ -52,6 +52,38 @@ notes_tree_remove($t);
 $t = notes_tree(['Bad_Name.md' => "x\n", 'pqm-1-ok.md' => "x\n", 'short-slug.md' => "x\n", 'pqm-2-empty.md' => " \n", 'notes.txt' => "x\n"]);
 check('a wrong name, an empty note and a non-.md file fail; the two good names pass', count(pqm_release_notes_problems($t)) === 3);
 notes_tree_remove($t);
+$t = notes_tree(['pqm-71-workflow-update.md' => "x\n", 'pqm-77-scheduled-reviews-skip-unchanged.md' => "x\n", 'pqm-69-own-posts-scores.md' => "x\n"]);
+check('the names in use pass', pqm_release_notes_problems($t) === []);
+notes_tree_remove($t);
+
+// Headings: any case and trailing spaces pass; a typo, a second heading or a heading alone fail.
+$t = notes_tree([
+    'pqm-1-case.md'   => "## fixed  \n\n**Case.** x\n",
+    'pqm-2-bom.md'    => "\xEF\xBB\xBF## What Changed\r\n\r\n**Bom.** x",
+    'pqm-3-new.md'    => "## What\u{2019}s new\n\n**New.** x\n",
+    'pqm-4-typo.md'   => "## Whats new\n\n**Typo.** x\n",
+    'pqm-5-two.md'    => "## Fixed\n\n**Two.** x\n\n## What changed\n\ny\n",
+    'pqm-6-alone.md'  => "## Fixed\n",
+    'pqm-7-level.md'  => "# Fixed\n\n**Level.** x\n",
+]);
+check('a heading typo, a second heading, a heading alone and a wrong level fail; case, BOM and a curly apostrophe pass', count(pqm_release_notes_problems($t)) === 4);
+foreach (['pqm-4-typo.md', 'pqm-5-two.md', 'pqm-6-alone.md', 'pqm-7-level.md'] as $bad) {
+    unlink($t . '/docs/release-notes/unreleased/' . $bad);
+}
+$joined = pqm_join_release_notes($t);
+check('case, trailing spaces, a BOM and Windows line endings land under the right heading, each heading once',
+    $joined === "## Upgrading from an earlier version\n\nNothing to do: this release has no upgrade steps.\n\n## What's new\n\n**New.** x\n\n## What changed\n\n**Bom.** x\n\n## Fixed\n\n**Case.** x\n");
+notes_tree_remove($t);
+
+// The version: anything but a plain version number is refused, and nothing is written or deleted.
+foreach (['', '4.4', 'v4.4.0', '../x', '4.4.0/x', '4.4.0\\x', "4.4.0\n", '4.4.0-rc1'] as $bad) {
+    $t = notes_tree(['pqm-1-a.md' => "x\n"]);
+    $refused = false;
+    try { pqm_release_notes_release($t, $bad); } catch (RuntimeException $e) { $refused = true; }
+    check('version ' . json_encode($bad) . ' is refused and changes nothing',
+        $refused && count(scandir($t . '/docs/release-notes')) === 3 && is_file($t . '/docs/release-notes/unreleased/pqm-1-a.md'));
+    notes_tree_remove($t);
+}
 
 // The join: order by file name (natural), sections in fixed order, no text lost.
 $t = notes_tree([
