@@ -75,6 +75,8 @@ export default function MetaBox( {
 	const editor = useBlockEditor( isBlockEditor );
 	const [ viewer, setViewer ] = useState( null );
 	const [ row, setRow ] = useState( null );
+	// All the post's stored rows, newest first: the previous review is read from them.
+	const [ rows, setRows ] = useState( [] );
 	const [ loaded, setLoaded ] = useState( false );
 	const [ loadError, setLoadError ] = useState( false );
 	// idle → saving → starting → waiting → idle
@@ -95,10 +97,11 @@ export default function MetaBox( {
 			} ),
 			apiFetch( { path: reviewsPath( postId ) } ),
 		] ).then(
-			( [ list, rows ] ) => {
-				const latest = latestReview( rows );
+			( [ list, list2 ] ) => {
+				const latest = latestReview( list2 );
 				setViewer( ( list && list.viewer ) || null );
 				setRow( latest );
+				setRows( Array.isArray( list2 ) ? list2 : [] );
 				// A run in progress (when the page opened, or just started): wait for it.
 				setPhase(
 					rowState( latest ) === 'running' ? 'waiting' : 'idle'
@@ -113,6 +116,15 @@ export default function MetaBox( {
 	useReviewWait( postId, phase === 'waiting', {
 		onSettled: ( latest ) => {
 			setRow( latest );
+			// The settled row replaces the run's `processing` row; older rows stay.
+			setRows( ( old ) => [
+				latest,
+				...old.filter(
+					( r ) =>
+						r.status !== 'processing' &&
+						! ( latest.id !== undefined && r.id === latest.id )
+				),
+			] );
 			setPhase( 'idle' );
 			// A failed run's Notice speaks for itself.
 			if ( rowState( latest ) === 'done' ) {
@@ -215,7 +227,7 @@ export default function MetaBox( {
 			</div>
 			{ /* While a run is awaited, only the running note shows (the Review tab's rule). */ }
 			{ state === 'done' && phase !== 'waiting' && (
-				<ReviewSummary row={ row } />
+				<ReviewSummary row={ row } rows={ rows } />
 			) }
 			{ state === 'failed' && phase !== 'waiting' && (
 				<FailedNote row={ row } command="review" />

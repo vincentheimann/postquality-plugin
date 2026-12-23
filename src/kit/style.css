@@ -164,7 +164,7 @@
 /* Pillar meters: single-hue WP blue, magnitude only (DESIGN.md; mockup .pillars/.meter). */
 .pqm-pillars {
 	display: grid;
-	grid-template-columns: 110px 1fr 34px;
+	grid-template-columns: 110px 1fr 34px auto;
 	gap: 6px 10px;
 	align-items: center;
 	max-width: 460px;
@@ -189,6 +189,10 @@
 .pqm-pillar-score {
 	font-weight: 600;
 	text-align: right;
+}
+
+.pqm-pillar-was {
+	font-size: 12px;
 }
 
 .pqm-detail-heading {

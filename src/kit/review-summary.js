@@ -83,6 +83,105 @@ function reviewData( row ) {
 	return isObject( data ) && isObject( data.review ) ? data.review : data;
 }
 
+/**
+ * The previous review of the same post (PQM-62): the most recent Review row
+ * older than `row` that is done and has a score. Rows of other commands and
+ * failed or processing Review rows are skipped. Rows come newest first.
+ *
+ * @param {unknown} rows Stored rows of the post, newest first.
+ * @param {Object}  row  The Review row shown.
+ * @return {Object|null} The earlier row, or null.
+ */
+export function earlierReview( rows, row ) {
+	const list = Array.isArray( rows ) ? rows : [];
+	const at = list.findIndex(
+		( r ) => r === row || ( row && r.id === row.id && r.id !== undefined )
+	);
+	if ( at === -1 ) {
+		return null;
+	}
+	return (
+		list
+			.slice( at + 1 )
+			.find(
+				( r ) =>
+					r.command === 'review' &&
+					rowState( r ) === 'done' &&
+					Number( r.overall_score ) > 0
+			) || null
+	);
+}
+
+/**
+ * How the review moved since the earlier one, as plain facts (no verdict):
+ * the earlier date and score, and each pillar's earlier number.
+ *
+ * @param {Object}      row     The Review row shown.
+ * @param {Object|null} earlier The earlier Review row, or null.
+ * @return {Object|null} Movement, or null when there is nothing to compare.
+ */
+export function reviewMovement( row, earlier ) {
+	if ( ! earlier || ! ( Number( row.overall_score ) > 0 ) ) {
+		return null;
+	}
+	const before = reviewData( earlier );
+	const was = {};
+	PILLARS.forEach( ( { key } ) => {
+		const score = pillarScore( before && before[ key ] );
+		if ( score !== null ) {
+			was[ key ] = score;
+		}
+	} );
+	return {
+		date: earlier.reviewed_at_display || earlier.reviewed_at,
+		earlier: Math.round( Number( earlier.overall_score ) ),
+		latest: Math.round( Number( row.overall_score ) ),
+		was,
+	};
+}
+
+/**
+ * The sentence under the score line: the same shape whichever way it moved.
+ *
+ * @param {Object} props
+ * @param {Object} props.movement From reviewMovement().
+ */
+function MovementNote( { movement } ) {
+	const { date, earlier, latest } = movement;
+	return (
+		<>
+			<p className="pqm-detail-note">
+				{ earlier === latest
+					? sprintf(
+							/* translators: 1: date of the earlier review, 2: the score */
+							__(
+								'The score is the same as at the review of %1$s: %2$s.',
+								'postquality'
+							),
+							date,
+							latest
+						)
+					: sprintf(
+							/* translators: 1: date of the earlier review, 2: earlier score, 3: latest score */
+							__(
+								'Since the review of %1$s, the score moved from %2$s to %3$s.',
+								'postquality'
+							),
+							date,
+							earlier,
+							latest
+						) }
+			</p>
+			<p className="pqm-muted pqm-detail-note">
+				{ __(
+					'Two reviews of the same text can give slightly different scores.',
+					'postquality'
+				) }
+			</p>
+		</>
+	);
+}
+
 export function RunningNote( { command } ) {
 	return (
 		<p className="pqm-muted pqm-detail-note">
@@ -154,8 +253,9 @@ export function ResultMeta( { row } ) {
  *
  * @param {Object}  props
  * @param {unknown} props.data Review data carrying the pillar scores.
+ * @param {Object}  props.was  Optional earlier score per pillar key (PQM-62).
  */
-export function PillarMeters( { data } ) {
+export function PillarMeters( { data, was } ) {
 	return (
 		<div className="pqm-pillars">
 			{ PILLARS.map( ( { key, label } ) => {
@@ -168,6 +268,15 @@ export function PillarMeters( { data } ) {
 						</span>
 						<span className="pqm-pillar-score">
 							{ score === null ? '—' : score }
+						</span>
+						<span className="pqm-muted pqm-pillar-was">
+							{ was && was[ key ] !== undefined
+								? sprintf(
+										/* translators: %d: the pillar's score at the earlier review */
+										__( '(was %d)', 'postquality' ),
+										was[ key ]
+									)
+								: '' }
 						</span>
 					</Fragment>
 				);
@@ -182,10 +291,14 @@ export function PillarMeters( { data } ) {
  * the order of the markup.
  *
  * @param {Object} props
- * @param {Object} props.row Latest Review row, in the 'done' state.
+ * @param {Object} props.row  Latest Review row, in the 'done' state.
+ * @param {Array}  props.rows Optional: the post's stored rows, newest first;
+ *                            with them the score part says how it moved since
+ *                            the previous review (PQM-62).
  */
-export default function ReviewSummary( { row } ) {
+export default function ReviewSummary( { row, rows } ) {
 	const data = reviewData( row );
+	const movement = reviewMovement( row, earlierReview( rows, row ) );
 	const topEdits =
 		isObject( data ) && Array.isArray( data.top_edits )
 			? data.top_edits
@@ -214,7 +327,8 @@ export default function ReviewSummary( { row } ) {
 				{ __( 'Score', 'postquality' ) }
 			</h3>
 			<ResultMeta row={ row } />
-			<PillarMeters data={ data } />
+			{ movement && <MovementNote movement={ movement } /> }
+			<PillarMeters data={ data } was={ movement && movement.was } />
 		</>
 	);
 }
