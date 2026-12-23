@@ -80,7 +80,7 @@ Read the full [privacy policy](https://postquality.com/privacy).
 
 == Changelog ==
 
-= 4.2.0 =
-* Connect and Check again name any of the ten n8n API scopes your key lacks. A Pro site still on the Free workflow is told how to update it. Runs that never report back now end as failed after 15 minutes.
+= 4.3.0 =
+* A review leads with what would make the post stronger, shows how it moved and runs on drafts. A Danger Zone tab resets or deletes plugin data. Update your n8n workflow to version 12.
 
 Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/postquality-plugin/releases).
