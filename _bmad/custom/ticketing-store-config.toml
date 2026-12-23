@@ -2,7 +2,7 @@
 # This is the project's copy of the `jira-ticketing.toml` starter (bmad-ticket/config/), adapted on 2026-12-23
 # (chore backlog-moves-to-jira): the open backlog moved to Jira that day; before it this file was the repo starter.
 # The tool is the Atlassian MCP server the private workspace wires under the name `postquality-jira`, not acli
-# (the starter names MCP as the alternative; it has no link-creation tool). The site's address and the account
+# (the starter names MCP as the alternative; links are made through its `createJiraIssueLink` operation). The site's address and the account
 # are in the private workspace's Jira page (connectors/jira.md), never in this repository.
 # The house rules of the repo starter still hold: the `write` verb commits on the current feature branch, pushes
 # and opens a draft PR without asking (AGENTS.md Policy, owner 2026-10-29), never works on `main`, and the user
@@ -66,8 +66,10 @@ PQM, the work type per [tickets.types] by its English name, which the create cal
 repository label, the estimate and Business Value on a Story or Task). A chore is a Task. A priority goes on
 a bug per `fields`. Changes: `editJiraIssue` (body, labels, fields),
 `transitionJiraIssue` to [tickets.status].<state> (the ticket's state, `state` in `tickets.py` rows) — status
-never moves by edit — and `addOrEditJiraIssueComment` for a comment. The MCP tools have no link-creation
-tool: record "is blocked by" in the description until the owner adds the link in Jira. No parent: omit `parent`;
+never moves by edit — and `addOrEditJiraIssueComment` for a comment. An `after` becomes an "is blocked by" link,
+made once both items exist: `executeWrite` with `createJiraIssueLink`, linkType `Blocks`, `inwardIssue` the blocker and
+`outwardIssue` the blocked item (found on 2026-12-23; read one back before making more). Links are made on the
+owner's word; until then record a "Blocked by:" line in the description. No parent: omit `parent`;
 the item sits loose in the space. A ticket still to refine sits in "NOT READY (REFINEMENT)" and moves to
 To Do when its criteria are written; dropped is "Rejected".
 Initiative: with [tickets.types].initiative empty, the default, it is never sent — everything below it
@@ -91,7 +93,7 @@ status per the maps. The local file, when there is one: `tickets.py find <folder
 A child the tracker holds with no file in the tree gets an `[[entry]]` with the next unused `id` in its parent's `tickets.toml`, then its file.
 Mirror the item's status into the local file as tracker_status, the BMad word per [tickets.status], beside tracker_id (the key) — never the item's url, and never into status, which is the build's.
 NOT READY (REFINEMENT) mirrors as tracker_status backlog with `refined: false` and is not a start candidate.
-Blockers come from the "is blocked by" links and also from the "Blocked by:" line of the description (the tools cannot create links, so `write` records it there); a ticket with a blocker not done is not ready.
+Blockers come from the "is blocked by" links and also from the "Blocked by:" line of the description (`write` records it there until the link is made); a ticket with a blocker not done is not ready.
 Candidates to start (one that `tickets.py next` lists under `ready_to_refine` gets its criteria first): tracker_status backlog ([tickets.status].backlog on the tracker), every "is blocked by" link and every key on the "Blocked by:" line done, no blocked_at (every item of the space is assigned to the owner, so an assignee does not mean started). Offer all
 ready tickets; when one must be chosen, the one that unblocks the most work behind it.
 """
