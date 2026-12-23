@@ -200,6 +200,65 @@ $GLOBALS['tw']['settings']['cron_enabled'] = false;
 PostQuality_Cron::schedule();
 check('cron off: postquality_cron_review_posts cleared, nothing scheduled', $GLOBALS['tw']['events'] === []);
 
+/* ─── Row 7b (PQM-76): a Settings save re-times the schedule only when it changed ── */
+echo "Row 7b — schedule_if_changed(): only cron_enabled and cron_frequency re-time\n";
+$on_daily = ['cron_enabled' => true, 'cron_frequency' => 'daily', 'cron_batch_size' => 5, 'cron_min_score' => 60, 'cron_max_age_days' => 30, 'n8n_webhook_url' => 'https://a.example/w'];
+$fixture = function (array $settings): void {
+    reset_world($settings, false);
+    $GLOBALS['tw']['events'] = ['postquality_cron_review_posts' => 5000]; // the next run, as WP-Cron holds it
+    $GLOBALS['tw']['unscheduled'] = [];
+};
+$untouched = fn() => ($GLOBALS['tw']['events']['postquality_cron_review_posts'] ?? null) === 5000 && $GLOBALS['tw']['unscheduled'] === [];
+
+$fixture($on_daily);
+PostQuality_Cron::schedule_if_changed($on_daily, $on_daily);
+check('save with nothing changed: next run and any batch being sent untouched', $untouched());
+foreach ([
+    'notification URL / webhook URL' => ['n8n_webhook_url' => 'https://b.example/w'],
+    'Batch Size'                    => ['cron_batch_size' => 9],
+    'Min Score'                     => ['cron_min_score' => 80],
+    'Max Result Age'                => ['cron_max_age_days' => 90],
+    'an agent text (not a cron key)' => ['brand_voice' => 'Warm'],
+    'the command'                   => ['cron_command' => 'audit'],
+] as $what => $change) {
+    $fixture($change + $on_daily);
+    PostQuality_Cron::schedule_if_changed($on_daily, $change + $on_daily);
+    check("save changing $what: schedule not re-timed, batch not stopped", $untouched());
+}
+$fixture($on_daily);
+PostQuality_Cron::schedule_if_changed(['cron_enabled' => true, 'cron_frequency' => 'daily'] + $on_daily, ['cron_enabled' => 1, 'cron_frequency' => 'daily'] + $on_daily);
+check('true stored as 1: not a change', $untouched());
+$fixture($on_daily);
+PostQuality_Cron::schedule_if_changed(['cron_enabled' => true] + $on_daily, ['cron_enabled' => true, 'cron_frequency' => 'monthly'] + $on_daily);
+check('an unknown frequency reads as daily, as schedule() does: not a change', $untouched());
+$fixture(['cron_frequency' => 'weekly'] + $on_daily);
+PostQuality_Cron::schedule_if_changed($on_daily, ['cron_frequency' => 'weekly'] + $on_daily);
+check('frequency changed daily to weekly: re-timed at once (event re-made, batch dropped)',
+    ($GLOBALS['tw']['events']['postquality_cron_review_posts'] ?? 5000) !== 5000 && in_array('postquality_cron_send_next', $GLOBALS['tw']['unscheduled'], true));
+$off = ['cron_enabled' => false] + $on_daily;
+$fixture($off);
+PostQuality_Cron::schedule_if_changed($on_daily, $off);
+check('switched off: event cleared and batch dropped', $GLOBALS['tw']['events'] === [] && in_array('postquality_cron_send_next', $GLOBALS['tw']['unscheduled'], true));
+reset_world($on_daily, false);
+$GLOBALS['tw']['events'] = [];
+PostQuality_Cron::schedule_if_changed($off, $on_daily);
+check('switched on: event scheduled', wp_next_scheduled('postquality_cron_review_posts') !== false);
+reset_world($on_daily, false);
+$GLOBALS['tw']['events'] = [];
+PostQuality_Cron::schedule_if_changed(null, $on_daily);
+check('no earlier settings (first save) with cron on: scheduled', wp_next_scheduled('postquality_cron_review_posts') !== false);
+$fixture($off);
+PostQuality_Cron::schedule_if_changed($on_daily, $on_daily);
+check('unchanged save while off, with a stray event: left alone (no re-time)', $untouched());
+
+/* The Settings save hook and the setup dialog's REST save go through it; the deactivation, Danger Zone reset and uninstall paths keep their own calls. */
+$admin_src = file_get_contents($base . '/admin/class-pqm-admin.php');
+$rest_src  = file_get_contents($base . '/includes/class-pqm-rest-api.php');
+check('on_settings_updated() calls schedule_if_changed($old_value, $value), not schedule()',
+    str_contains($admin_src, 'PostQuality_Cron::schedule_if_changed($old_value, $value);') && !str_contains($admin_src, 'PostQuality_Cron::schedule();'));
+check('the REST setup save calls schedule_if_changed(), not schedule()',
+    str_contains($rest_src, 'PostQuality_Cron::schedule_if_changed( $before, $settings );') && !str_contains($rest_src, 'PostQuality_Cron::schedule();'));
+
 /* ─── Row 8 (ticket 3): the batch selects by the scheduled command ───── */
 echo "Row 8 — selection per scheduled command\n";
 foreach (['audit', 'seo', 'review'] as $cmd) {
