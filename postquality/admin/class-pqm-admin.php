@@ -550,6 +550,20 @@ class PostQuality_Admin
                 ? $input['default_model'] : $defaults['default_model'];
             // Model IDs are plain slugs (letters, digits, dot, dash, underscore, colon).
             $clean['custom_model'] = (string) preg_replace('/[^A-Za-z0-9._:-]/', '', $text($input['custom_model'] ?? ''));
+            // PQM-78: Custom with no ID would run the default model without a word:
+            // keep the previous model and say so. Characters removed from an ID are said too.
+            if ($clean['default_model'] === 'custom' && $clean['custom_model'] === '') {
+                $clean['default_model'] = $existing['default_model'];
+                $clean['custom_model'] = $existing['custom_model'];
+                self::settings_notice('custom_model_empty', __('Custom model ID is empty, so the model was not changed.', 'postquality'));
+            } elseif ($clean['custom_model'] !== trim($text($input['custom_model'] ?? ''))) {
+                self::settings_notice('custom_model_cleaned', sprintf(
+                    /* translators: %s: the model ID as saved */
+                    __('Custom model ID can hold only letters, digits and . - _ : so it was saved as %s.', 'postquality'),
+                    $clean['custom_model']
+                ));
+            }
+            self::note_whole_number('author_quota', __('AI Actions per User', 'postquality'), $input['author_quota'] ?? null, $clean['author_quota'], 0, null);
         }
         else {
             // The saver never saw these sections — keep what is stored.
@@ -593,6 +607,10 @@ class PostQuality_Admin
                 $clean['cron_max_age_days'] = min(365, max(1, absint($input['cron_max_age_days'] ?? $defaults['cron_max_age_days'])));
                 $clean['cron_command'] = in_array($input['cron_command'] ?? '', self::cron_commands__premium_only(), true)
                     ? $input['cron_command'] : $defaults['cron_command'];
+                // PQM-78: a value held to its range is said, naming the field as the screen does.
+                self::note_whole_number('cron_batch_size', __('Batch Size', 'postquality'), $input['cron_batch_size'] ?? null, $clean['cron_batch_size'], 1, 20);
+                self::note_whole_number('cron_min_score', __('Min Score Threshold', 'postquality'), $input['cron_min_score'] ?? null, $clean['cron_min_score'], 0, 100);
+                self::note_whole_number('cron_max_age_days', __('Max Result Age (days)', 'postquality'), $input['cron_max_age_days'] ?? null, $clean['cron_max_age_days'], 1, 365);
             }
         }
         if (!$cron_posted) {
@@ -635,6 +653,16 @@ class PostQuality_Admin
                             'effort'       => in_array($agent_input['effort'] ?? '', $effort_levels, true)
                                 ? $agent_input['effort'] : $stored['effort'],
                         ];
+                        // PQM-78: a temperature outside 0.0 to 1.0 is held to it, and said.
+                        if (isset($agent_input['temperature'])
+                            && (!is_numeric($agent_input['temperature']) || (float) $agent_input['temperature'] !== $clean['agent_prompts'][$agent]['temperature'])) {
+                            self::settings_notice('temperature_' . $agent, sprintf(
+                                /* translators: 1: the agent's name, 2: the value kept */
+                                __('Temperature (%1$s) must be from 0.0 to 1.0, so %2$s was kept.', 'postquality'),
+                                self::agent_labels()[$agent] ?? $agent,
+                                number_format($clean['agent_prompts'][$agent]['temperature'], 1)
+                            ));
+                        }
                         // Insert into Post pattern (Takeaways, Sources only): one of
                         // the listed user patterns, anything else is 0 (plain list).
                         if (isset($defaults['agent_prompts'][$agent]['pattern'])) {
@@ -660,6 +688,49 @@ class PostQuality_Admin
         }
 
         return $clean;
+    }
+
+    /**
+     * PQM-78: a notice for the person who saved, on the Settings API's own
+     * channel (printed by render_settings(), read by screen readers). The
+     * sanitizer can run twice on a first save: the same notice is raised once.
+     */
+    private static function settings_notice(string $code, string $message): void
+    {
+        if (function_exists('get_settings_errors')) {
+            foreach (get_settings_errors('postquality_settings') as $raised) {
+                if ($raised['code'] === $code && $raised['message'] === $message) {
+                    return;
+                }
+            }
+        }
+        add_settings_error('postquality_settings', $code, $message, 'error');
+    }
+
+    /**
+     * PQM-78: say it when a posted whole number was held to its range.
+     * A field the request did not post ($raw null) says nothing.
+     *
+     * @param mixed    $raw  The value as posted.
+     * @param int|null $max  Upper bound, null when there is none.
+     */
+    private static function note_whole_number(string $code, string $field, $raw, int $kept, int $min, ?int $max): void
+    {
+        if ($raw === null || (is_numeric($raw) && (float) $raw === (float) $kept)) {
+            return;
+        }
+        $range = $max === null
+            /* translators: %d: the lowest value */
+            ? sprintf(__('%d or more', 'postquality'), $min)
+            /* translators: 1: the lowest value, 2: the highest value */
+            : sprintf(__('between %1$d and %2$d', 'postquality'), $min, $max);
+        self::settings_notice($code, sprintf(
+            /* translators: 1: the field's name, 2: the allowed range, 3: the value kept */
+            __('%1$s must be %2$s, so %3$d was kept.', 'postquality'),
+            $field,
+            $range,
+            $kept
+        ));
     }
 
     /**
