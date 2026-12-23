@@ -3,7 +3,7 @@ title: 'Each change writes its release note in its own file'
 type: 'chore'
 ticket: 'PQM-68'
 created: '2026-12-23'
-status: 'in-progress'
+status: 'built'
 route: 'quick'
 ---
 
@@ -18,3 +18,11 @@ route: 'quick'
 
 ## Implementation Notes
 Built from the workspace root by a delegated agent, skill rendered by hand not run (quick route, plan written directly), plan checkpoint passed by default on the owner's word of 2026-12-23, model Sonnet 5.5.
+
+## Review Triage Log
+Review by a second model (Opus 5.5), 2026-12-23, on draft pull request #237. Patched on the branch:
+- High: a version typed with a trailing newline passed the check (`$` in the pattern), the write failed and the notes were deleted anyway (exit 0). The version is now matched with `\A…\z`, and the notes are deleted only after `<version>.md` is on disk whole.
+- Medium: a heading typed in another case or after a UTF-8 BOM, or with a typo, made a stray section or fell under What's new with the heading in its text. Headings are now matched whatever the case; a BOM and Windows line endings are dropped; an unknown heading, a second heading or a heading alone is refused before anything is written.
+- Medium: no instruction told a note's author which first line to write; the Definition of Done (`AGENTS.md`, `_bmad/custom/bmad-build.toml`), `CONTRIBUTING.md` (with an example) and the pull request template now say it.
+- Low: the joined file now always opens with Upgrading from an earlier version, as every `<version>.md` has since 4.0.0.
+- Low, not patched: this plan is shorter than the full route's (no I/O & Edge-Case Matrix); the harness carries the cases instead.
