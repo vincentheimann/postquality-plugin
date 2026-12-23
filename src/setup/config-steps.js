@@ -191,6 +191,9 @@ function Schedule( { state, saving, onSave } ) {
 		);
 	}
 
+	// PQM-45: what Pro gives here, in one sentence, and one link. The Free
+	// build never shows this step (steps.js), so the line reaches a Pro build
+	// without a working license only.
 	if ( ! state.is_pro ) {
 		return (
 			<>
@@ -198,11 +201,11 @@ function Schedule( { state, saving, onSave } ) {
 				<Notice status="info" isDismissible={ false }>
 					{ state.cron_enabled
 						? __(
-								'Scheduled reviews are set up on this site, but changing their settings needs Pro.',
+								'Scheduled reviews are set up on this site. With Pro you choose how often they run and which posts they pick.',
 								'postquality'
 							)
 						: __(
-								'Scheduled reviews are available with Pro.',
+								'With Pro, scheduled reviews run every day or every week: first on the posts not reviewed yet, then on those that score low or were reviewed long ago.',
 								'postquality'
 							) }{ ' ' }
 					<a href={ PRICING_URL }>

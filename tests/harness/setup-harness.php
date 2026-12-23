@@ -949,9 +949,11 @@ $expired_cb = (postquality_fs()->filters['sticky_message_license_expired'] ?? [n
 $sdk_expired = 'Your license has expired. You can still continue using the free plugin forever.'; // SDK 2.13.5, the product has a free plan
 $GLOBALS['tw_escaped'] = [];
 $expired = is_callable($expired_cb) ? $expired_cb($sdk_expired) : null;
-check('the SDK\'s expired-license notice: its own text, then a "Renew Pro" link to the pricing page',
-    $expired === $sdk_expired . ' <a href="' . POSTQUALITY_PRICING_URL . '">Renew Pro</a>');
-check('... the link text through esc_html__() in the plugin\'s text domain, the URL through esc_url()', $expired !== null
+$renew_sentence = 'Renewing brings back Rewrite, Sources, SEO and Audit, with your overrides, schedules and role settings.'; // PQM-45
+check('the SDK\'s expired-license notice: its own text, what renewing gives back, then a "Renew Pro" link to the pricing page',
+    $expired === $sdk_expired . ' ' . $renew_sentence . ' <a href="' . POSTQUALITY_PRICING_URL . '">Renew Pro</a>');
+check('... the sentence and the link text through esc_html__() in the plugin\'s text domain, the URL through esc_url()', $expired !== null
+    && in_array(['esc_html__', $renew_sentence, 'postquality'], $GLOBALS['tw_escaped'], true)
     && in_array(['esc_html__', 'Renew Pro', 'postquality'], $GLOBALS['tw_escaped'], true)
     && in_array(['esc_url', POSTQUALITY_PRICING_URL], $GLOBALS['tw_escaped'], true));
 
