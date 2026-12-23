@@ -125,7 +125,7 @@ WordPress.org distribution is three backlog stories: story 38, the listing (done
 - **Why an environment (owner, 2026-12-08).** Repository secrets reach the workflow of a pull request from any branch of this repository, and agents push branches here; a `main`-only environment does not. The owner creates the environment before this build is merged, because a run that names a missing environment creates it without rules (GitHub docs). Its settings:
   - deployment branches `main` only;
   - required reviewer: the owner (owner, 2026-12-08, after the review: "required reviewer yes", amending Decision 3);
-  - "Prevent self-review" off, since the owner both merges the release PR and approves;
+  - "Prevent self-review" off, since the owner approves and, until 2026-12-23, also merged the release PR (the lead agent merges it now);
   - "Allow administrators to bypass configured protection rules" off;
   - no secret at first.
 - **Approval of every run.** Every `wporg` run waits for the owner's approval on the run's page, in every mode, `plan` included: the environment gates the job, not the mode. A release before the listing's approval also shows a waiting deploy job, and approving it there only runs the checks. A rejected or never-approved job leaves the release published and untouched. The job prints its mode line only after approval, so the owner checks the run's event, its version and, for a dispatch, the dry-run box before approving.

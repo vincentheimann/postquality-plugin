@@ -79,7 +79,7 @@ remote, tracker_status, status, assignee.
 After a write, mirror only tracker_id (the key, e.g. PQM-12) and tracker_status into the local file, and
 assignee and after when set — never `remote` or any item url, and never status, which is the build's. Commit the
 local files on the current feature branch with a Conventional Commits message (`chore(tickets): ...`), push it
-and open a draft PR without asking (house rule, AGENTS.md Policy, owner 2026-10-29); the user merges. Never work
+and open a draft PR without asking (house rule, AGENTS.md Policy, owner 2026-10-29); the session lead agent merges since 2026-12-23 (owner), a subagent never. Never work
 on `main`.
 An `after` naming a sibling's id or `<epic id>.<entry id>` is that entry's item, published first when it is still local; `epic-<slug>` is the epic's item.
 """
