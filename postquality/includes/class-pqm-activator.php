@@ -118,6 +118,9 @@ class PostQuality_Activator {
         delete_option( PostQuality_License::LAPSED_OPTION ); // The lapse record (bug 93): written by the Pro build only, deleted by both; it has no legacy name.
         delete_option( PostQuality_License::PRO_CHECK_OPTION ); // The move to Pro's one workflow check (bug 177): the same, no legacy name.
         wp_clear_scheduled_hook( 'postquality_check_workflow' ); // Its one-time event, if still waiting.
+        // PQM-89: the batch's next post. wp_clear_scheduled_hook() finds only an event whose arguments match the ones given
+        // ("If the arguments do not match exactly, the event will not be found"); this event's arguments are the post ids.
+        wp_unschedule_hook( 'postquality_cron_send_next' ); // "Unschedules all events attached to the hook."
 
         // Per-user meta — all users: the monthly usage counters (author quota, CAP-4), the Dashboard
         // feedback card hidden per user (story 79), the leftover of the retired View as (story 42).
