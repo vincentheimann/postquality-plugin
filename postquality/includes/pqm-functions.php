@@ -502,6 +502,69 @@ function postquality_get_settings(): array
     return $merged;
 }
 
+/* ─── How much of a post the agents read (PQM-66) ────────────────────── */
+/** Characters of the post's plain text the payload carries (`content`). */
+define('POSTQUALITY_TEXT_LIMIT', 15000);
+/** Characters of the post's HTML the payload carries (`content_html`); Rewrite is refused above it. */
+define('POSTQUALITY_HTML_LIMIT', 20000);
+/** Characters of `content_html` the template's Build Audit Body puts in its prompt (its own cut). */
+define('POSTQUALITY_AUDIT_HTML_LIMIT', 12000);
+
+/**
+ * True when $text has more than $limit characters. The byte length is read
+ * first: it is never below the character count, so a short text needs no
+ * multibyte count (WordPress polyfills mb_strlen() where mbstring is missing).
+ */
+function postquality_longer_than(string $text, int $limit): bool
+{
+    return strlen($text) > $limit && mb_strlen($text) > $limit;
+}
+
+/**
+ * The post's HTML and its plain text, whole, as the payload builds them
+ * before its cuts: [html, plain].
+ */
+function postquality_post_texts(int $post_id): array
+{
+    $html = (string) get_post_field('post_content', $post_id);
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own the_content filter applied to the post body
+    $plain = wp_strip_all_tags(apply_filters('the_content', $html));
+
+    return [$html, $plain];
+}
+
+/**
+ * PQM-66: true when the agent of $command reads only the start of this
+ * post, because the payload (or, for Audit's HTML, the template) cuts what
+ * it reads. Score reads no text of the post; Rewrite is refused over the
+ * limit, and its callback comes after it replaced the post, so its length
+ * says nothing of what it read. The plain text (the_content) is rendered
+ * only for the agents that read it.
+ */
+function postquality_read_is_partial(int $post_id, string $command): bool
+{
+    // What each agent reads: [the plain text's limit, the HTML's limit], 0 = not read.
+    $reads = [
+        'review'    => [POSTQUALITY_TEXT_LIMIT, 0],
+        'takeaways' => [0, POSTQUALITY_HTML_LIMIT],
+    ];
+    if ( postquality_fs()->is__premium_only() ) {
+        $reads += [
+            'sources' => [POSTQUALITY_TEXT_LIMIT, 0],
+            'seo'     => [POSTQUALITY_TEXT_LIMIT, 0],
+            'audit'   => [POSTQUALITY_TEXT_LIMIT, POSTQUALITY_AUDIT_HTML_LIMIT],
+        ];
+    }
+    [$text_limit, $html_limit] = $reads[$command] ?? [0, 0];
+
+    $html = (string) get_post_field('post_content', $post_id);
+    if ($html_limit > 0 && postquality_longer_than($html, $html_limit)) {
+        return true;
+    }
+
+    return $text_limit > 0 && postquality_longer_than(postquality_post_texts($post_id)[1], $text_limit);
+}
+
 /* ─── Helper: n8n webhook payload (single source of truth) ───────────── */
 /**
  * Payload sent to the n8n webhook for one post + command. Shared by the
@@ -511,9 +574,7 @@ function postquality_get_settings(): array
 function postquality_n8n_payload(WP_Post $post, string $command, array $settings): array
 {
     $post_id       = $post->ID;
-    $content_html  = get_post_field('post_content', $post_id);
-    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own the_content filter applied to the post body
-    $content_plain = wp_strip_all_tags(apply_filters('the_content', $content_html));
+    [$content_html, $content_plain] = postquality_post_texts($post_id);
     $yoast_active  = defined('WPSEO_VERSION');
 
     $excerpt = has_excerpt($post_id)
@@ -545,8 +606,8 @@ function postquality_n8n_payload(WP_Post $post, string $command, array $settings
         'link'              => get_permalink($post_id),
         'post_rest_url'     => $rest_route !== '' ? rest_url($rest_route) : '',
         'excerpt'           => $excerpt,
-        'content'           => mb_substr($content_plain, 0, 15000),
-        'content_html'      => mb_substr($content_html, 0, 20000),
+        'content'           => mb_substr($content_plain, 0, POSTQUALITY_TEXT_LIMIT),
+        'content_html'      => mb_substr($content_html, 0, POSTQUALITY_HTML_LIMIT),
         'seo_score'         => $yoast_active ? (int) get_post_meta($post_id, '_yoast_wpseo_linkdex', true) : null,
         'readability_score' => $yoast_active ? (int) get_post_meta($post_id, '_yoast_wpseo_content_score', true) : null,
         'focus_keyphrase'   => $yoast_active ? (string) get_post_meta($post_id, '_yoast_wpseo_focuskw', true) : '',

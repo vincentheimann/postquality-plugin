@@ -49,6 +49,7 @@ import {
 import QuotaNote from '../kit/quota-note';
 import ReviewSummary, {
 	FailedNote,
+	PartialReadNote,
 	ResultMeta,
 	RunningNote,
 	rowState,
@@ -286,6 +287,7 @@ function AgentTab( {
 				<>
 					<ResultMeta row={ row } />
 					<ResultView data={ row.result_data } />
+					<PartialReadNote row={ row } />
 				</>
 			) }
 			<div className="pqm-panel-actions">

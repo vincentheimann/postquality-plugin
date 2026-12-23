@@ -286,6 +286,32 @@ export function PillarMeters( { data, was } ) {
 }
 
 /**
+ * PQM-66: one sentence when the agent read only the start of a long post
+ * (POST /save-review stores `partial_read: true` on that result).
+ *
+ * @param {Object} props
+ * @param {Object} props.row Stored done row.
+ */
+export function PartialReadNote( { row } ) {
+	const data = row && row.result_data;
+	if ( ! isObject( data ) || data.partial_read !== true ) {
+		return null;
+	}
+	return (
+		<p className="pqm-muted pqm-detail-note pqm-partial-read">
+			{ sprintf(
+				/* translators: %s: agent command label, e.g. "Review" */
+				__(
+					'%s read only the beginning of this post: the post is longer than what it reads, so its end is not covered here.',
+					'postquality'
+				),
+				commandLabel( row.command )
+			) }
+		</p>
+	);
+}
+
+/**
  * A done Review row, in reading order (North Star principle 4): what would
  * make the post stronger, then the score as the author's guide. The order is
  * the order of the markup.
@@ -323,6 +349,7 @@ export default function ReviewSummary( { row, rows } ) {
 					) }
 				</p>
 			) }
+			<PartialReadNote row={ row } />
 			<h3 className="pqm-detail-heading">
 				{ __( 'Score', 'postquality' ) }
 			</h3>
