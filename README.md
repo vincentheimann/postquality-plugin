@@ -76,11 +76,11 @@ To drive the workflow from a chat tool or another automation, read the [webhook 
 
 | Route | Method | Auth | Purpose |
 |---|---|---|---|
-| `/post-score` | GET | `postquality_view_reviews` + `read_post` on the post (and `edit_post` when it has a password) | Post content, metadata, and SEO data for the workflow |
+| `/post-score` | GET | `postquality_view_reviews` + `read_post` on the post (and `edit_post` when it has a password); without `edit_others_posts`, only a post the user wrote or may edit (another post answers 404, like a missing slug) | Post content, metadata, and SEO data for the workflow |
 | `/trigger-review` | POST | any `postquality_run_*` capability + `edit_post` on the post (per-command gate inside; posts only) | Fire the n8n workflow for a post |
 | `/insert-block` | POST | `edit_post` on the post + the agent's gate | Insert the latest Takeaways (first) or Sources (last) into the post, in the chosen pattern |
 | `/save-review` | POST | webhook token (`X-PQM-Token`) only | Callback where n8n stores review results |
-| `/reviews/{post_id}` | GET | `postquality_view_reviews` + `read_post` on the post (and `edit_post` when it has a password) | Stored review history for a post |
+| `/reviews/{post_id}` | GET | `postquality_view_reviews` + `read_post` on the post (and `edit_post` when it has a password); without `edit_others_posts`, only a post the user wrote or may edit (403 otherwise) | Stored review history for a post |
 | `/setup` | GET, POST | `postquality_manage_settings` | Setup guide state (progress, the n8n connection and path); tick a configuration step, mark the setup complete, or store the manual-path choice (`{manual: true}`) or remove it (`{manual: false}`) |
 | `/setup/connect` | POST | `postquality_manage_settings` | Save the n8n webhook URL and ping it |
 | `/setup/settings` | POST | `postquality_manage_settings` (+ `postquality_manage_agents` on a Pro site to turn on scheduled reviews) | Save the guide's Blog Profile, Editorial Standards or scheduled-reviews choice; only those settings |
