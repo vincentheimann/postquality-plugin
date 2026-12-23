@@ -1,6 +1,6 @@
 # PostQuality Content Review Manager — Brand Guidelines
 
-_This file is the single source of truth for brand, copy, and tone decisions in the WordPress admin panel. The agent must read this file before writing any UI text, labels, or copy._
+_This file is the single source of truth for brand, copy, and tone decisions in the WordPress admin panel. The agent must read this file before writing any UI text, labels, or copy. It answers to the [North Star](north-star.md): read that page first; where this file disagrees with it, the North Star wins and this file is corrected._
 
 ---
 
@@ -9,21 +9,21 @@ _This file is the single source of truth for brand, copy, and tone decisions in 
 **Name:** PostQuality Content Review Manager (full name) — short form **PostQuality**, one word; see [Naming](#naming) for which surface uses which
 **Slug / text domain:** `postquality` (permanent once the WordPress.org listing is approved; ADR 0019)
 **Tagline (readme short description):** Score every post, see what to fix next and keep your back-catalog sharp. AI content reviews, stored and tracked in WP Admin.
-**Category:** WordPress content quality dashboard
-**Target audience:** Professional Bloggers, Content Editors, SEO Specialists
+**Category:** AI content review for WordPress posts
+**Target audience:** The person who writes the post comes first: the persona of [`docs/user-paths.md`](user-paths.md), a solo professional blogger in any niche. Editors and whoever runs the blog benefit because authors choose to use it.
 
 ### Voice & Tone
-- **Professional & Analytical:** Users are here to work and optimize content. Be precise and clear.
+- **A second reader, not a grader:** Speak like a colleague who has read the post and wants the author to write the next one. Be precise and clear about the post, and leave the writing and the voice to the author.
 - **Casual & Encouraging:** Don't be robotic or overly corporate. Use a friendly "colleague" tone.
-- **Action-Oriented:** Focus on what they can do next to improve quality.
+- **Next step first:** Lead with what would make the post stronger and what to do next; the score follows.
 
 ---
 
 ## Value Proposition
 
-> Streamline your content quality control. Spot issues instantly, automate the review process, and maintain high standards effortlessly.
+> A second reader for every post: see what would make it stronger, decide what changes, and keep your own voice.
 
-Promotional wording and the KPI figures behind it: story 53 (needs refinement with the owner's real KPIs) writes them to `docs/messaging.md`, which then replaces this line as the canon for public surfaces.
+Promotional wording and the KPI figures behind it: story 53 (needs refinement with the owner's real KPIs) writes them to `docs/messaging.md`, which then replaces this line as the canon for public surfaces. That file answers to the North Star too.
 
 ---
 
@@ -31,12 +31,15 @@ Promotional wording and the KPI figures behind it: story 53 (needs refinement wi
 
 ### Do
 - Use clear, actionable verbs for CTAs (e.g., "Review Post", "Rewrite Content", "Apply Changes").
-- Frame everything as **optimization and enhancement**.
-- Be concise. Real estate in the WP admin panel is valuable. Focus on the actual data (scores, issues, takeaways).
+- Frame everything as **strengthening what the author meant to say**, in their own voice, never as bringing the post to a standard.
+- Be concise. Real estate in the WP admin panel is valuable. Lead with the suggestions and takeaways, then the score.
 - Explain errors gently with actionable solutions (e.g., "Could not connect to n8n. Check your Webhook URL in Settings."). The Settings step is for administrators; everyone else is told to ask an administrator.
+- Copy for any action that changes a post (a rewrite, an insert) says that the author decides what changes.
 
 ### Don't
-- Never use accusatory or purely negative framing (e.g., "Your post is terrible", "Failed completely"). Replace with constructive feedback (e.g., "Requires revision").
+- Never use accusatory or purely negative framing (e.g., "Your post is terrible", "Failed completely"). Replace it with the next step (e.g., "Start with the introduction").
+- Never rank or compare authors by their scores, and never speak about a person instead of a post.
+- Editorial Standards copy says the standards advise: never "required", "must" or "fails".
 - Do not use overly complex jargon unless standard for SEO/blogging.
 - Avoid patronizing praise. They are professionals.
 
@@ -55,10 +58,10 @@ Promotional wording and the KPI figures behind it: story 53 (needs refinement wi
 - Stick closely to the native **WordPress Admin UI** design language.
 - Use standard WordPress CSS classes (`.button`, `.button-primary`, `.notice`, `.notice-success`, `.dashicons`).
 - Avoid reinventing the wheel with custom complex CSS unless necessary to organize large datasets (like tabs for review details).
-- Visual hierarchy should prioritize:
-  1. The overall score or status
-  2. Actionable takeaways/issues
-  3. Action buttons (Review/Rewrite)
+- Which message comes first, in this order of priority (what matters most to the author, not how a screen is laid out):
+  1. What would make the post stronger: the suggestions and takeaways
+  2. What the author can do next: the actions (Review/Rewrite)
+  3. The score and status, the author's guide to the post over time
 - The logo lockup, the imagery direction and the WordPress.org assets: see Lockup and Imagery below.
 
 ### Icon
