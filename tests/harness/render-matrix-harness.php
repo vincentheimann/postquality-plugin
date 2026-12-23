@@ -1648,7 +1648,9 @@ $html = render_for($admin_caps, true);
 check('Custom: previews hidden', $is_hidden($tag_of($html, 'pqm_profile_text')) && $is_hidden($tag_of($html, 'pqm_voice_text')));
 check('Custom: wrappers shown', !$is_hidden($tag_of($html, 'pqm_context_field')) && !$is_hidden($tag_of($html, 'pqm_voice_field')));
 check('Custom: context description names the empty default', strpos($html, 'Empty: the AI assumes "a general audience blog".') !== false);
-check('Custom: standards description names the empty default', strpos($html, 'Empty: the AI falls back to "professional yet accessible, active voice".') !== false);
+check('Custom: standards description says an empty field sends no advice and names no fallback tone (PQM-71)', strpos($html, 'Empty: no advice on voice or style is sent, and each post is read in its own voice.') !== false
+    && stripos($html, 'professional yet accessible') === false);
+check('PQM-71: the Editorial Standards hint calls them advice, never rules', strpos($html, 'Sent as advice with every Review') !== false && strpos($html, 'The voice and rules') === false);
 $GLOBALS['tw_settings'] = [];
 
 /* Story 27: the Settings tabs — which tabs per role and plan, each heading in its panel */

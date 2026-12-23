@@ -10,9 +10,10 @@
  * paid agents, the rewrite's WordPress save and its credential). Parse Input
  * accepts the free commands only, and the Free template states its variant
  * where the Pro one states nothing (absent = Pro): `workflow_variant: 'free'`
- * in the trigger's ping reply, in Parse Input's stamp and in the result
- * callback. Deterministic: same Pro template, same bytes. Edit the Pro
- * template, then run this; tests/harness/template-guard-harness.php fails
+ * in the immediate reply (Respond Accepted's body; the trigger's Response
+ * Data before PQM-86), in Parse Input's stamp and in the result callback.
+ * Deterministic: same Pro template, same bytes. Edit the Pro template, then
+ * run this; tests/harness/template-guard-harness.php fails
  * while the checked-in Free file differs from a fresh derivation.
  * Repository tooling: not in the zip.
  */
@@ -78,10 +79,13 @@ function pqm_derive_free_template(object $pro): object {
         throw new RuntimeException('Parse Input: expected one workflow_version stamp.');
     }
 
-    // The ping reply and the result callback say which variant answered.
-    $trigger = $nodes['Webhook Trigger'];
-    $reply   = json_decode($trigger->parameters->options->responseData, true);
-    $trigger->parameters->options->responseData = json_encode($reply + ['workflow_variant' => 'free']);
+    // The immediate reply (Respond Accepted since PQM-86) and the result callback say which variant answered.
+    $accepted = $nodes['Respond Accepted'] ?? throw new RuntimeException('Respond Accepted node missing.');
+    $reply    = json_decode($accepted->parameters->responseBody, true);
+    if (!is_array($reply) || !isset($reply['workflow_version'])) {
+        throw new RuntimeException('Respond Accepted: expected a fixed JSON body with workflow_version.');
+    }
+    $accepted->parameters->responseBody = json_encode($reply + ['workflow_variant' => 'free']);
     $post   = $nodes['POST Result to WordPress'];
     $anchor = 'workflow_version: $json.workflow_version || 0, ';
     if (substr_count($post->parameters->body, $anchor) !== 1) {

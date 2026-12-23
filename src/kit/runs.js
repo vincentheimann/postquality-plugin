@@ -9,12 +9,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
-import {
-	COMMAND_ORDER,
-	commandLabel,
-	hasReviewStatus,
-	statusLabel,
-} from './copy';
+import { COMMAND_ORDER, commandLabel, hasReviewStatus } from './copy';
 
 /** GET /posts — the Post Reviews list and the Dashboard queue. */
 export const POSTS_PATH = '/post-quality/v1/posts';
@@ -247,7 +242,36 @@ export function requestedMessage( command ) {
 }
 
 /**
- * Toast for a run that just left `in_flight`, from its stored row. The
+ * First top edit of a Review (`result_data.top_edits`) or Audit
+ * (`result_data.review.top_edits`) row, without trailing punctuation; ''
+ * when none. Local copy of review-summary's `reviewData` logic: that file
+ * imports this one.
+ *
+ * @param {Object} row Stored row.
+ * @return {string} The first edit, or ''.
+ */
+function firstTopEdit( row ) {
+	const data = row && row.result_data;
+	if ( ! isObject( data ) ) {
+		return '';
+	}
+	let edits = data.top_edits;
+	if ( ! Array.isArray( edits ) && isObject( data.review ) ) {
+		edits = data.review.top_edits;
+	}
+	if ( ! Array.isArray( edits ) || edits.length === 0 ) {
+		return '';
+	}
+	const first = edits[ 0 ];
+	if ( typeof first !== 'string' ) {
+		return '';
+	}
+	return first.trim().replace( /[\s.!?]+$/, '' );
+}
+
+/**
+ * Toast for a run that just left `in_flight`, from its stored row. A Review
+ * or Audit toast leads with the first top edit, then the score (PQM-73). The
  * post editor's meta box announces its `content` (story 109).
  *
  * @param {string}      command Command key.
@@ -289,15 +313,26 @@ export function outcomeToast( command, row ) {
 	}
 
 	if ( row.overall_score > 0 && hasReviewStatus( command ) ) {
+		const firstEdit = firstTopEdit( row );
 		return {
 			status: 'success',
-			content: sprintf(
-				/* translators: 1: agent command label, e.g. "Review"; 2: score 0–100; 3: status label, e.g. "Ready to ship" */
-				__( '%1$s complete — score %2$d, %3$s.', 'postquality' ),
-				label,
-				row.overall_score,
-				statusLabel( row.status )
-			),
+			content: firstEdit
+				? sprintf(
+						/* translators: 1: agent command label, e.g. "Review"; 2: the first suggested edit; 3: score 0–100 */
+						__(
+							'%1$s done — next: %2$s. Score %3$d.',
+							'postquality'
+						),
+						label,
+						firstEdit,
+						row.overall_score
+					)
+				: sprintf(
+						/* translators: 1: agent command label, e.g. "Review"; 2: score 0–100 */
+						__( '%1$s done. Score %2$d.', 'postquality' ),
+						label,
+						row.overall_score
+					),
 		};
 	}
 

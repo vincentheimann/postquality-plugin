@@ -23,6 +23,7 @@ require __DIR__ . '/lib/wp-stubs.php'; // the runner (check(), harness_exit()); 
 $tpl = json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/n8n-workflow.json'), true);
 if (!is_array($tpl)) { fwrite(STDERR, "FATAL: template is not valid JSON\n"); exit(1); }
 $NODES = array_column($tpl['nodes'], null, 'name');
+$FREE_NODES = array_column(json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/n8n-workflow-free.json'), true)['nodes'], null, 'name');
 
 /* ─── node runner ────────────────────────────────────────────────────── */
 exec('node --version 2>&1', $out, $code);
@@ -126,7 +127,7 @@ check('Ping OK passes the item through with score 0, status \'\', result \'{}\' 
 check('Ping OK → Result Ready → POST Result to WordPress, the same connections every review takes',
     if_target('Ping OK', 0) === 'Result Ready' && if_target('Result Ready', 0) === 'POST Result to WordPress');
 check('the callback body: command ping, no post_id, score 0, status \'\', result {}, version 12, error_message \'\'',
-    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'workflow_revision' => 1, 'error_message' => '']);
+    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'workflow_revision' => 2, 'error_message' => '']);
 $post_node = $NODES['POST Result to WordPress']['parameters'];
 check('the callback node reads its address and X-PQM-Token header from the item: /ping/{id} and the site\'s token', run_expr($post_node['url'], $ok) === $ping_url
     && run_expr(array_column($post_node['headerParameters']['parameters'], 'value', 'name')['X-PQM-Token'], $ok) === 'token');
@@ -326,15 +327,17 @@ $out  = run_code('Format Score', $no_title);
 $body = post_body($out);
 check('POST body carries post_id 7 and error_message "Post not found."', $out['callback_url'] !== '' && $body['post_id'] === 7 && $body['command'] === 'score' && $body['error_message'] === 'Post not found.');
 
-/* Row: unhandled command — Error Fallback names it */
+/* Row: unhandled command — Error Fallback names it (a paid command on the Free template, bug 178; apply left every list with PQM-85) */
 echo "Unhandled command\n";
-$apply = parsed_input('apply');
-$out   = run_code('Error Fallback', $apply);
+$unhandled = parsed_input('sources', [], $FREE_NODES);
+$out   = run_code('Error Fallback', $unhandled, [], $FREE_NODES);
 $body  = post_body($out);
 check('Error Fallback: error true, message names the command, no download advice',
-    $out['error'] === true && $out['message'] === 'This workflow has no step for the "apply" command.');
-check('POST body: error_message = message, command apply, post_id kept',
-    $body['error_message'] === $out['message'] && $body['command'] === 'apply' && $body['post_id'] === 7 && $body['status'] === '');
+    $out['error'] === true && $out['message'] === 'This workflow has no step for the "sources" command.');
+check('POST body: error_message = message, command sources, post_id kept',
+    $body['error_message'] === $out['message'] && $body['command'] === 'sources' && $body['post_id'] === 7 && $body['status'] === '');
+check('PQM-85: apply is in neither template\'s Parse Input list',
+    !str_contains($NODES['Parse Input']['parameters']['jsCode'], "'apply'") && !str_contains($FREE_NODES['Parse Input']['parameters']['jsCode'], "'apply'"));
 
 /* Row: success — body adds error_message '' only */
 echo "Success\n";
@@ -348,7 +351,7 @@ foreach ($successes as $cmd => $item) {
     $body = post_body($item);
     $v2   = json_decode(run_expr(V2_BODY, $item), true);
     check("$cmd: error_message is ''", $body['error_message'] === '');
-    check("$cmd: workflow_revision 1 (PQM-58)", ($body['workflow_revision'] ?? null) === 1);
+    check("$cmd: workflow_revision 2 (PQM-58; 2 since PQM-71/86)", ($body['workflow_revision'] ?? null) === 2);
     unset($body['error_message'], $body['workflow_revision']);
     check("$cmd: every other field identical to the v2 body", $body === $v2 && $v2['status'] !== '');
 }
@@ -378,7 +381,9 @@ function reply_shapes(string $j, string $p): array {
 $tricky = "Show the rule in code: ```js\nconst rule = { max: 25 };\n``` then explain <thinking>...</thinking> in a sentence.";
 $review = json_decode($review_json, true);
 $review['top_edits'][0] = $tricky;
-$takeaways = ['block_found' => true, 'position_correct' => true, 'count' => 3, 'count_ok' => true, 'items_are_specific' => true,
+// PQM-74: Takeaways answers a proposal (no checks); the Audit prompt still asks for its own takeaways checks.
+$takeaways = ['block_found' => true, 'current_items' => ['An old item.'], 'notes' => ['The second item repeats the title.'], 'rewritten_items' => [$tricky, 'Two.', 'Three.']];
+$audit_takeaways = ['block_found' => true, 'position_correct' => true, 'count' => 3, 'count_ok' => true, 'items_are_specific' => true,
     'items_within_word_limit' => true, 'issues' => ['The second item repeats the title.'], 'rewritten_items' => [$tricky, 'Two.', 'Three.']];
 $sources = ['total_claims' => 2, 'sourced' => 1, 'unsourced_critical' => 1,
     'claims' => [['claim' => 'Most readers skim.', 'severity' => 'critical', 'issue' => 'No source.', 'suggestion' => $tricky]],
@@ -387,10 +392,10 @@ $seo = ['keyphrase_assessment' => 'ok', 'keyphrase_reason' => 'It leads the titl
     'metadesc_assessment' => 'weak', 'metadesc_reason' => $tricky, 'metadesc_changed' => true, 'proposed_metadesc' => 'A shorter description.', 'char_count' => 22];
 $reply_objects = [ // agent => [object, overall_score, status]
     'Review'    => [$review, 72, 'ship'],
-    'Takeaways' => [$takeaways, 80, 'ship'],
+    'Takeaways' => [$takeaways, 0, ''], // PQM-74: a proposal, no score and no status
     'Sources'   => [$sources, 55, 'needs_revision'],
     'SEO'       => [$seo, 55, 'needs_revision'],
-    'Audit'     => [['review' => $review, 'takeaways' => $takeaways, 'sources' => $sources, 'seo' => $seo], 72, 'ship'],
+    'Audit'     => [['review' => $review, 'takeaways' => $audit_takeaways, 'sources' => $sources, 'seo' => $seo], 72, 'ship'],
 ];
 foreach ($reply_objects as $agent => [$obj, $score, $status]) {
     $parse = $agents[$agent];
@@ -450,7 +455,7 @@ $review_item = run_code('Parse Review Result', ['content' => [['type' => 'text',
 $no_post     = run_code('Format Score', ['title' => ''] + parsed_input('score', ['notification_url' => $hook]));
 $api_failed  = run_code('Parse Review Result', $api_error, parse_refs($review_base, 'Parse Review Result'));
 $bad_json    = run_code('Parse Review Result', $garbage, parse_refs($review_base, 'Parse Review Result'));
-$fallback    = run_code('Error Fallback', parsed_input('apply', ['notification_url' => $hook]));
+$fallback    = run_code('Error Fallback', parsed_input('sources', ['notification_url' => $hook], $FREE_NODES), [], $FREE_NODES);
 $no_address  = run_code('Format Score', parsed_input('score'));
 $rw_failed_in   = run_code('Parse Rewrite Response', $garbage, parse_refs(parsed_input('rewrite', ['notification_url' => $hook]), 'Parse Rewrite Response'));
 $rewrite_failed = run_code('Format Rewrite Confirmation', $rw_failed_in, ['Parse Rewrite Response' => $rw_failed_in]);
@@ -516,7 +521,8 @@ $lacking = [ // agent => [label => the bug 117 object without one field its scor
         'status ""' => ['status' => ''] + $review, 'status "major_revision_needed" (21 characters)' => ['status' => 'major_revision_needed'] + $review,
         'status "Ship"' => ['status' => 'Ship'] + $review, 'status "needs_minor_revision" (20 characters)' => ['status' => 'needs_minor_revision'] + $review,
         'status "needs_revision (<50)"' => ['status' => 'needs_revision (<50)'] + $review, 'status " "' => ['status' => ' '] + $review],
-    'Takeaways' => ['without count_ok' => $without($takeaways, 'count_ok'), 'block_found null' => ['block_found' => null] + $takeaways],
+    'Takeaways' => ['without rewritten_items' => $without($takeaways, 'rewritten_items'), 'rewritten_items []' => ['rewritten_items' => []] + $takeaways,
+        'rewritten_items of blanks and non-strings' => ['rewritten_items' => ['', '  ', null, 3]] + $takeaways], // PQM-74: the proposal is the result
     'Sources'   => ['without overall_verdict' => $without($sources, 'overall_verdict')],
     'SEO'       => ['without metadesc_assessment' => $without($seo, 'metadesc_assessment')],
     'Audit'     => ['review without overall_score' => ['review' => $without($review, 'overall_score')] + $audit,
@@ -533,12 +539,10 @@ $wrong_type = [ // agent => [label, the bug 117 object with one field the report
     'Audit'     => ['review.top_edits "x"', ['review' => ['top_edits' => 'x'] + $review] + $audit],
 ];
 $results = [ // replies that hold their results: [node, label, the object, the score sent, the status]
-    ['Parse Takeaways Result', 'no block found, the other three checks null', // v10's score 50: a null check is an answer
-        ['block_found' => false, 'position_correct' => null, 'count_ok' => null, 'items_are_specific' => null] + $takeaways, 50, 'needs_revision'],
-    ['Parse Takeaways Result', 'no block found, the other three checks absent', // v10's score 50: without a block they have no answer
-        array_diff_key(['block_found' => false] + $takeaways, array_flip(['position_correct', 'count_ok', 'items_are_specific'])), 50, 'needs_revision'],
-    ['Parse Takeaways Result', 'block_found "false", position_correct absent', // only block_found true needs the other three; v10's score 50
-        array_diff_key(['block_found' => 'false'] + $takeaways, ['position_correct' => true]), 50, 'needs_revision'],
+    // PQM-74: a post without a block, or a reply in the old checked shape, is a proposal: never marked down (score 0, no status)
+    ['Parse Takeaways Result', 'no block found', ['block_found' => false, 'current_items' => [], 'notes' => []] + $takeaways, 0, ''],
+    ['Parse Takeaways Result', 'block_found null, no notes', ['block_found' => null] + $without($takeaways, 'notes'), 0, ''],
+    ['Parse Takeaways Result', 'the old checked shape, every check failed', ['position_correct' => false, 'count_ok' => false, 'items_are_specific' => false] + $audit_takeaways, 0, ''],
     ['Parse Review Result', 'overall_score 72.5', ['overall_score' => 72.5] + $review, 73, 'ship'], // the site takes only a whole number
     ['Parse Review Result', 'overall_score "72"', ['overall_score' => '72'] + $review, 72, 'ship'],
     ['Parse Audit Result', 'review.overall_score 72.5', ['review' => ['overall_score' => 72.5] + $review] + $audit, 73, 'ship'],
@@ -562,13 +566,19 @@ foreach ($variants as $variant => $t) {
                 && notification($t, $item, $saved) === ['if' => $hook, 'url' => $hook, 'text' => '❌ ' . $want]);
         }
     }
-    $no_rewrite = $without($takeaways, 'rewritten_items');
-    $item = run_code('Parse Takeaways Result', text_reply($json_text($no_rewrite)), parse_refs(parsed_input('takeaways', ['notification_url' => $hook], $nodes), 'Parse Takeaways Result'), $nodes, true);
+    $no_block = ['block_found' => false, 'current_items' => [], 'notes' => [], 'rewritten_items' => ['One.', 'Two.']];
+    $item = run_code('Parse Takeaways Result', text_reply($json_text($no_block)), parse_refs(parsed_input('takeaways', ['notification_url' => $hook], $nodes), 'Parse Takeaways Result'), $nodes, true);
     $body = $item === null ? null : post_body($item, $nodes);
-    check('Parse Takeaways Result, without rewritten_items: a result, score 80 from its checks, no rewrite listed, notified',
-        $item !== null && $item['error'] === false && $body['overall_score'] === 80 && $body['status'] === 'ship' && $body['result'] === $no_rewrite
-        && $body['error_message'] === '' && str_ends_with($item['chat_message'], '✏️ **Suggested rewrite:**')
+    check('PQM-74, Parse Takeaways Result, no block in the post: the proposal leads the report, no check table, score 0, no status, notified',
+        $item !== null && $item['error'] === false && $body['overall_score'] === 0 && $body['status'] === '' && $body['result'] === $no_block
+        && str_contains($item['chat_message'], "✏️ **Proposed takeaways:**\n1. One.\n2. Two.") && !str_contains($item['chat_message'], '❌')
+        && !str_contains($item['chat_message'], '| Check |') && str_contains($item['chat_message'], 'insert the proposal if you want one')
         && notification($t, $item, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $item['chat_message']]);
+    $tk = built_prompt('Build Takeaways Body', 'takeaways', '', $nodes)[0];
+    check("PQM-74 ($variant): the Takeaways prompt states no place or count the post must have, and its example has no figure",
+        stripos($tk, 'Must exist') === false && stripos($tk, 'very first element') === false && stripos($tk, 'Must contain') === false
+        && str_contains($tk, "follow the blog's editorial advice when it says so") && preg_match('/FEW-SHOT EXAMPLES:\n[^\n]*\n[^\n]*/', $tk, $ex) === 1 && !preg_match('/\d/', $ex[0])
+        && str_contains($tk, 'not at fault'));
     foreach ($results as [$parse, $label, $obj, $score, $status]) {
         if (!isset($nodes[$parse])) {
             continue; // Audit: Pro only
@@ -599,12 +609,102 @@ foreach (['sources', 'seo', 'audit', 'rewrite'] as $paid) {
     check("$paid: the notification gets Error Fallback's chat_message",
         notification($free_t, $out, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $out['chat_message']]);
 }
-echo "Unknown command on the Pro template\n";
-$foo = parsed_input('foo', []);
-check('Pro, foo: the item keeps the callback fields, error true, no variant',
-    $foo['error'] === true && $foo['post_id'] === 7 && $foo['auth_token'] === 'token' && $foo['callback_url'] !== '' && !array_key_exists('workflow_variant', $foo));
-$out = run_code('Error Fallback', $foo);
-check('Pro, foo: Error Fallback names the command', $out['message'] === 'This workflow has no step for the "foo" command.');
+/* ─── PQM-71: no house tone by default, the Editorial Standards as advice kept apart from the post, the author's voice kept ── */
+const PQM71_HEADING = "THE BLOG'S EDITORIAL ADVICE (follow where it fits the author's voice):";
+const PQM71_LINE    = "Keep the author's own voice, and speak about the post, not the writer.";
+/** The system prompt and the user message a Build node sends, for a post with these Editorial Standards. */
+function built_prompt(string $build, string $command, string $voice, array $nodes): array {
+    $item = parsed_input($command, ['brand_voice' => $voice, 'content_html' => '<p>Body text.</p>', 'excerpt' => 'An excerpt.'], $nodes);
+    $body = json_decode(run_code($build, $item, [], $nodes)['claudeBody'], true);
+    return [$body['system'], $body['messages'][0]['content']];
+}
+foreach ($variants as $variant => $t) {
+    echo "Prompts: voice and advice ($variant template)\n";
+    $tn     = array_column($t['nodes'], null, 'name');
+    $builds = array_filter(['Build Review Body' => 'review', 'Build Takeaways Body' => 'takeaways', 'Build Rewrite Body' => 'rewrite', 'Build SEO Body' => 'seo'], static fn($n) => isset($tn[$n]), ARRAY_FILTER_USE_KEY);
+    $codes  = implode("\n", array_map(static fn($n) => $n['parameters']['jsCode'] ?? '', $t['nodes']));
+    check("$variant: no prompt carries the old fallback tone, calls the standards rules, or asks for an expert tone (AC 1, 2, 3)",
+        stripos($codes, 'Professional yet accessible') === false && stripos($codes, 'Active voice preferred') === false
+        && stripos($codes, 'VOICE RULES') === false && stripos($codes, 'expert tone') === false);
+    foreach ($builds as $build => $command) {
+        [$system] = built_prompt($build, $command, '', $tn);
+        check("$variant, $build, no Editorial Standards: no advice heading and no tone (AC 1)",
+            !str_contains($system, PQM71_HEADING) && stripos($system, 'professional yet accessible') === false);
+        [$system, $user] = built_prompt($build, $command, 'House advice: short paragraphs.', $tn);
+        check("$variant, $build, Editorial Standards set: under the advice heading in the system prompt, never in the post's message (AC 2)",
+            str_contains($system, PQM71_HEADING . "\nHouse advice: short paragraphs.") && !str_contains($user, 'House advice') && str_contains($user, 'Body text.') && !str_contains($system, 'Body text.'));
+    }
+    foreach (array_intersect_key($builds, ['Build Review Body' => 1, 'Build Rewrite Body' => 1]) as $build => $command) {
+        check("$variant, $build: the one neutral line on the author's voice (AC 5)", substr_count(built_prompt($build, $command, '', $tn)[0], PQM71_LINE) === 1);
+    }
+    check("$variant: Review's Credibility pillar asks for evidence and experience (AC 3)",
+        str_contains(built_prompt('Build Review Body', 'review', '', $tn)[0], "4. Credibility (E-E-A-T): Trustworthiness, claims backed by evidence or sources, and the author's own experience."));
+    if (isset($tn['Build SEO Body'])) {
+        $seo = built_prompt('Build SEO Body', 'seo', '', $tn)[0];
+        check("$variant: the SEO prompt has no MUST and no example phrase (AC 4)", !str_contains($seo, 'MUST') && !str_contains($seo, 'Read more to find out') && str_contains($seo, "its style follows the blog's editorial advice"));
+    }
+}
+
+/* ─── PQM-73: the chat report leads with what would make the post stronger, then the overall line, then the table, out of 100 ── */
+$review_73 = json_decode($review_json, true); // overall 72, pillars 80 / 70 / 65 / 75, top edits a, b, c
+$audit_73  = ['review' => $review_73, 'takeaways' => $audit_takeaways, 'sources' => $sources, 'seo' => $seo];
+foreach ($variants as $variant => $t) {
+    echo "Chat report order and scale ($variant template)\n";
+    $tn = array_column($t['nodes'], null, 'name');
+    $reports = ['Parse Review Result' => ['review', $review_73]];
+    if (isset($tn['Parse Audit Result'])) {
+        $reports['Parse Audit Result'] = ['audit', $audit_73];
+    }
+    foreach ($reports as $parse => [$command, $obj]) {
+        $item = run_code($parse, text_reply(json_encode($obj)), parse_refs(parsed_input($command, [], $tn), $parse), $tn);
+        $chat = $item['chat_message'];
+        $edits   = strpos($chat, "🔧 **What would make this post stronger:**\n1. a\n2. b\n3. c");
+        $overall = strpos($chat, '**Overall: 🟢 Ready to ship** (72/100)');
+        $table   = strpos($chat, '| Dimension |');
+        check("$variant, $parse: the edits first, then the overall line, then the table",
+            $edits !== false && $overall !== false && $table !== false && $edits < $overall && $overall < $table);
+        check("$variant, $parse: scores out of 100, never out of 10", str_contains($chat, '80/100') && str_contains($chat, '65/100') && !str_contains($chat, '/10 ') && !str_contains($chat, '/10)') && !preg_match('#\d/10\b#', $chat));
+        check("$variant, $parse: no grade word beyond the status label",
+            !preg_match('/\b(Exceptional|Strong|Decent|Weak|Poor|Excellent|Bad|Fail(ed)?)\b/i', $chat));
+        check("$variant, $parse: the stored score and status are unchanged (72, ship)", post_body($item, $tn)['overall_score'] === 72 && post_body($item, $tn)['status'] === 'ship');
+    }
+}
+
+/* ─── PQM-86: a call no site could store a result for is refused at once, with no callback ── */
+foreach ($variants as $variant => $t) {
+    echo "Refused at once ($variant template)\n";
+    $tn       = array_column($t['nodes'], null, 'name');
+    $accepted = $tn['Call Accepted?']['parameters']['conditions']['conditions'][0]['leftValue'];
+    $refusal  = $tn['Respond Refused']['parameters']['responseBody'];
+    $payload  = ['post_id' => 7, 'callback_url' => 'https://example.test/wp-json/post-quality/v1/save-review', 'auth_token' => 'secret-token', 'content' => 'Body text.'];
+    $calls    = [
+        'no command'             => $payload,
+        'an empty command'       => ['command' => '  '] + $payload,
+        'no post_id'             => ['command' => 'review'] + array_diff_key($payload, ['post_id' => true]),
+        'apply (removed, PQM-85)' => ['command' => 'apply'] + $payload,
+        'an unknown command'     => ['command' => 'foo'] + $payload,
+    ];
+    foreach ($calls as $label => $body) {
+        $item = run_code('Parse Input', ['body' => $body], [], $tn);
+        check("$variant, $label: Parse Input gives only refused, error and a plain message (no token, no payload)",
+            array_keys($item) === ['refused', 'error', 'message'] && $item['refused'] === true && $item['error'] === true
+            && is_string($item['message']) && $item['message'] !== '' && !str_contains(json_encode($item), 'secret-token'));
+        check("$variant, $label: Call Accepted? is false, so Respond Refused answers it", run_expr($accepted, $item) === false);
+        check("$variant, $label: Respond Refused's body is {ok: false, error: <the message>}",
+            json_decode(run_expr($refusal, $item), true) === ['ok' => false, 'error' => $item['message']]);
+    }
+    $no_post = run_code('Parse Input', ['body' => $calls['no post_id']], [], $tn);
+    check("$variant: the messages tell the three cases apart",
+        str_contains(run_code('Parse Input', ['body' => $payload], [], $tn)['message'], 'no command')
+        && str_contains($no_post['message'], 'no post_id')
+        && str_contains(run_code('Parse Input', ['body' => $calls['an unknown command']], [], $tn)['message'], 'not one PostQuality knows'));
+    foreach (['review' => parsed_input('review', [], $tn), 'ping' => run_code('Parse Input', ['body' => ['command' => 'ping']], [], $tn)] as $label => $item) {
+        check("$variant, $label: Call Accepted? is true, so Respond Accepted answers and the run goes on", run_expr($accepted, $item) === true && !isset($item['refused']));
+    }
+    check("$variant: Respond Refused ends the run: nothing after it, so no callback", empty($t['connections']['Respond Refused']['main'][0] ?? []));
+}
+$foo_free = parsed_input('sources', [], $free_nodes);
+check('Free: a paid command is no refusal: it keeps its callback fields for Error Fallback (bug 178)', !isset($foo_free['refused']) && $foo_free['error'] === true && $foo_free['post_id'] === 7);
 check('Free: a held command stays an item with error false', parsed_input('review', [], $free_nodes)['error'] === false);
 
 /* ─── Bug 165: an unscored metric reads "—", and a failure without details no longer points at n8n's log ── */

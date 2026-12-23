@@ -298,7 +298,7 @@ require $free . '/postquality.php';
 /* ─── Row: Free build registry and defaults ──────────────────────────── */
 echo "Row — the Free build's registry, defaults and insert keys are free only\n";
 $registry = PostQuality_Features::registry();
-check('registry = review, takeaways, score, apply', array_keys($registry) === ['review', 'takeaways', 'score', 'apply']);
+check('registry = review, takeaways, score (apply removed, PQM-85)', array_keys($registry) === ['review', 'takeaways', 'score']);
 check('every entry is tier free', array_unique(array_column($registry, 'tier')) === ['free']);
 check('agent defaults = review, takeaways', array_keys(postquality_default_settings()['agent_prompts']) === ['review', 'takeaways']);
 check('output budgets = review, takeaways', array_keys(postquality_agent_max_tokens()) === ['review', 'takeaways']);
@@ -396,9 +396,10 @@ check('postquality_workflow_json() serves the Free template, filled with the hos
     ($json = json_decode((string) postquality_workflow_json(), true)) !== null && $json['name'] === 'PostQuality — example.com'
     && !in_array('Build Rewrite Body', array_column($json['nodes'], 'name'), true));
 $free_trigger = array_column($json['nodes'], null, 'name')['Webhook Trigger']['parameters'];
+$free_reply   = array_column($json['nodes'], null, 'name')['Respond Accepted']['parameters']['responseBody']; // the immediate reply since PQM-86
 check('the Free template carries the per-site trigger path and the version, no __PQM_ placeholder left',
     $free_trigger['path'] === 'pqm-execute-example-com' && !str_contains((string) postquality_workflow_json(), '__PQM_')
-    && json_decode($free_trigger['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION, 'workflow_variant' => 'free']);
+    && json_decode($free_reply, true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION, 'workflow_variant' => 'free']);
 
 /* ─── Row: provisioning on the Free build (n8n provisioning, entry 4) ── */
 echo "Row — Free provisioning: 2 credentials, no WordPress one, the 3 Free nodes linked\n";

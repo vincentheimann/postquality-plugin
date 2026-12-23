@@ -15,7 +15,6 @@ const FREE_LABELS = {
 	review: 'Review',
 	takeaways: 'Takeaways',
 	score: 'Score',
-	apply: 'Apply',
 };
 const viewer = {
 	can_trigger: true,

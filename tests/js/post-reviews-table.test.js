@@ -746,7 +746,7 @@ test.each( [
 			)
 		).toBe( canRead );
 		expect( document.querySelector( '.mock-toasts' ).textContent ).toMatch(
-			canRead ? /complete — score 64/ : /^$/
+			canRead ? /done — next: [^.]*\. Score 64\./ : /^$/
 		);
 	}
 );
@@ -800,14 +800,18 @@ test( 'a result stored before the first refetch: one outcome toast, though no li
 	} );
 	await settle();
 
-	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+	expect( toasts().match( /done — next: [^.]*\. Score 64\./g ) ).toHaveLength(
+		1
+	);
 
 	// Later refreshes show it no more.
 	await act( async () => {
 		jest.advanceTimersByTime( 3 * POLL_INTERVAL );
 	} );
 	await settle();
-	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+	expect( toasts().match( /done — next: [^.]*\. Score 64\./g ) ).toHaveLength(
+		1
+	);
 } );
 
 test( 'reload after an outcome: nothing in flight on mount, no toast', async () => {
@@ -868,7 +872,9 @@ test( 'page open past 3 minutes: in_flight still lists the run, so it reads Proc
 	await settle();
 
 	expect( detailsToggle().disabled ).toBe( false );
-	expect( toasts().match( /complete — score 64/g ) ).toHaveLength( 1 );
+	expect( toasts().match( /done — next: [^.]*\. Score 64\./g ) ).toHaveLength(
+		1
+	);
 } );
 
 test( 'expiry: the run leaves in_flight and GET /reviews returns it failed, so the failure shows once and not again', async () => {

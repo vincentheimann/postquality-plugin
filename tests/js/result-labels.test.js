@@ -138,10 +138,46 @@ describe( 'outcomeToast', () => {
 		}
 	);
 
-	it( 'keeps score and status for Review', () => {
+	const withData = ( command, data ) => ( {
+		...row( command, 'needs_revision' ),
+		result_data: data,
+	} );
+
+	it( 'Review leads with its first top edit, then the score', () => {
+		expect(
+			outcomeToast(
+				'review',
+				withData( 'review', {
+					top_edits: [ 'Open with the example.', 'b' ],
+				} )
+			).content
+		).toBe( 'Review done — next: Open with the example. Score 50.' );
+	} );
+
+	it( 'Audit leads with the first top edit of its review', () => {
+		expect(
+			outcomeToast(
+				'audit',
+				withData( 'audit', {
+					review: { top_edits: [ 'Cut the intro!', 'b' ] },
+				} )
+			).content
+		).toBe( 'Audit done — next: Cut the intro. Score 50.' );
+	} );
+
+	it( 'Review without top edits shows the score alone', () => {
 		expect(
 			outcomeToast( 'review', row( 'review', 'needs_revision' ) ).content
-		).toBe( 'Review complete — score 50, Needs revision.' );
+		).toBe( 'Review done. Score 50.' );
+	} );
+
+	it( 'a blank first edit counts as none', () => {
+		expect(
+			outcomeToast(
+				'review',
+				withData( 'review', { top_edits: [ '  ', 'b' ] } )
+			).content
+		).toBe( 'Review done. Score 50.' );
 	} );
 } );
 

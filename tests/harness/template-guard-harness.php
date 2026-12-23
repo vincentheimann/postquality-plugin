@@ -54,6 +54,8 @@ const REVIEWED_NODE_TYPES = [
     'n8n-nodes-base.httpRequest@4' => [],
     'n8n-nodes-base.if@2'          => [],
     'n8n-nodes-base.noOp@1'        => [],
+    // PQM-86: main input only, none required (RespondToWebhook.node.ts at n8n@2.46.4: `inputs: [NodeConnectionTypes.Main]`; 1.1 returns its input items).
+    'n8n-nodes-base.respondToWebhook@1.1' => [],
 ];
 
 /** Node types n8n deprecates; none may appear in a template. */
@@ -317,7 +319,7 @@ check('Ping OK keeps its way to POST Result to WordPress through Result Ready (s
     && ($free['connections']['Result Ready']['main'][0][0]['node'] ?? null) === 'POST Result to WordPress');
 preg_match('/const validCommands = \[([^\]]*)\]/', $nodes['Parse Input']['parameters']['jsCode'], $m);
 preg_match_all("/'([a-z_]+)'/", $m[1] ?? '', $valid);
-check('Parse Input accepts score, review, takeaways, apply only', $valid[1] === ['score', 'review', 'takeaways', 'apply']);
+check('Parse Input accepts score, review, takeaways only (apply removed, PQM-85)', $valid[1] === ['score', 'review', 'takeaways']);
 /** Bug 178: Route Command's rule values that Parse Input would reject: a rejected item keeps its real command, so any such rule would send it to an agent. */
 function rules_outside_parse_input(array $t, ?array $extra_rules = null): array {
     $n = array_column($t['nodes'], null, 'name');
@@ -352,8 +354,20 @@ foreach ($v11['nodes'] as &$vn) {
 unset($vn);
 check('a copy with the v11 shape (fallbackOutput = count(rules), no FALLBACK rule) fails the range check', route_fallback_faults($v11) !== []);
 check('the rule check fails on a rule Parse Input does not list (extra rule "foo")', rules_outside_parse_input($pro, ['foo']) === ['foo'] && rules_outside_parse_input($free, ['sources']) === ['sources']);
+/* PQM-86: Parse Input names every command any PostQuality template knows, so a call naming none of them is
+   refused at once while a paid one on the Free template still reaches Error Fallback and is stored (bug 178).
+   That one line is the only place the Free template may name a paid command. */
+$known_line = "const knownCommands = ['score', 'review', 'takeaways', 'sources', 'seo', 'audit', 'rewrite', 'ping'];\n";
+$free_code  = array_column($free['nodes'], null, 'name')['Parse Input']['parameters']['jsCode'];
+check('PQM-86: the Free Parse Input carries the full knownCommands line exactly once, as the Pro one does',
+    substr_count($free_code, $known_line) === 1 && substr_count($pro_code = array_column($pro['nodes'], null, 'name')['Parse Input']['parameters']['jsCode'], $known_line) === 1);
+$free_scan = $free;
+foreach ($free_scan['nodes'] as &$scan_node) {
+    if ($scan_node['name'] === 'Parse Input') { $scan_node['parameters']['jsCode'] = str_replace($known_line, '', $scan_node['parameters']['jsCode']); }
+}
+unset($scan_node);
 $quoted = [];
-array_walk_recursive($free, static function ($v) use (&$quoted) {
+array_walk_recursive($free_scan, static function ($v) use (&$quoted) {
     if (is_string($v) && (in_array($v, PAID_COMMANDS, true) || preg_match('/[\'"](' . implode('|', PAID_COMMANDS) . ')[\'"]/', $v))) { $quoted[] = $v; }
 });
 check('no paid command key anywhere in the Free template' . ($quoted ? ' — e.g. ' . substr($quoted[0], 0, 80) : ''), !$quoted);
@@ -362,9 +376,9 @@ foreach ($free['nodes'] as $node) { $cred_types += array_flip(array_keys($node['
 check('only Header Auth credentials are left (the WordPress one went with the rewrite)', array_keys($cred_types) === ['httpHeaderAuth']);
 
 $pro_nodes = array_column($pro['nodes'], null, 'name');
-$pro_reply = json_decode($pro_nodes['Webhook Trigger']['parameters']['options']['responseData'], true);
-check('the ping reply states variant free, same version as the Pro one',
-    json_decode($nodes['Webhook Trigger']['parameters']['options']['responseData'], true) === $pro_reply + ['workflow_variant' => 'free']);
+$pro_reply = json_decode($pro_nodes['Respond Accepted']['parameters']['responseBody'], true);
+check('the immediate reply (Respond Accepted, PQM-86) states variant free, same version as the Pro one',
+    json_decode($nodes['Respond Accepted']['parameters']['responseBody'], true) === $pro_reply + ['workflow_variant' => 'free']);
 check("Parse Input stamps workflow_variant: 'free' under its workflow_version",
     (bool) preg_match("/workflow_version: \d+,\n\s*workflow_variant: 'free',/", $nodes['Parse Input']['parameters']['jsCode']));
 check('the result callback forwards the variant',

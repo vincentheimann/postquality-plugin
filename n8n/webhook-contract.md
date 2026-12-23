@@ -1,9 +1,9 @@
 # Webhook contract: driving the workflow from a chat tool
 
 This page is the contract between a caller (a Slack, kChat or Teams bot, or any automation),
-WordPress and the n8n workflow, field by field. It describes **workflow template version 12**
-(`POSTQUALITY_WORKFLOW_VERSION` in `postquality/postquality.php`; both templates stamp 12) as written
-on the code of `main` at commit adc22c1. A newer template changes the contract: check the version a site reports
+WordPress and the n8n workflow, field by field. It describes **workflow template version 12, revision 2**
+(`POSTQUALITY_WORKFLOW_VERSION` and `POSTQUALITY_WORKFLOW_REVISION` in `postquality/postquality.php`; both templates stamp them) as written
+on the code of `main` at commit adc22c1, updated for revision 2 (PQM-71, 73, 74, 85, 86). A newer template changes the contract: check the version a site reports
 before relying on a detail. The flow, version by version, is in [workflow-diagram.md](workflow-diagram.md);
 this page does not repeat it.
 
@@ -26,7 +26,7 @@ Paths of PHP files are under `postquality/includes/`.
 | Field | Type | Required | Default | Note |
 |---|---|---|---|---|
 | `post_id` | integer | yes | none | |
-| `command` | string | no | `review` | one of the keys of `PostQuality_Features::registry()` (`class-pqm-features.php`): Free build `review`, `takeaways`, `score`, `apply`; the Pro build adds `rewrite`, `sources`, `seo`, `audit` (`paid_registry__premium_only()`). Any other value is refused by WordPress as an invalid parameter. `ping` is not in the list: it is not available through (a). |
+| `command` | string | no | `review` | one of the keys of `PostQuality_Features::registry()` (`class-pqm-features.php`): Free build `review`, `takeaways`, `score`; the Pro build adds `rewrite`, `sources`, `seo`, `audit` (`paid_registry__premium_only()`). Any other value, `apply` included (removed in PQM-85: no route ever ran it), is refused by WordPress as an invalid parameter. `ping` is not in the list: it is not available through (a). |
 
 Permission (`check_can_trigger_post()`, L323): the user holds any `postquality_run_*` capability
 (`check_can_trigger()`, L306) **and** `edit_post` on the post. The callback (`trigger_review_callback()`,
@@ -45,7 +45,9 @@ The result is **not** in this answer: it arrives later (section 5).
 **(b) The n8n webhook.** `postquality_n8n_headers()` (`pqm-functions.php` L630) sends `Content-Type: application/json` and
 `X-PQM-Token: <token>` (`PostQuality_N8n::TOKEN_HEADER`, `class-pqm-n8n.php` L50). The **Webhook Trigger**
 node (`httpMethod` POST, `authentication` `headerAuth`) checks that header against its n8n credential; n8n
-refuses a call without the right one and no step runs (the HTTP status is n8n's own, not in this repository).
+refuses a call without the right one and no step runs (the HTTP status is n8n's own, not in this repository). Since revision 2
+the trigger answers through the Respond to Webhook nodes after **Parse Input** (response mode "Using Respond to Webhook
+node"), so a call the workflow cannot run is refused in the answer itself (section 4).
 
 ## 2. The payload the workflow receives
 
@@ -81,8 +83,9 @@ or empty (same code in both templates, but for the variant stamp):
 Rules in **Parse Input** (both templates):
 
 - `command` is lower-cased and trimmed before use.
-- `ping` is handled first: the item keeps only `callback_url` and `auth_token` and needs no `post_id`. The plugin's own test ping calls back `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), not `/save-review`.
-- A missing `command` or `post_id` (and not `ping`) is rejected: see Known limits.
+- A call with no `command` is refused at once (section 4).
+- `ping` is handled next: the item keeps only `callback_url` and `auth_token` and needs no `post_id`. The plugin's own test ping calls back `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), not `/save-review`.
+- A command no PostQuality template knows (anything but `score`, `review`, `takeaways`, `sources`, `seo`, `audit`, `rewrite`, `ping`; `apply` included since PQM-85), or a missing `post_id` (and not `ping`), is refused at once (section 4). A paid command on the Free template is known: it goes on to Error Fallback (section 3).
 - Both templates stamp `workflow_version` and, since PQM-58, `workflow_revision` (a fix that needs no re-import raises the revision, one that does raises the version). The Free template also stamps `workflow_variant: 'free'`.
 
 ## 3. The commands, and what any other one does
@@ -94,18 +97,26 @@ Read from **Route Command** (a Switch on `command`):
 | Pro (`n8n-workflow.json`) | `score`, `review`, `takeaways`, `sources`, `seo`, `audit`, `rewrite`, `ping` | **Error Fallback** |
 | Free (`n8n-workflow-free.json`) | `score`, `review`, `takeaways`, `ping` | **Error Fallback** |
 
-**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Examples: `sources` on the Free template; `apply`: see Known limits.
+**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Example: `sources` on the Free template.
 
 `score` reads only the Yoast values already in the payload (no AI call). `ping` makes no AI call either. `rewrite` (Pro) is the only command that writes to the post: it PATCHes `post_rest_url` with an n8n Basic Auth credential (an Application Password) and sets the post to `pending`.
 
 ## 4. The immediate reply
 
-The **Webhook Trigger** answers on receipt with its Response Data option, before any step runs:
+Since revision 2 (PQM-86) the answer comes right after **Parse Input**, before any AI call: **Call Accepted?** sends
+the item to one of two Respond to Webhook nodes.
 
-- Pro: `{"ok":true,"workflow_version":12,"workflow_revision":1}`
-- Free: `{"ok":true,"workflow_version":12,"workflow_revision":1,"workflow_variant":"free"}`
+- **Respond Accepted** (HTTP 200), then the run goes on to **Route Command**:
+  - Pro: `{"ok":true,"workflow_version":12,"workflow_revision":2}`
+  - Free: `{"ok":true,"workflow_version":12,"workflow_revision":2,"workflow_variant":"free"}`
+- **Respond Refused** (HTTP 400), and the run ends there, with no callback to WordPress and no notification:
+  `{"ok":false,"error":"<plain message>"}`, for a call with no `command`, a command no PostQuality template knows, or
+  no `post_id` (not `ping`). The message names the case and lists the commands; it never repeats the token or the
+  payload. Do not match on its wording.
 
-This only says the workflow took the call. **The result comes later**, as the callback of section 5, usually within seconds to minutes. WordPress treats a `processing` row older than 15 minutes as failed (`PostQuality_DB::RUN_TIMEOUT`, `class-pqm-db.php` L16).
+Revision 1 and older answered `{"ok":true,…}` on receipt from the trigger's Response Data option, whatever the call held.
+
+The 200 answer only says the workflow took the call. **The result comes later**, as the callback of section 5, usually within seconds to minutes. WordPress treats a `processing` row older than 15 minutes as failed (`PostQuality_DB::RUN_TIMEOUT`, `class-pqm-db.php` L16).
 
 ## 5. The callback to WordPress, and how a chat channel gets the result
 
@@ -116,11 +127,11 @@ This only says the workflow took the call. **The result comes later**, as the ca
 | `post_id` | integer | the payload's |
 | `command` | string | the payload's |
 | `overall_score` | integer | the result's score, `0` when none |
-| `status` | string | set by the command's Parse node: `ship`, `needs_revision` or `major_revision` for the scored commands (Takeaways and SEO: the first two only), `rewritten` for Rewrite, `''` for ping and errors |
+| `status` | string | set by the command's Parse node: `ship`, `needs_revision` or `major_revision` for the scored commands (SEO: the first two only; Takeaways too before revision 2), `rewritten` for Rewrite, `''` for Takeaways (a proposal with no score since revision 2, PQM-74: `overall_score` 0, `result` holds `block_found`, `current_items`, `notes`, `rewritten_items`), ping and errors |
 | `result` | object | the command's result (parsed JSON), `{}` for ping and errors |
 | `workflow_version` | integer | `12` |
 | `workflow_variant` | string | Free template only: `free` |
-| `workflow_revision` | integer | `1` (PQM-58); absent in a workflow from before the stamp (read as `0`) |
+| `workflow_revision` | integer | `2` (stamped since PQM-58 at `1`, `2` since revision 2); absent in a workflow from before the stamp (read as `0`) |
 | `error_message` | string | `''` on success; the failure message when the item has `error: true`. Since v12 the Parse nodes say why nothing could be saved, for example an answer cut off before it ended, a refusal by the model, an empty answer, or an answer that could not be read. The wording is for people: do not match on it |
 
 **`/save-review`** (`save_review_args()` L546, `save_review_callback()` L590):
@@ -173,7 +184,11 @@ curl -X POST "https://n8n.example.com/webhook/<path>" \
   }'
 ```
 ```json
-{"ok":true,"workflow_version":12,"workflow_revision":1}
+{"ok":true,"workflow_version":12,"workflow_revision":2}
+```
+The same call without `post_id` answers HTTP 400:
+```json
+{"ok":false,"error":"The call has no post_id. Every command but ping needs the ID of a post."}
 ```
 
 **The callback n8n sends to WordPress** (a Review that succeeded, then one that failed):
@@ -185,14 +200,14 @@ Content-Type: application/json
 
 {"post_id": 42, "command": "review", "overall_score": 72, "status": "ship",
  "result": {"overall_score": 72, "status": "ship", "top_edits": ["…"]},
- "workflow_version": 12, "workflow_revision": 1, "error_message": ""}
+ "workflow_version": 12, "workflow_revision": 2, "error_message": ""}
 ```
 ```json
 {"success": true, "id": 118, "message": "Review saved for post 42 (review)."}
 ```
 ```
 {"post_id": 42, "command": "review", "overall_score": 0, "status": "",
- "result": {}, "workflow_version": 12, "workflow_revision": 1, "error_message": "<the failure message>"}
+ "result": {}, "workflow_version": 12, "workflow_revision": 2, "error_message": "<the failure message>"}
 ```
 
 **The chat notification** (**Send Notification**):
@@ -214,8 +229,7 @@ To rotate the token, change it in Settings and in the n8n Header Auth credential
 
 ## 8. Known limits
 
-Stated as the code does today (workflow 12, main adc22c1); none is changed by this page.
+Stated as the code does today (workflow 12, revision 2); none is changed by this page.
 
-- **`apply` has no route.** `apply` is a key of the plugin's registry (`class-pqm-features.php` L108, so `trigger-review` and `/save-review` accept it) and is in **Parse Input**'s valid list in both templates, but **Route Command** has no rule for it in either template. It always ends in **Error Fallback**, and the site stores an error row.
-- **A missing `command` or `post_id` is not stored.** **Parse Input** answers a call without `command`, or without `post_id` (and not `ping`), with an item that has `error: true` and a message but neither field. It goes through **Error Fallback** to **POST Result to WordPress**, whose body then lacks `post_id` and `command`, both required by `save_review_args()` (L546), so WordPress refuses it. Nothing is stored; the failure shows only in the n8n execution log.
+- **A workflow before revision 2 answers "ok" to any call.** Its trigger answers on receipt, so a call without `command` or `post_id`, or with an unknown command, is told `{"ok":true,…}`; WordPress then refuses the callback, which lacks a field or names a command it does not know, and the failure shows only in the n8n execution log (and in the notification, when the call gave a `notification_url`). Updating the workflow to revision 2 makes the answer say so (section 4).
 - **The ping calls back its own path.** The test ping's `callback_url` is `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), a one-time id the plugin wrote before sending, not `/save-review`. A caller that sends `command: ping` with a `/save-review` address gets no stored row.

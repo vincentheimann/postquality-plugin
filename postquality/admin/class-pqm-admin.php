@@ -1191,10 +1191,10 @@ class PostQuality_Admin
                 $preset_labels['custom'] = __('Custom', 'postquality');
                 // Which commands receive these texts: the Free build has Review only.
                 $profile_hint = __('Who you write for — sent as the Website Context with every Review. Custom: describe your site and readers in two or three sentences.', 'postquality');
-                $voice_hint   = __('The voice and rules every post follows: your own if you write alone, the shared ones for a team. Sent with every Review.', 'postquality');
+                $voice_hint   = __('Your blog\'s advice on voice and style, kept short: your own if you write alone, shared for a team. Sent as advice with every Review and Takeaways; each post keeps its author\'s voice.', 'postquality');
                 if ( postquality_fs()->is__premium_only() ) {
                     $profile_hint = __('Who you write for — sent as the Website Context with every Review, Rewrite, SEO and Audit. Custom: describe your site and readers in two or three sentences.', 'postquality');
-                    $voice_hint   = __('The voice and rules every post follows: your own if you write alone, the shared ones for a team. Sent with every Review and Rewrite.', 'postquality');
+                    $voice_hint   = __('Your blog\'s advice on voice and style, kept short: your own if you write alone, shared for a team. Sent as advice with every Review, Takeaways, Rewrite and SEO; each post keeps its author\'s voice.', 'postquality');
                 }
                 ?>
                 <table class="form-table">
@@ -1238,7 +1238,7 @@ class PostQuality_Admin
                                 <textarea id="pqm_brand_voice" name="postquality_settings[brand_voice]" rows="4" class="large-text"
                                           aria-label="<?php esc_attr_e('Editorial Standards', 'postquality'); ?>" aria-describedby="pqm_brand_voice_empty"
                                           placeholder="<?php esc_attr_e('e.g. Active voice, short paragraphs, no buzzwords. Back every statistic with a source.', 'postquality'); ?>"><?php echo esc_textarea($settings['brand_voice']); ?></textarea>
-                                <p class="description" id="pqm_brand_voice_empty"><?php esc_html_e('Empty: the AI falls back to "professional yet accessible, active voice".', 'postquality'); ?></p>
+                                <p class="description" id="pqm_brand_voice_empty"><?php esc_html_e('Empty: no advice on voice or style is sent, and each post is read in its own voice.', 'postquality'); ?></p>
                             </div>
                         </td>
                     </tr>

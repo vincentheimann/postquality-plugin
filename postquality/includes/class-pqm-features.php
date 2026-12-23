@@ -100,8 +100,10 @@ class PostQuality_Features {
      * command — the one command whitelist and the one label source (REST
      * copy, and the React pages via window.postqualityCommandLabels). The REST
      * `command` enums are its keys, and a command missing here is refused
-     * (fail closed). score and apply are free-tier entries on
+     * (fail closed). score is a free-tier entry on
      * postquality_run_free_agents, the 1:1 successor of the old edit_posts check.
+     * `apply` left it (PQM-85): no route ran it; a stored row of it keeps
+     * its raw key as its label.
      * The paid entries exist in the Pro build only (ADR 0014): the Free
      * build has nothing paid to gate, list or accept.
      */
@@ -116,7 +118,6 @@ class PostQuality_Features {
 
         return $registry + [
             'score'     => [ 'tier' => 'free', 'capability' => 'postquality_run_free_agents', 'label' => __( 'Score', 'postquality' ) ],
-            'apply'     => [ 'tier' => 'free', 'capability' => 'postquality_run_free_agents', 'label' => __( 'Apply', 'postquality' ) ],
         ];
     }
 
