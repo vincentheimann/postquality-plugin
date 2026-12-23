@@ -769,16 +769,15 @@ test( 'PQM-62: a second run in the same session is compared with the first lande
 			return { success: true };
 		},
 		[ `GET ${ REVIEWS }` ]: () => {
-			const t = Date.now();
 			if ( starts === 0 ) {
 				return [ first ];
 			}
 			if ( starts === 1 ) {
-				return t < now + 60 * 1000
+				return Date.now() < now + 60 * 1000
 					? [ processing( gmt( now ) ), first ]
 					: [ second, first ];
 			}
-			return t < now + 180 * 1000
+			return Date.now() < now + 180 * 1000
 				? [ processing( gmt( now + 120 * 1000 ) ), second, first ]
 				: [ third, second, first ];
 		},
