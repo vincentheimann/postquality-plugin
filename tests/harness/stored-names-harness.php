@@ -18,6 +18,9 @@ define('WEEK_IN_SECONDS', 604800);
 
 /* ─── Stubs declared before the shared world (PHP hoists them, lib's guarded twins yield) ── */
 
+/* Multisite (PQM-96): off unless a row sets tw.multisite; the site is the $wpdb prefix. */
+function is_multisite() { return !empty($GLOBALS['tw']['multisite']); }
+
 /* Filters: a registry, so the Settings API's sanitizer can sit on sanitize_option_<name> as register_setting() puts it. */
 function add_filter($tag, $cb, $priority = 10, $accepted_args = 1) { $GLOBALS['tw']['filters'][$tag][] = [$cb, $priority]; return true; }
 function has_filter($tag, $cb = false) {
@@ -562,6 +565,54 @@ check('PQM-56: deletion removes the postquality/post-reviews scope from every us
 check('PQM-56: a copy that held only our scope (and the modified stamp) is deleted, not left empty', !array_key_exists($prefs_key, $GLOBALS['tw']['user_meta'][9] ?? []));
 check('PQM-56: a user who never stored our scope keeps the meta byte for byte', $GLOBALS['tw']['user_meta'][11][$prefs_key] === $core_scope);
 check('PQM-56: nothing else of the plugin is left either' . describe($l = any_leftovers()), $l === []);
+
+/* PQM-96: "Delete all plugin data" (uninstall_site()) on a multisite network removes only what belongs to the site it runs on.
+   User meta is one table for the whole network: keys with the site's prefix (the view preferences) are the site's, keys without
+   one (the monthly counters, the dismissed notices, the retired View as) are shared by every site and stay. A network deletion
+   (uninstall(), WordPress runs it once for the network) removes them. Core registers the preferences key as
+   $wpdb->get_blog_prefix() . 'persisted_preferences', so each site has its own key. */
+$shared_keys = ['postquality_monthly_usage', 'pqm_monthly_usage', 'postquality_feedback_dismissed', 'pqm_feedback_dismissed', 'pqm_view_as', 'postquality_cron_nudge_dismissed'];
+function network_users(): void {
+    old_site();
+    PostQuality_Activator::maybe_upgrade();
+    $GLOBALS['tw']['multisite'] = true;
+    $a = 'wp_persisted_preferences'; $b = 'wp_2_persisted_preferences'; // site A is the prefix wp_, site B wp_2_
+    $core = ['core/edit-post' => ['fullscreenMode' => false]];
+    $GLOBALS['tw']['user_meta'] = [
+        7  => [$a => $core + ['postquality/post-reviews' => ['perPage' => 100], '_modified' => 'm'], $b => ['postquality/post-reviews' => ['perPage' => 20], '_modified' => 'm2'],
+               'postquality_monthly_usage' => ['month' => '2026-12', 'count' => 3], 'postquality_feedback_dismissed' => 1, 'postquality_cron_nudge_dismissed' => 1, 'pqm_view_as' => 'author', 'nickname' => 'seven'], // one user on both sites
+        9  => [$b => ['postquality/post-reviews' => ['perPage' => 50], '_modified' => 'm'], 'pqm_monthly_usage' => ['month' => '2026-09', 'count' => 20]], // a member of site B only
+        11 => [$a => 'malformed "postquality/post-reviews"', 'postquality_monthly_usage' => ['month' => '2026-12', 'count' => 1]],
+    ];
+}
+network_users();
+$shared_before = [7 => array_intersect_key($GLOBALS['tw']['user_meta'][7], array_flip($shared_keys)), 9 => array_intersect_key($GLOBALS['tw']['user_meta'][9], array_flip($shared_keys)), 11 => array_intersect_key($GLOBALS['tw']['user_meta'][11], array_flip($shared_keys))];
+PostQuality_Activator::uninstall_site();
+$um = $GLOBALS['tw']['user_meta'];
+check('PQM-96: a network, site A deletes its data: its preferences scope goes from the shared user, the user\'s other scopes stay', $um[7]['wp_persisted_preferences'] === ['core/edit-post' => ['fullscreenMode' => false], '_modified' => 'm']);
+check('PQM-96: ... site B\'s preferences, for the shared user and for the member of B only, stay byte for byte', $um[7]['wp_2_persisted_preferences'] === ['postquality/post-reviews' => ['perPage' => 20], '_modified' => 'm2']
+    && $um[9]['wp_2_persisted_preferences'] === ['postquality/post-reviews' => ['perPage' => 50], '_modified' => 'm']);
+check('PQM-96: ... a malformed copy is left as it was', $um[11]['wp_persisted_preferences'] === 'malformed "postquality/post-reviews"');
+check('PQM-96: ... the network-wide user meta (counters of both names, dismissed notices, View as) stays for every user, the shared one included',
+    [7 => array_intersect_key($um[7], array_flip($shared_keys)), 9 => array_intersect_key($um[9], array_flip($shared_keys)), 11 => array_intersect_key($um[11], array_flip($shared_keys))] === $shared_before
+    && $um[7]['nickname'] === 'seven');
+check('PQM-96: ... the site\'s own data is gone: options, capabilities, cron, table', array_filter(any_leftovers(), static fn($x) => !str_starts_with($x, 'meta ')) === []);
+check('PQM-96: ... never loads every user: users are asked for only through the meta key and capability queries',
+    array_filter($GLOBALS['tw']['users_queries'], static fn($q) => !isset($q['meta_key']) && !isset($q['capability__in'])) === []);
+
+network_users();
+PostQuality_Activator::uninstall();
+$um = $GLOBALS['tw']['user_meta'];
+check('PQM-96: a network deletion (uninstall()) removes the network-wide user meta of every user, as before', array_filter($um, static fn($m) => array_intersect_key($m, array_flip($shared_keys)) !== []) === []);
+check('PQM-96: ... and keeps what is not the plugin\'s (the nickname), site B\'s own scope included only as before (the key of the site it runs on)', $um[7]['nickname'] === 'seven' && isset($um[7]['wp_2_persisted_preferences']) && !isset($um[7]['wp_persisted_preferences']['postquality/post-reviews']));
+
+/* Single site: uninstall_site() is uninstall(): the same data goes, nothing is kept. */
+old_site();
+PostQuality_Activator::maybe_upgrade();
+$GLOBALS['tw']['user_meta'][7]['postquality_cron_nudge_dismissed'] = 1;
+$GLOBALS['tw']['multisite'] = false;
+PostQuality_Activator::uninstall_site();
+check('PQM-96: a single site: uninstall_site() removes everything uninstall() does' . describe($l = any_leftovers()), $l === [] && $GLOBALS['tw']['user_meta'][7] === ['nickname' => 'seven']);
 
 /* A site that never ran the migration (deactivated on 3.9.0, updated, deleted: init has fired, maybe_upgrade() never ran): uninstall()
    moves the names first, so the revoke (bug 73) finds the setup map under its new name and the Application Password it names. */

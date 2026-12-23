@@ -200,6 +200,18 @@ describe( 'Delete all plugin data', () => {
 		expect( button( 'Delete all plugin data' ).disabled ).toBe( true );
 	} );
 
+	it( 'on a multisite network, says the shared per-user data stays and counts no counters', async () => {
+		await mount( { ...STATE, multisite: true } );
+		await click( button( 'Delete all plugin data…' ) );
+		expect( text() ).toContain( 'what the plugin stores for this site' );
+		expect( text() ).toContain( 'every site of the network shares' );
+		expect( text() ).not.toContain( 'The monthly counters of 2 users' );
+		expect( text() ).toContain( 'The review schedule' );
+		expect( text() ).not.toContain(
+			'The review schedule, and the dismissed notices'
+		);
+	} );
+
 	it( 'offers no n8n box when the server does not offer it', async () => {
 		await mount( STATE );
 		await click( button( 'Delete all plugin data…' ) );
