@@ -1,1 +1,3 @@
-**A Settings page with nothing to change now says so.** When every control on the page is locked (an Editor on a site without a Pro license) or the page has no section for the person, Save is hidden and one sentence says why and who can change the settings. If the page's script does not load, every section now shows after three seconds instead of the page staying blank. Nothing to do: who sees which section has not changed.
+## Fixed
+
+**A Settings page where nothing can be changed now says so.** When every section on the page is locked, or the page has none for you, Save is hidden and one sentence says why. If the page's script does not load, every section shows after three seconds instead of none. A screen reader now also hears why a locked section is locked, and when a change of model turns Reasoning Effort or Temperature on or off.
