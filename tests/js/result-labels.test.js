@@ -8,7 +8,7 @@ import { act } from 'react';
 import { createRoot } from '@wordpress/element';
 
 import ResultView from '../../src/post-reviews/result-view';
-import { ResultMeta } from '../../src/kit/review-summary';
+import { ResultMeta, showsStatusBadge } from '../../src/kit/review-summary';
 import { outcomeToast } from '../../src/kit/runs';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
@@ -142,5 +142,32 @@ describe( 'outcomeToast', () => {
 		expect(
 			outcomeToast( 'review', row( 'review', 'needs_revision' ) ).content
 		).toBe( 'Review complete — score 50, Needs revision.' );
+	} );
+} );
+
+describe( 'showsStatusBadge', () => {
+	it( 'keeps the rewritten and processing states on any agent', () => {
+		expect(
+			showsStatusBadge( { command: 'rewrite', status: 'rewritten' } )
+		).toBe( true );
+		expect(
+			showsStatusBadge( { command: 'takeaways', status: 'processing' } )
+		).toBe( true );
+	} );
+
+	it( 'keeps the failed state on a non-review agent', () => {
+		expect(
+			showsStatusBadge( { command: 'sources', status: 'error' } )
+		).toBe( true );
+	} );
+
+	it( 'hides a derived review status on a non-review agent', () => {
+		expect(
+			showsStatusBadge( {
+				command: 'seo',
+				status: 'ship',
+				result_data: { a: 1 },
+			} )
+		).toBe( false );
 	} );
 } );
