@@ -98,6 +98,48 @@ describe( 'Sparkline keyboard and screen reader access', () => {
 		] );
 	} );
 
+	test( 'a key with a modifier is left to the browser', () => {
+		mount( TREND );
+		focusChart();
+		const event = new window.KeyboardEvent( 'keydown', {
+			key: 'ArrowLeft',
+			altKey: true,
+			bubbles: true,
+			cancelable: true,
+		} );
+		act( () => {
+			chart().dispatchEvent( event );
+		} );
+		expect( event.defaultPrevented ).toBe( false );
+		expect( tip().textContent ).toBe( 'Week ending Nov 24 — average 75' );
+	} );
+
+	test( 'the hidden list is outside the image, which hides its content', () => {
+		mount( TREND );
+		expect( chart().querySelector( 'ul' ) ).toBeNull();
+		expect( container.querySelector( 'ul' ) ).not.toBeNull();
+	} );
+
+	test( 'hover shows the week under the pointer and leaving clears it', () => {
+		mount( TREND );
+		chart().getBoundingClientRect = () => ( { left: 0, width: 560 } );
+		act( () => {
+			chart().dispatchEvent(
+				new window.MouseEvent( 'mousemove', {
+					clientX: 10,
+					bubbles: true,
+				} )
+			);
+		} );
+		expect( tip().textContent ).toBe( 'Week ending Nov 3 — average 60' );
+		act( () => {
+			chart().dispatchEvent(
+				new window.MouseEvent( 'mouseout', { bubbles: true } )
+			);
+		} );
+		expect( tip() ).toBeNull();
+	} );
+
 	test( 'with one point there is a note and nothing focusable', () => {
 		mount( [ { label: 'Nov 3', average: 60 } ] );
 		expect( container.textContent ).toContain( 'No score history yet' );

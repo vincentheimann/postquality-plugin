@@ -75,6 +75,9 @@ export default function Sparkline( { trend } ) {
 	};
 
 	const onKeyDown = ( event ) => {
+		if ( event.altKey || event.ctrlKey || event.metaKey ) {
+			return;
+		}
 		const lastIndex = points.length - 1;
 		const current = hover === null ? lastIndex : hover;
 		// The axis is not mirrored in RTL: Left is always the older week.
