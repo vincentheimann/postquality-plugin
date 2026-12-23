@@ -188,6 +188,29 @@ foreach ($agents as $agent => $parse) {
 $item = run_code('Parse Review Result', ['error' => ['message' => '502 - "Bad Gateway"', 'error' => 'Bad Gateway']], parse_refs($base, 'Parse Review Result'));
 check('StatusCodeError with a string body → the body as is', $item['message'] === 'Review Agent could not get an answer from the model: Bad Gateway');
 
+/* Row (PQM-67): a 429 from the provider gets one plain message; any other HTTP error keeps its text. */
+echo "Rate limit (429)\n";
+$rate_hint = "Try spacing your requests out using the batching settings under 'Options'";
+$rate_items = [
+    'httpCode 429' => ['error' => ['message' => 'The service is receiving too many requests from you', 'description' => $rate_hint, 'httpCode' => '429']],
+    'hint text only' => ['error' => ['message' => 'The service is receiving too many requests from you', 'description' => $rate_hint]],
+    'statusCode 429' => ['error' => ['name' => 'StatusCodeError', 'statusCode' => 429, 'message' => '429 - "rate limited"']],
+];
+foreach ($agents as $agent => $parse) {
+    $tail = $agent === 'Rewrite' ? 'so your post was not changed' : 'so nothing was saved';
+    $want = "$agent Agent: the AI provider's rate limit was reached, $tail. Run the command again in a few minutes.";
+    foreach ($rate_items as $label => $rate_item) {
+        $item = run_code($parse, $rate_item, parse_refs($base, $parse));
+        $body = post_body($item);
+        check("$parse, $label: the plain rate-limit message, no score, no result",
+            $item['error'] === true && $item['message'] === $want && $body['error_message'] === $want
+            && $body['status'] === '' && $body['overall_score'] === 0 && $body['result'] === []);
+    }
+    $other = ['error' => ['message' => 'Service unavailable - try again later', 'description' => 'The service is overloaded', 'httpCode' => '503']];
+    $item = run_code($parse, $other, parse_refs($base, $parse));
+    check("$parse: another HTTP error keeps today's message", $item['message'] === "$agent Agent could not get an answer from the model: The service is overloaded");
+}
+
 /** The four plain messages of the stop-reason contract (workflow version 12), per agent. */
 function msg_cut(string $agent): string {
     $kept = $agent === 'Rewrite' ? 'so your post was not changed' : 'so nothing was saved';
