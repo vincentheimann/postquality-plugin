@@ -4,7 +4,7 @@
  * Plugin URI:        https://postquality.com
  * Description:       See what would make each post stronger, and keep your back-catalog sharp. AI reviews that leave the writing to you.
  * x-release-please-start-version
- * Version:           4.2.0
+ * Version:           4.3.0
  * x-release-please-end
  * Requires at least: 6.6
  * Requires PHP:      8.1
@@ -81,7 +81,7 @@ if (!function_exists('postquality_fs')) {
 }
 
 /* ─── Constants ──────────────────────────────────────────────────────── */
-define('POSTQUALITY_VERSION', '4.2.0'); // x-release-please-version
+define('POSTQUALITY_VERSION', '4.3.0'); // x-release-please-version
 define('POSTQUALITY_PLUGIN_FILE', __FILE__);
 define('POSTQUALITY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('POSTQUALITY_PLUGIN_URL', plugin_dir_url(__FILE__));
