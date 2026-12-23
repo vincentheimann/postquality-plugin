@@ -24,6 +24,43 @@ import { outcomeToast } from '../../src/kit/runs';
 import { POLL_INTERVAL } from '../../src/kit/use-polling';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
+// PQM-56 / PQM-48: WordPress's preferences store, in memory: mockPrefs[ scope ][ key ],
+// and every write (mockPrefWrites) wakes the components that read it.
+let mockPrefs = {};
+let mockPrefWrites = [];
+const mockPrefListeners = new Set();
+jest.mock(
+	'@wordpress/data',
+	() => {
+		const React = require( 'react' );
+		return {
+			useSelect: ( map ) => {
+				const [ , wake ] = React.useReducer( ( n ) => n + 1, 0 );
+				React.useEffect( () => {
+					mockPrefListeners.add( wake );
+					return () => mockPrefListeners.delete( wake );
+				}, [] );
+				return map( () => ( {
+					get: ( scope, key ) => mockPrefs[ scope ]?.[ key ],
+				} ) );
+			},
+			useDispatch: () => ( {
+				set: ( scope, key, value ) => {
+					mockPrefWrites.push( [ scope, key, value ] );
+					mockPrefs[ scope ] = {
+						...mockPrefs[ scope ],
+						[ key ]: value,
+					};
+					mockPrefListeners.forEach( ( wake ) => wake() );
+				},
+			} ),
+		};
+	},
+	{ virtual: true }
+);
+jest.mock( '@wordpress/preferences', () => ( { store: 'core/preferences' } ), {
+	virtual: true,
+} );
 jest.mock(
 	'@wordpress/url',
 	() => {
@@ -218,6 +255,7 @@ let mockOpenTab = null; // the detail panel's open tab in the TabPanel mock; nul
  * @param {Array}               list.reviews     GET /reviews/{id} rows instead of the one done Review.
  * @param {Object}              list.counts      The counts block (COUNTS by default).
  * @param {boolean}             list.yoastActive Whether Yoast is active (the Yoast SEO column shows).
+ * @param {Object}              list.prefs       The stored preferences, by scope (none by default).
  */
 async function open(
 	address,
@@ -227,8 +265,11 @@ async function open(
 		reviews = null,
 		counts = COUNTS,
 		yoastActive = false,
+		prefs = {},
 	} = {}
 ) {
+	mockPrefs = prefs;
+	mockPrefWrites = [];
 	window.history.replaceState( null, '', address );
 	document.body.innerHTML = '<div id="root"></div>';
 	apiFetch.mockReset();
@@ -1488,4 +1529,299 @@ test( 'PQM-62: the Review tab says how the review moved since the previous done 
 	expect( panel.textContent ).toContain(
 		'Two reviews of the same text can give slightly different scores.'
 	);
+} );
+
+/**
+ * Choose a value in a native select, as a user does.
+ *
+ * @param {HTMLSelectElement} select The select.
+ * @param {number|string}     value  The option's value.
+ */
+async function choose( select, value ) {
+	await act( async () => {
+		const setter = Object.getOwnPropertyDescriptor(
+			window.HTMLSelectElement.prototype,
+			'value'
+		).set;
+		setter.call( select, String( value ) );
+		select.dispatchEvent( new window.Event( 'change', { bubbles: true } ) );
+	} );
+	await settle();
+}
+
+const perPageSelect = () => document.querySelector( '.pqm-per-page' );
+const SCOPE = 'postquality/post-reviews';
+
+// PQM-56: the page size.
+test( 'PQM-56: the default request sends per_page=20 and the select reads 20', async () => {
+	await open( PAGE );
+
+	expect( lastListArgs().per_page ).toBe( '20' );
+	expect( perPageSelect().value ).toBe( '20' );
+	expect( [ ...perPageSelect().options ].map( ( o ) => o.value ) ).toEqual( [
+		'20',
+		'50',
+		'100',
+	] );
+	expect( perPageSelect().getAttribute( 'aria-label' ) ).toBe(
+		'Posts per page'
+	);
+	expect( mockPrefWrites ).toEqual( [] );
+} );
+
+test( 'PQM-56: picking 100 sends per_page=100 on page 1, keeps filters and sort, writes the preference', async () => {
+	await open(
+		`${ PAGE }&status=needs_revision&orderby=score&order=asc&paged=3`
+	);
+	expect( lastListArgs().page ).toBe( '3' );
+
+	await choose( perPageSelect(), 100 );
+
+	expect( lastListArgs() ).toMatchObject( {
+		per_page: '100',
+		page: '1',
+		status: 'needs_revision',
+		orderby: 'score',
+		order: 'asc',
+	} );
+	expect( mockPrefWrites ).toEqual( [ [ SCOPE, 'perPage', 100 ] ] );
+	expect( perPageSelect().value ).toBe( '100' );
+	// The address does not carry the size.
+	expect( window.location.search ).not.toContain( 'per_page' );
+} );
+
+test( 'PQM-56: a stored 50 is used on load', async () => {
+	await open( PAGE, { prefs: { [ SCOPE ]: { perPage: 50 } } } );
+
+	expect( listCalls() ).toHaveLength( 1 );
+	expect( lastListArgs().per_page ).toBe( '50' );
+	expect( perPageSelect().value ).toBe( '50' );
+} );
+
+test.each( [ [ 7 ], [ 1000 ], [ '50' ], [ null ], [ { a: 1 } ], [ -20 ] ] )(
+	'PQM-56: a stored bad value (%p) reads as 20',
+	async ( bad ) => {
+		await open( PAGE, { prefs: { [ SCOPE ]: { perPage: bad } } } );
+
+		expect( lastListArgs().per_page ).toBe( '20' );
+		expect( perPageSelect().value ).toBe( '20' );
+	}
+);
+
+test( 'PQM-56: the item count and "page N of M" follow the size; select-all takes only the selectable rows of the page', async () => {
+	const many = Array.from( { length: 100 }, ( _v, i ) =>
+		item( i + 1, `Post ${ i + 1 }`, i === 0 ? { edit_link: null } : {} )
+	);
+	apiFetch.mockReset();
+	await open( PAGE, { items: many, prefs: { [ SCOPE ]: { perPage: 100 } } } );
+
+	expect( document.querySelectorAll( '.pqm-post-row' ) ).toHaveLength( 100 );
+	expect( document.querySelector( '.displaying-num' ).textContent ).toBe(
+		'100 items'
+	);
+	await act( async () => {
+		document.querySelector( 'thead input[type="checkbox"]' ).click();
+	} );
+	expect( document.querySelector( '.pqm-bulk-bar button' ).textContent ).toBe(
+		'Review selected (99)'
+	);
+} );
+
+// PQM-48: the columns.
+const toggleColumns = async () => {
+	await act( async () => {
+		document.querySelector( '.pqm-columns-menu button' ).click();
+	} );
+};
+const columnBox = ( label ) =>
+	[ ...document.querySelectorAll( '.pqm-columns-option' ) ]
+		.find( ( l ) => l.textContent === label )
+		?.querySelector( 'input' );
+const headings = () =>
+	[ ...document.querySelectorAll( 'thead th' ) ].map( ( th ) =>
+		th.textContent.trim()
+	);
+
+test( "PQM-48: the default set is today's columns; Published is off", async () => {
+	await open( PAGE );
+
+	expect( headings() ).toEqual( [
+		'',
+		'Post',
+		'Score',
+		'Status',
+		'Agents run',
+		'Updated',
+		'Last reviewed',
+		'Actions',
+	] );
+	expect( mockPrefWrites ).toEqual( [] );
+} );
+
+test( 'PQM-48: switching off Agents run removes its header and every cell, and the colSpan follows', async () => {
+	await open( `${ PAGE }&postquality_post=9` );
+	await toggleColumns();
+	await act( async () => {
+		columnBox( 'Agents run' ).click();
+	} );
+
+	expect( headings() ).not.toContain( 'Agents run' );
+	expect( document.querySelectorAll( '.pqm-cell-progress' ) ).toHaveLength(
+		0
+	);
+	expect( mockPrefWrites.at( -1 ) ).toEqual( [
+		SCOPE,
+		'hiddenColumns',
+		[ 'progress', 'published' ],
+	] );
+	const cell = document.querySelector( '.pqm-expanded-row td' );
+	expect( Number( cell.getAttribute( 'colspan' ) ) ).toBe( 7 );
+	expect( headings() ).toHaveLength( 7 );
+} );
+
+test( 'PQM-48: Published on shows the date and sorts with orderby=date', async () => {
+	await open( PAGE, {
+		items: [ item( 3, 'A', { published_display: '2026-01-02' } ) ],
+	} );
+	await toggleColumns();
+	await act( async () => {
+		columnBox( 'Published' ).click();
+	} );
+
+	expect( document.querySelector( '.pqm-cell-published' ).textContent ).toBe(
+		'2026-01-02'
+	);
+	expect( mockPrefWrites.at( -1 )[ 2 ] ).toEqual( [] );
+	await act( async () => {
+		headerOf( 'Published' ).querySelector( 'button' ).click();
+	} );
+	await settle();
+	expect( lastListArgs() ).toMatchObject( { orderby: 'date', order: 'asc' } );
+	expect( headerOf( 'Published' ).getAttribute( 'aria-sort' ) ).toBe(
+		'ascending'
+	);
+	expect( window.location.search ).toContain( 'orderby=date' );
+} );
+
+test( 'PQM-48: orderby=date in the address sorts even while Published is off', async () => {
+	await open( `${ PAGE }&orderby=date&order=asc` );
+
+	expect( lastListArgs() ).toMatchObject( { orderby: 'date', order: 'asc' } );
+	expect( headerOf( 'Published' ) ).toBeUndefined();
+} );
+
+test( 'PQM-48: the menu lists Yoast SEO only with yoast_active; Post and Actions are never listed', async () => {
+	await open( PAGE );
+	await toggleColumns();
+	const labels = () =>
+		[ ...document.querySelectorAll( '.pqm-columns-option' ) ].map(
+			( l ) => l.textContent
+		);
+	expect( labels() ).toEqual( [
+		'Score',
+		'Status',
+		'Agents run',
+		'Updated',
+		'Published',
+		'Last reviewed',
+	] );
+	act( () => root.unmount() );
+
+	await open( PAGE, { yoastActive: true } );
+	await toggleColumns();
+	expect( labels() ).toContain( 'Yoast SEO' );
+	expect( labels() ).not.toContain( 'Post' );
+	expect( labels() ).not.toContain( 'Actions' );
+	expect(
+		document.querySelector( '.pqm-columns-menu button' ).textContent
+	).toBe( 'Columns' );
+} );
+
+test( 'PQM-48: Yoast SEO off removes its column and the help button', async () => {
+	await open( PAGE, { yoastActive: true } );
+	expect( document.querySelector( '.pqm-col-yoast' ) ).not.toBeNull();
+	await toggleColumns();
+	await act( async () => {
+		columnBox( 'Yoast SEO' ).click();
+	} );
+
+	expect( document.querySelector( '.pqm-col-yoast' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-cell-yoast' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-yoast-help' ) ).toBeNull();
+} );
+
+test( 'PQM-48: a stored choice is used on load; unknown keys are ignored; the checkboxes follow it', async () => {
+	await open( PAGE, {
+		prefs: {
+			[ SCOPE ]: { hiddenColumns: [ 'score', 'bogus', 'reviewed' ] },
+		},
+	} );
+
+	expect( headings() ).toEqual( [
+		'',
+		'Post',
+		'Status',
+		'Agents run',
+		'Updated',
+		'Published', // a stored list that does not name it switches it on
+		'Actions',
+	] );
+	await toggleColumns();
+	expect( columnBox( 'Score' ).checked ).toBe( false );
+	expect( columnBox( 'Status' ).checked ).toBe( true );
+	expect( columnBox( 'Published' ).checked ).toBe( true );
+} );
+
+test( 'PQM-48: a stored value that is not a list reads as the default set', async () => {
+	await open( PAGE, { prefs: { [ SCOPE ]: { hiddenColumns: 'score' } } } );
+
+	expect( headings() ).toContain( 'Score' );
+	expect( headings() ).not.toContain( 'Published' );
+} );
+
+test( 'PQM-48: Reset columns restores the default set', async () => {
+	await open( PAGE, {
+		prefs: { [ SCOPE ]: { hiddenColumns: [ 'score', 'status' ] } },
+	} );
+	expect( headings() ).not.toContain( 'Score' );
+	await toggleColumns();
+	await act( async () => {
+		[ ...document.querySelectorAll( '.pqm-columns-fieldset button' ) ]
+			.find( ( b ) => b.textContent === 'Reset columns' )
+			.click();
+	} );
+
+	expect( headings() ).toContain( 'Score' );
+	expect( headings() ).toContain( 'Status' );
+	expect( headings() ).not.toContain( 'Published' );
+	expect( mockPrefWrites.at( -1 ) ).toEqual( [
+		SCOPE,
+		'hiddenColumns',
+		[ 'published' ],
+	] );
+} );
+
+test( 'PQM-48: the empty state spans exactly the visible columns, with Published on and Yoast active', async () => {
+	await open( PAGE, {
+		items: [],
+		yoastActive: true,
+		prefs: { [ SCOPE ]: { hiddenColumns: [ 'status' ] } },
+	} );
+
+	// select + Post + Score + Yoast + Agents + Updated + Last reviewed + Published + Actions - Status
+	const cell = document.querySelector( 'tbody td' );
+	expect( Number( cell.getAttribute( 'colspan' ) ) ).toBe( 9 );
+	expect( headings() ).toHaveLength( 9 );
+} );
+
+test( 'PQM-48: sorting by a column that is switched off keeps working', async () => {
+	await open( `${ PAGE }&orderby=score&order=asc`, {
+		prefs: { [ SCOPE ]: { hiddenColumns: [ 'score' ] } },
+	} );
+
+	expect( lastListArgs() ).toMatchObject( {
+		orderby: 'score',
+		order: 'asc',
+	} );
+	expect( headerOf( 'Score' ) ).toBeUndefined();
 } );

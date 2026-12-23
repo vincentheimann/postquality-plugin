@@ -5,12 +5,37 @@
  * what was fetched. A stale page beyond `pages` still shows "N of M" so
  * the state is honest; the table above renders its empty state.
  */
-import { Button } from '@wordpress/components';
+import { Button, SelectControl } from '@wordpress/components';
 import { _n, __, sprintf } from '@wordpress/i18n';
 
-export default function Pagination( { total, page, pages, onChange } ) {
+import { PAGE_SIZES } from './view-prefs';
+
+export default function Pagination( {
+	total,
+	page,
+	pages,
+	onChange,
+	perPage,
+	onPerPageChange,
+} ) {
 	return (
 		<div className="tablenav bottom pqm-tablenav">
+			{ /* PQM-56: the page size, remembered for the user. */ }
+			{ onPerPageChange && (
+				<SelectControl
+					className="pqm-per-page"
+					label={ __( 'Posts per page', 'postquality' ) }
+					labelPosition="side"
+					value={ String( perPage ) }
+					options={ PAGE_SIZES.map( ( size ) => ( {
+						value: String( size ),
+						label: String( size ),
+					} ) ) }
+					onChange={ ( value ) => onPerPageChange( Number( value ) ) }
+					size="compact"
+					__nextHasNoMarginBottom
+				/>
+			) }
 			<div
 				className={ `tablenav-pages${ pages > 1 ? '' : ' one-page' }` }
 			>

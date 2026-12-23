@@ -1305,6 +1305,10 @@ class PostQuality_REST_API {
             $result = [ 'items' => [], 'total' => 0, 'pages' => 0 ];
         } elseif ( '' === $search && ! $editable ) {
             $result = PostQuality_DB::get_all_posts_with_scores( $query );
+            if ( $result['items'] ) {
+                // PQM-56: one query for every row's post (the edit link and the read check each ask for it), not one per row at 100 rows. The batched path below primes its own.
+                _prime_post_caches( array_map( 'intval', array_column( $result['items'], 'post_id' ) ), false, false );
+            }
         } else {
             // Batches of 100 until per_page rows are kept or the rows end.
             $kept           = [];

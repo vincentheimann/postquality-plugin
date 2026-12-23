@@ -341,6 +341,16 @@ $res = PostQuality_REST_API::list_posts_callback(new WP_REST_Request([
 check('still 200', $res instanceof WP_REST_Response && $res->get_status() === 200);
 $limit = limit_args($wpdb);
 check('per_page 999 clamped to 100', $limit !== null && $limit['args'][0] === 100);
+$kept_wpdb = $wpdb;
+$page_sizes = [];
+foreach ([100 => 100, 101 => 100, 5000 => 100, 50 => 50, 0 => 20, 'abc' => 20, -300 => 100] as $sent => $expected) {
+    $wpdb = fresh_wpdb([[], []], [0]);
+    PostQuality_REST_API::list_posts_callback(new WP_REST_Request(['per_page' => $sent]));
+    $limit = limit_args($wpdb);
+    $page_sizes[$sent] = $limit !== null && $limit['args'][0] === $expected;
+}
+$wpdb = $kept_wpdb;
+check('PQM-56: the page size is capped at 100 on the server: 100 stays, 101, 5000 and -300 (absint) read as 100, 0 and a word as 20, 50 stays', !in_array(false, $page_sizes, true));
 check('page 0 clamped to 1 (offset 0)', $limit !== null && $limit['args'][1] === 0);
 check('orderby evil falls back to latest_reviewed', strpos($limit['sql'], 'ORDER BY latest_reviewed') !== false);
 check('order sideways falls back to DESC', strpos($limit['sql'], 'DESC') !== false);
@@ -984,6 +994,10 @@ check('B: batches of 100 from page 1 (offset 0), the rights filter keeps post 7 
 check('B: total = items returned, pages 1', $data['total'] === 1 && $data['pages'] === 1);
 check('B: a batched request runs no COUNT(*) query', $wpdb->last_var_sql === '');
 check('B: the batch primed the post caches once, the authors were cached', $GLOBALS['tw']['primed'] === [[7, 8]] && $GLOBALS['tw']['cached_users'] === [[5]]);
+/* PQM-56: a page of 100 rows costs one post-cache query, not one per row (the edit link and the read check read each post). */
+$rows100 = array_map(static fn($i) => pick_row((string) $i, "Post $i"), range(1, 100));
+[$data, $wpdb] = pick_request(['per_page' => 100], [$rows100]);
+check('PQM-56: 100 rows listed (no search, no editable): the post caches primed once with the 100 ids', count($data['items']) === 100 && count($GLOBALS['tw']['primed']) === 1 && count($GLOBALS['tw']['primed'][0]) === 100);
 [$data, $wpdb] = pick_request(['editable' => true, 'page' => 2, 'per_page' => 20], [[pick_row('7', 'One')]]);
 check('B: page 2 with editable answers as page 1 (offset 0, page 1 only, pages 1)', limit_args($wpdb)['args'] === [100, 0] && array_column($data['items'], 'post_id') === [7] && $data['pages'] === 1);
 [, $wpdb] = pick_request(['search' => 'one', 'page' => 3], [[]]);

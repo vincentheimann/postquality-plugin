@@ -110,6 +110,7 @@ export default function FilterBar( {
 	authorId = null,
 	authorName = '',
 	onAuthorClear,
+	children = null,
 } ) {
 	const band = findBand( minScore, maxScore );
 
@@ -195,6 +196,8 @@ export default function FilterBar( {
 					</Button>
 				</span>
 			) }
+			{ /* PQM-48: the Columns menu. */ }
+			{ children }
 			<QuotaNote viewer={ viewer } />
 		</div>
 	);
