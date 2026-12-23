@@ -12,7 +12,7 @@ import { Notice, Spinner } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { commandLabel } from './copy';
+import { commandLabel, hasReviewStatus } from './copy';
 import { failureMessage, isFailedRow, isObject } from './runs';
 import ScoreBadge from './score-badge';
 import StatusBadge from './status-badge';
@@ -108,6 +108,22 @@ export function FailedNote( { row, command } ) {
 }
 
 /**
+ * Whether a stored row shows a status pill (PQM-20): a failed, processing or
+ * rewritten row always does; a review status only on a Review or Audit row.
+ *
+ * @param {Object} row Stored row.
+ * @return {boolean} True when the pill shows.
+ */
+export function showsStatusBadge( row ) {
+	return (
+		isFailedRow( row ) ||
+		row.status === 'processing' ||
+		row.status === 'rewritten' ||
+		!! ( row.status && hasReviewStatus( row.command ) )
+	);
+}
+
+/**
  * Status · score · date line above a result.
  *
  * @param {Object} props
@@ -116,7 +132,7 @@ export function FailedNote( { row, command } ) {
 export function ResultMeta( { row } ) {
 	return (
 		<p className="pqm-result-meta">
-			{ ( row.status || isFailedRow( row ) ) && (
+			{ showsStatusBadge( row ) && (
 				<StatusBadge
 					status={ isFailedRow( row ) ? 'error' : row.status }
 				/>

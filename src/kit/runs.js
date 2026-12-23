@@ -9,7 +9,12 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { COMMAND_ORDER, commandLabel, statusLabel } from './copy';
+import {
+	COMMAND_ORDER,
+	commandLabel,
+	hasReviewStatus,
+	statusLabel,
+} from './copy';
 
 /** GET /posts — the Post Reviews list and the Dashboard queue. */
 export const POSTS_PATH = '/post-quality/v1/posts';
@@ -283,7 +288,7 @@ export function outcomeToast( command, row ) {
 		};
 	}
 
-	if ( row.overall_score > 0 ) {
+	if ( row.overall_score > 0 && hasReviewStatus( command ) ) {
 		return {
 			status: 'success',
 			content: sprintf(
