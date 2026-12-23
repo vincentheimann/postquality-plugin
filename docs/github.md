@@ -32,7 +32,7 @@ Both files are in `.github/workflows/`. Their header comments hold the story-by-
 
 **Required.** The four check names in the second column are the ones the ruleset "main: CI checks" requires on `main` (§ 4). A new WordPress major turns `Plugin Check` and `Free build Plugin Check` red until the readme's `Tested up to` is raised.
 
-**Release pull requests run no CI.** release-please opens them with the repository's own token, and events made with that token start no workflow. The four checks therefore show as missing on a release pull request. That is expected: the owner merges it past them with the admin bypass (owner, 2026-10-28).
+**Release pull requests run no CI.** release-please opens them with the repository's own token, and events made with that token start no workflow. The four checks therefore show as missing on a release pull request. That is expected: it is merged past them with the admin bypass (owner, 2026-10-28); since 2026-12-23 the lead agent may merge it, and the owner keeps the approval of the WordPress.org deploy.
 
 ### `release.yml` (name: Release)
 
