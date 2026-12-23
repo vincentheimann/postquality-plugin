@@ -1,9 +1,9 @@
 # Webhook contract: driving the workflow from a chat tool
 
 This page is the contract between a caller (a Slack, kChat or Teams bot, or any automation),
-WordPress and the n8n workflow, field by field. It describes **workflow template version 11**
-(`POSTQUALITY_WORKFLOW_VERSION` in `postquality/postquality.php`; both templates stamp 11) as written
-on the code of `main`. A newer template changes the contract: check the version a site reports
+WordPress and the n8n workflow, field by field. It describes **workflow template version 12**
+(`POSTQUALITY_WORKFLOW_VERSION` in `postquality/postquality.php`; both templates stamp 12) as written
+on the code of `main` at commit adc22c1. A newer template changes the contract: check the version a site reports
 before relying on a detail. The flow, version by version, is in [workflow-diagram.md](workflow-diagram.md);
 this page does not repeat it.
 
@@ -21,7 +21,7 @@ Paths of PHP files are under `postquality/includes/`.
 | What WordPress checks | capability, post, plan, role, monthly quota (section 6) | nothing: n8n only checks the header |
 | Who builds the payload | the plugin | the caller |
 
-**(a) `POST /trigger-review`.** Arguments: `trigger_review_args()` (`class-pqm-rest-api.php` L720):
+**(a) `POST /trigger-review`.** Arguments: `trigger_review_args()` (`class-pqm-rest-api.php` L730):
 
 | Field | Type | Required | Default | Note |
 |---|---|---|---|---|
@@ -30,25 +30,26 @@ Paths of PHP files are under `postquality/includes/`.
 
 Permission (`check_can_trigger_post()`, L323): the user holds any `postquality_run_*` capability
 (`check_can_trigger()`, L306) **and** `edit_post` on the post. The callback (`trigger_review_callback()`,
-L735) then:
+L745) then:
 
-1. refuses with `400 pqm_not_configured` when the site has no n8n webhook URL (L745);
-2. refuses a command the user's role or plan does not allow, `403 pqm_feature_gated` (`why_not()`, L759, `gate_error()`);
-3. refuses when the monthly quota is spent, `429 pqm_quota_exceeded` (L767; no quota for a user who holds `postquality_run_paid_agents`, or when the limit is 0: `quota_state()`);
-4. accepts only a post of type `post` in status `publish`, `pending` or `draft`, else `404 pqm_invalid_post` (L788); a draft takes `review` only (`400 pqm_review_only_on_draft`) and needs a title and some text (`400 pqm_draft_empty`);
-5. builds the payload (`postquality_n8n_payload()`) and POSTs it to the webhook with a 5 second timeout (L820); an unreachable n8n is `502 pqm_n8n_error`;
-6. when n8n answers 2xx: spends one quota unit, writes a `processing` placeholder row for the post and command (L846 onward), and answers `200 {"success": true, "message": "...", "n8n_status": <http code>, "quota_remaining": <int or null>}`. When n8n answers anything else, `success` is `false`, nothing is spent and nothing is written (the answer is still HTTP 200: read `success`).
+1. refuses with `400 pqm_not_configured` when the site has no n8n webhook URL (L755);
+2. refuses a command the user's role or plan does not allow, `403 pqm_feature_gated` (`why_not()`, L769, `gate_error()`);
+3. refuses when the monthly quota is spent, `429 pqm_quota_exceeded` (L777; no quota for a user who holds `postquality_run_paid_agents`, or when the limit is 0: `quota_state()`);
+4. accepts only a post of type `post` in status `publish`, `pending` or `draft`, else `404 pqm_invalid_post` (L798); a draft takes `review` only (`400 pqm_review_only_on_draft`, L808) and needs a title and some text (`400 pqm_draft_empty`, L815);
+5. on the Pro build only, refuses `rewrite` for a post whose HTML is longer than `POSTQUALITY_HTML_LIMIT` (20000 characters), `400 pqm_post_too_long` (L829): Rewrite writes its answer over the whole post and is sent only that many characters, so a longer post would lose its end. Nothing is sent and no quota is spent; the other commands still run on that post;
+6. builds the payload (`postquality_n8n_payload()`) and POSTs it to the webhook with a 5 second timeout (L849); an unreachable n8n is `502 pqm_n8n_error`;
+7. when n8n answers 2xx: spends one quota unit, writes a `processing` placeholder row for the post and command (L875 onward), and answers `200 {"success": true, "message": "...", "n8n_status": <http code>, "quota_remaining": <int or null>}`. When n8n answers anything else, `success` is `false`, nothing is spent and nothing is written (the answer is still HTTP 200: read `success`).
 
 The result is **not** in this answer: it arrives later (section 5).
 
-**(b) The n8n webhook.** `postquality_n8n_headers()` (`pqm-functions.php` L563) sends `Content-Type: application/json` and
+**(b) The n8n webhook.** `postquality_n8n_headers()` (`pqm-functions.php` L630) sends `Content-Type: application/json` and
 `X-PQM-Token: <token>` (`PostQuality_N8n::TOKEN_HEADER`, `class-pqm-n8n.php` L50). The **Webhook Trigger**
 node (`httpMethod` POST, `authentication` `headerAuth`) checks that header against its n8n credential; n8n
 refuses a call without the right one and no step runs (the HTTP status is n8n's own, not in this repository).
 
 ## 2. The payload the workflow receives
 
-Built by `postquality_n8n_payload()` (`pqm-functions.php` L511). The workflow's **Parse Input** node reads
+Built by `postquality_n8n_payload()` (`pqm-functions.php` L574). The workflow's **Parse Input** node reads
 `command` and `post_id` (the only required fields, see below) and gives every other field a default when absent
 or empty (same code in both templates, but for the variant stamp):
 
@@ -58,15 +59,15 @@ or empty (same code in both templates, but for the variant stamp):
 | `post_id` | integer | **yes** (except for `ping`) | none | the post ID |
 | `callback_url` | string | needed to get a result stored | `''` | `rest_url('post-quality/v1/save-review')` |
 | `auth_token` | string | needed to get a result stored | `''` | the site's webhook token |
-| `notification_url` | string | no | `''` | the Settings value; `''` for a draft (`pqm-functions.php` L534) |
+| `notification_url` | string | no | `''` | the Settings value; `''` for a draft (`pqm-functions.php` L595) |
 | `slug` | string | no | `''` | post slug |
 | `post_type` | string | no | `'post'` | post type |
 | `title` | string | no | `''` | post title, HTML entities decoded |
 | `link` | string | no | `''` | permalink |
 | `post_rest_url` | string | no | `''` | REST address of the post (`''` when its type is not in REST); Rewrite PATCHes it |
 | `excerpt` | string | no | `''` | excerpt or the first 55 words |
-| `content` | string | no | `''` | plain text, cut at 15000 characters |
-| `content_html` | string | no | `''` | HTML, cut at 20000 characters |
+| `content` | string | no | `''` | plain text, cut at `POSTQUALITY_TEXT_LIMIT` (15000 characters) |
+| `content_html` | string | no | `''` | HTML, cut at `POSTQUALITY_HTML_LIMIT` (20000 characters) |
 | `seo_score` | number | no | `0` | Yoast SEO score; `null` without Yoast |
 | `readability_score` | number | no | `0` | Yoast readability score; `null` without Yoast |
 | `focus_keyphrase` | string | no | `''` | Yoast, `''` without it |
@@ -80,8 +81,8 @@ or empty (same code in both templates, but for the variant stamp):
 Rules in **Parse Input** (both templates):
 
 - `command` is lower-cased and trimmed before use.
-- `ping` is handled first: the item keeps only `callback_url` and `auth_token` and needs no `post_id`. The plugin's own test ping calls back `…/post-quality/v1/ping/<id>` (`ping_callback()`, L655), not `/save-review`.
-- A missing `command` or `post_id` (and not `ping`) ends in an item with `error: true` and a message but no `post_id` or `command`. It reaches **Error Fallback** and **POST Result to WordPress**, whose body then lacks both fields, so WordPress refuses it (`post_id` and `command` are required by `save_review_args()`): nothing is stored and the failure shows only in the n8n execution log.
+- `ping` is handled first: the item keeps only `callback_url` and `auth_token` and needs no `post_id`. The plugin's own test ping calls back `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), not `/save-review`.
+- A missing `command` or `post_id` (and not `ping`) is rejected: see Known limits.
 - The Free template also stamps `workflow_variant: 'free'`.
 
 ## 3. The commands, and what any other one does
@@ -93,7 +94,7 @@ Read from **Route Command** (a Switch on `command`):
 | Pro (`n8n-workflow.json`) | `score`, `review`, `takeaways`, `sources`, `seo`, `audit`, `rewrite`, `ping` | **Error Fallback** |
 | Free (`n8n-workflow-free.json`) | `score`, `review`, `takeaways`, `ping` | **Error Fallback** |
 
-**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Examples: `sources` on the Free template; `apply`, which is in the plugin's command list and in Parse Input's valid list but has **no rule in Route Command in either template**, so it always ends in Error Fallback (flagged, not changed here).
+**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Examples: `sources` on the Free template; `apply`: see Known limits.
 
 `score` reads only the Yoast values already in the payload (no AI call). `ping` makes no AI call either. `rewrite` (Pro) is the only command that writes to the post: it PATCHes `post_rest_url` with an n8n Basic Auth credential (an Application Password) and sets the post to `pending`.
 
@@ -101,8 +102,8 @@ Read from **Route Command** (a Switch on `command`):
 
 The **Webhook Trigger** answers on receipt with its Response Data option, before any step runs:
 
-- Pro: `{"ok":true,"workflow_version":11}`
-- Free: `{"ok":true,"workflow_version":11,"workflow_variant":"free"}`
+- Pro: `{"ok":true,"workflow_version":12}`
+- Free: `{"ok":true,"workflow_version":12,"workflow_variant":"free"}`
 
 This only says the workflow took the call. **The result comes later**, as the callback of section 5, usually within seconds to minutes. WordPress treats a `processing` row older than 15 minutes as failed (`PostQuality_DB::RUN_TIMEOUT`, `class-pqm-db.php` L16).
 
@@ -117,9 +118,9 @@ This only says the workflow took the call. **The result comes later**, as the ca
 | `overall_score` | integer | the result's score, `0` when none |
 | `status` | string | set by the command's Parse node: `ship`, `needs_revision` or `major_revision` for the scored commands (Takeaways and SEO: the first two only), `rewritten` for Rewrite, `''` for ping and errors |
 | `result` | object | the command's result (parsed JSON), `{}` for ping and errors |
-| `workflow_version` | integer | `11` |
+| `workflow_version` | integer | `12` |
 | `workflow_variant` | string | Free template only: `free` |
-| `error_message` | string | `''` on success; the failure message when the item has `error: true` |
+| `error_message` | string | `''` on success; the failure message when the item has `error: true`. Since v12 the Parse nodes say why nothing could be saved, for example an answer cut off before it ended, a refusal by the model, an empty answer, or an answer that could not be read. The wording is for people: do not match on it |
 
 **`/save-review`** (`save_review_args()` L546, `save_review_callback()` L590):
 
@@ -128,12 +129,13 @@ This only says the workflow took the call. **The result comes later**, as the ca
 - `404 pqm_invalid_post`, unknown post (L596).
 - A non-empty `error_message` or `status` `error` stores an error row (`result` becomes `{"error": …}`).
 - `400 pqm_invalid_result` when `result` is not a JSON object and the call reports no error (L614).
+- A successful result for a post longer than what its agent reads gets `"partial_read": true` added to `result` (L624; `postquality_read_is_partial()`, `pqm-functions.php` L544): the agent read only the start. The limits are `POSTQUALITY_TEXT_LIMIT` (15000, plain text: Review, Sources, SEO, Audit), `POSTQUALITY_HTML_LIMIT` (20000, HTML: Takeaways) and `POSTQUALITY_AUDIT_HTML_LIMIT` (12000, the HTML Audit's prompt carries). It is judged on the post as it is when the callback arrives, never added to an error, and never for `score`, `rewrite` or `ping`.
 - Success: `201 {"success": true, "id": <row id>, "message": "..."}`. A `workflow_version` above 0 is recorded for the version check.
 
 **How a chat channel gets the result.** Two ways, both after the callback has been stored:
 
 1. **Send Notification.** After **POST Result to WordPress**, **Has Notification URL?** tests the payload's `notification_url`; when it is not empty, **Send Notification** POSTs `{"text": "<chat message>"}` (`Content-Type: application/json`, 10 s timeout) to it. The text is the node's `chat_message` (Markdown with emoji) or, when absent, `❌ ` plus the error message. For way (a) the address is the site's `notification_url` Setting (`esc_url_raw`, `class-pqm-admin.php` L532), and is empty for a draft. For way (b) the caller sets `notification_url` itself. A chat tool's incoming-webhook URL that accepts `{"text": …}` works as it is. This step runs whether or not WordPress accepted the callback.
-2. **Read it.** `GET /wp-json/post-quality/v1/reviews/<post_id>` (`get_reviews_callback()`, L691): the post's stored rows, newest first (at most 50), each with `command`, `status`, `overall_score` (integer), `result_data` (decoded) and `reviewed_at_display`. A run still `processing` after 15 minutes is returned as an error row. Permission: `postquality_view_reviews` plus the right to read the post (`check_read_reviews()`, L270).
+2. **Read it.** `GET /wp-json/post-quality/v1/reviews/<post_id>` (`get_reviews_callback()`, L701): the post's stored rows, newest first (at most 50), each with `command`, `status`, `overall_score` (integer), `result_data` (decoded) and `reviewed_at_display`. A run still `processing` after 15 minutes is returned as an error row. Permission: `postquality_view_reviews` plus the right to read the post (`check_read_reviews()`, L270).
 
 ## 6. Worked examples
 
@@ -170,7 +172,7 @@ curl -X POST "https://n8n.example.com/webhook/<path>" \
   }'
 ```
 ```json
-{"ok":true,"workflow_version":11}
+{"ok":true,"workflow_version":12}
 ```
 
 **The callback n8n sends to WordPress** (a Review that succeeded, then one that failed):
@@ -182,14 +184,14 @@ Content-Type: application/json
 
 {"post_id": 42, "command": "review", "overall_score": 72, "status": "ship",
  "result": {"overall_score": 72, "status": "ship", "top_edits": ["…"]},
- "workflow_version": 11, "error_message": ""}
+ "workflow_version": 12, "error_message": ""}
 ```
 ```json
 {"success": true, "id": 118, "message": "Review saved for post 42 (review)."}
 ```
 ```
 {"post_id": 42, "command": "review", "overall_score": 0, "status": "",
- "result": {}, "workflow_version": 11, "error_message": "<the failure message>"}
+ "result": {}, "workflow_version": 12, "error_message": "<the failure message>"}
 ```
 
 **The chat notification** (**Send Notification**):
@@ -205,6 +207,14 @@ Content-Type: application/json
 
 The webhook token is **one secret for both directions** ([ADR 0010](../docs/adr/0010-one-token-authenticates-both-directions.md)): the same `X-PQM-Token` starts a run on the n8n webhook **and** lets its holder write results to `/save-review`, for any post. Anyone you give it to can store a review row on any post of the site, spend your Claude API credit by calling the webhook, and, with the Pro Rewrite command, make the workflow replace a post's content with a pending draft. Treat it like a password; it is not for a third-party chat service.
 
-Give a chat tool **way (a)** instead, through an Application Password of a WordPress user who holds only the capability it needs (for example `postquality_run_free_agents` for Review and Takeaways, and `edit_post` on the posts it may run). Way (a) keeps the plugin's checks: the user's capability, the plan and the workflow tier (`why_not()`, `trigger_review_callback()` L759), the monthly quota (`quota_state()`, L767) and the post-type and draft rules. The tool never sees the token. Way (b) skips all of them; use it only for what the plugin itself sends, or for a system you trust as you trust the site. Application Passwords need HTTPS on the site (or a `local` environment type), a WordPress core rule.
+Give a chat tool **way (a)** instead, through an Application Password of a WordPress user who holds only the capability it needs (for example `postquality_run_free_agents` for Review and Takeaways, and `edit_post` on the posts it may run). Way (a) keeps the plugin's checks: the user's capability, the plan and the workflow tier (`why_not()`, `trigger_review_callback()` L769), the monthly quota (`quota_state()`, L777) and the post-type and draft rules. The tool never sees the token. Way (b) skips all of them; use it only for what the plugin itself sends, or for a system you trust as you trust the site. Application Passwords need HTTPS on the site (or a `local` environment type), a WordPress core rule.
 
 To rotate the token, change it in Settings and in the n8n Header Auth credential together ([ADR 0015](../docs/adr/0015-plugin-provisions-n8n-via-public-api.md)).
+
+## 8. Known limits
+
+Stated as the code does today (workflow 12, main adc22c1); none is changed by this page.
+
+- **`apply` has no route.** `apply` is a key of the plugin's registry (`class-pqm-features.php` L108, so `trigger-review` and `/save-review` accept it) and is in **Parse Input**'s valid list in both templates, but **Route Command** has no rule for it in either template. It always ends in **Error Fallback**, and the site stores an error row.
+- **A missing `command` or `post_id` is not stored.** **Parse Input** answers a call without `command`, or without `post_id` (and not `ping`), with an item that has `error: true` and a message but neither field. It goes through **Error Fallback** to **POST Result to WordPress**, whose body then lacks `post_id` and `command`, both required by `save_review_args()` (L546), so WordPress refuses it. Nothing is stored; the failure shows only in the n8n execution log.
+- **The ping calls back its own path.** The test ping's `callback_url` is `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), a one-time id the plugin wrote before sending, not `/save-review`. A caller that sends `command: ping` with a `/save-review` address gets no stored row.
