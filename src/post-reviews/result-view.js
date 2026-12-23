@@ -11,6 +11,7 @@
 import { VisuallyHidden } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 
+import { commandLabel, statusLabel } from '../kit/copy';
 import { PILLARS, PillarMeters, isReviewShape } from '../kit/review-summary';
 import { isEmpty, isObject } from '../kit/runs';
 
@@ -21,11 +22,65 @@ import { isEmpty, isObject } from '../kit/runs';
  * @return {string} Readable label.
  */
 function humanize( key ) {
+	// A command key reads its registry label: 'seo' → "SEO" (PQM-20).
+	const label = commandLabel( key );
+	if ( label !== key ) {
+		return label;
+	}
 	const text = String( key ).replace( /[_-]+/g, ' ' ).trim();
 	return text.charAt( 0 ).toUpperCase() + text.slice( 1 );
 }
 
-function Scalar( { value } ) {
+/**
+ * Labels for the stored enum values the agents return (the template's Build
+ * nodes), per field: free text is never mapped, an unknown value prints as
+ * stored (PQM-20). `status` goes through statusLabel().
+ */
+const VALUE_LABELS = {
+	overall_verdict: {
+		ok: __( 'All good', 'postquality' ),
+		needs_sources: __( 'Sources needed', 'postquality' ),
+		needs_softening: __( 'Language to soften', 'postquality' ),
+		major_issues: __( 'Major issues', 'postquality' ),
+	},
+	keyphrase_assessment: {
+		ok: __( 'Good', 'postquality' ),
+		weak: __( 'Could be stronger', 'postquality' ),
+		missing: __( 'Missing', 'postquality' ),
+	},
+	metadesc_assessment: {
+		ok: __( 'Good', 'postquality' ),
+		weak: __( 'Could be stronger', 'postquality' ),
+		missing: __( 'Missing', 'postquality' ),
+	},
+	severity: {
+		critical: __( 'Critical', 'postquality' ),
+		moderate: __( 'Moderate', 'postquality' ),
+		low: __( 'Low', 'postquality' ),
+	},
+};
+
+/**
+ * The words for a stored value of a known field, else the value as stored.
+ *
+ * @param {string}  field Result key the value sits under.
+ * @param {unknown} value Stored value.
+ * @return {string} Display text.
+ */
+function valueText( field, value ) {
+	if ( typeof value === 'string' ) {
+		if ( field === 'status' ) {
+			return statusLabel( value );
+		}
+		const labels = VALUE_LABELS[ field ];
+		if ( labels && Object.prototype.hasOwnProperty.call( labels, value ) ) {
+			return labels[ value ];
+		}
+	}
+	return String( value );
+}
+
+function Scalar( { value, field } ) {
 	if ( typeof value === 'boolean' ) {
 		return (
 			<span className={ `pqm-bool ${ value ? 'is-yes' : 'is-no' }` }>
@@ -38,7 +93,7 @@ function Scalar( { value } ) {
 			</span>
 		);
 	}
-	return <>{ String( value ) }</>;
+	return <>{ valueText( field, value ) }</>;
 }
 
 function Value( { value } ) {
@@ -89,7 +144,7 @@ function ObjectView( { data } ) {
 						<div className="pqm-result-row" key={ key }>
 							<dt>{ humanize( key ) }</dt>
 							<dd>
-								<Scalar value={ value } />
+								<Scalar field={ key } value={ value } />
 							</dd>
 						</div>
 					) ) }

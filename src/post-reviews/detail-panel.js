@@ -52,6 +52,7 @@ import ReviewSummary, {
 	ResultMeta,
 	RunningNote,
 	rowState,
+	showsStatusBadge,
 } from '../kit/review-summary';
 import {
 	canRender,
@@ -338,7 +339,7 @@ function HistoryTab( { rows, editLink } ) {
 					{ row.overall_score > 0 && (
 						<ScoreBadge score={ row.overall_score } />
 					) }
-					{ ( row.status || isFailedRow( row ) ) && (
+					{ showsStatusBadge( row ) && (
 						<StatusBadge
 							status={ isFailedRow( row ) ? 'error' : row.status }
 						/>

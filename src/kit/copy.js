@@ -107,6 +107,18 @@ export function statusLabel( status ) {
 }
 
 /**
+ * Whether a command's rows carry a review status (PQM-20): Review's own, and
+ * the Audit's, which holds a review part. Takeaways, Sources and SEO store a
+ * status the workflow derives from their score; it is not a review.
+ *
+ * @param {string} command Command key.
+ * @return {boolean} True for Review and Audit.
+ */
+export function hasReviewStatus( command ) {
+	return command === 'review' || command === 'audit';
+}
+
+/**
  * Title attribute for a plan-locked command button (visible but locked —
  * the plan gate; role-hidden commands render no button at all).
  */
