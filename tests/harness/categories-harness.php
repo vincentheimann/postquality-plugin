@@ -35,6 +35,7 @@ class World {
     public static $nonce_ok = true;
     public static $insert_fails_for = [];     // post ids whose insert fails
     public static $queries = [];
+    public static $capture = false;           // true: record every statement and answer it empty (the readers' statements are checked as text)
 
     public static function reset(): void {
         self::$pro = true; self::$user_caps = []; self::$posts = []; self::$rel = []; self::$terms = [];
@@ -70,6 +71,7 @@ class Stub_WPDB {
     }
     public function get_results($sql, $output = null) {
         World::$queries[] = $sql;
+        if (World::$capture) { return []; }
         // Post selection: the conditions in the statement are the ones applied, so a dropped one shows up as a leaked draft.
         if (str_contains($sql, 'FROM wp_posts')) {
             $rows = array_values(World::$posts);
@@ -125,6 +127,12 @@ class Stub_WPDB {
         }
         throw new RuntimeException('unexpected query: ' . $sql);
     }
+    public function get_var($sql) {
+        World::$queries[] = $sql;
+        if (World::$capture) { return null; }
+        throw new RuntimeException('unexpected get_var: ' . $sql);
+    }
+    public function esc_like($s) { return addcslashes((string) $s, '_%\\'); }
     public function insert($table, $data, $format = null) {
         if (!str_contains($table, 'postquality_reviews')) { $GLOBALS['writes'][] = "insert into $table"; return false; }
         if (in_array((int) $data['post_id'], World::$insert_fails_for, true) && $data['command'] === 'categories') { return false; }
@@ -138,6 +146,8 @@ $wpdb = new Stub_WPDB();
 
 /* ─── WP functions the code under test calls ─────────────────────────── */
 function apply_filters($tag, $value, ...$a) { return $tag === 'postquality_is_pro' ? World::$pro : $value; }
+if (!defined('DAY_IN_SECONDS')) { define('DAY_IN_SECONDS', 86400); }
+if (!defined('WEEK_IN_SECONDS')) { define('WEEK_IN_SECONDS', 604800); }
 function add_action($tag, $cb, $prio = 10, $args = 1) { $GLOBALS['hooks'][$tag][] = [$cb, $prio]; }
 function is_admin() { return true; }
 function current_user_can($cap, ...$a) { return !empty(World::$user_caps[$cap . ($a ? ':' . $a[0] : '')]); }
@@ -342,6 +352,25 @@ check('the Dashboard, scores, counts and trends read command = review only (stat
     return substr_count($db, "command = 'review'") >= 3 && str_contains($db, 'AND command = %s');
 })());
 check('the pass is not in the command registry that /trigger-review sends to n8n', !isset(PostQuality_Features::registry()['categories']));
+// Every reader that ranks, averages, counts or picks a "latest review" names command 'review' in its own statement, so a
+// categories row (score 0, status proposed) or the marker (post_id 0) can never be a post's latest review, a score, a
+// count, a trend point, "Fix next", a "Your posts" next step or a scheduled run's pick.
+$readers = [
+    'get_all_posts_with_scores (Post Reviews, Fix next, Your posts)' => static fn() => PostQuality_DB::get_all_posts_with_scores(['reviewed' => true, 'author' => 3, 'orderby' => 'priority']),
+    'count_posts_by_status (chips, Dashboard tiles)'                 => static fn() => PostQuality_DB::count_posts_by_status(),
+    'get_next_steps_for_posts (Your posts)'                          => static fn() => PostQuality_DB::get_next_steps_for_posts([1, 2]),
+    'get_score_trend (average, sparkline)'                           => static fn() => PostQuality_DB::get_score_trend(),
+    'has_result (setup complete)'                                    => static fn() => PostQuality_DB::has_result(),
+    'get_posts_needing_review (scheduled reviews, max result age)'   => static fn() => PostQuality_DB::get_posts_needing_review(60, 30, 10, 'review'),
+    'latest_id (the trigger)'                                        => static fn() => PostQuality_DB::latest_id(1, 'review'),
+];
+foreach ($readers as $label => $call) {
+    World::$queries = []; World::$capture = true;
+    $call();
+    World::$capture = false;
+    $reads = array_values(array_filter(World::$queries, static fn($q) => str_contains($q, 'postquality_reviews')));
+    check("$label: every statement on the table selects command 'review'", $reads !== [] && !array_filter($reads, static fn($q) => !preg_match("/command = 'review'/", $q)));
+}
 
 /* ═══ Row: batching, the time budget, an interrupted pass ═══════════════ */
 echo "Row — batches, the time budget, an interrupted pass, an unread post\n";
