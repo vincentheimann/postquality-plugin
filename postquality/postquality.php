@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       PostQuality Content Review Manager
  * Plugin URI:        https://postquality.com
- * Description:       See what would make each post stronger next, and keep your back-catalog sharp. AI reviews that leave the writing to you.
+ * Description:       See what would make each post stronger, and keep your back-catalog sharp. AI reviews that leave the writing to you.
  * x-release-please-start-version
  * Version:           4.2.0
  * x-release-please-end
