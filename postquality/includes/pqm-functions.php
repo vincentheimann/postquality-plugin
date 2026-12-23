@@ -527,10 +527,16 @@ function postquality_n8n_payload(WP_Post $post, string $command, array $settings
     // with an Application Password, which core offers only there.
     $rest_route = rest_get_route_for_post($post);
 
+    // PQM-46: a draft is unannounced work. The template's Send Notification
+    // posts the title, link and top edits to this address, so a draft's
+    // payload carries none (the empty address takes the "no notification"
+    // branch of Has Notification URL?); the review shows in the editor box only.
+    $notification_url = 'draft' === $post->post_status ? '' : $settings['notification_url'];
+
     return [
         'callback_url'      => rest_url(POSTQUALITY_REST_NAMESPACE . '/save-review'),
         'auth_token'        => $settings['webhook_token'],
-        'notification_url'  => $settings['notification_url'],
+        'notification_url'  => $notification_url,
         'command'           => $command,
         'post_id'           => $post_id,
         'slug'              => $post->post_name,
