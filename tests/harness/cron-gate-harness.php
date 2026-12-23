@@ -60,6 +60,9 @@ $GLOBALS['tw']['events'] = [];
 function wp_next_scheduled($hook) { return $GLOBALS['tw']['events'][$hook] ?? false; }
 function wp_unschedule_event($ts, $hook) { unset($GLOBALS['tw']['events'][$hook]); return true; }
 function wp_schedule_event($ts, $recurrence, $hook) { $GLOBALS['tw']['events'][$hook] = $ts; return true; }
+/* PQM-67: the batch's chained event runs at once here, so each row sees the whole batch; start-spacing-harness.php proves the spacing. */
+function wp_schedule_single_event($ts, $hook, $args) { PostQuality_Cron::send_next(...$args); return true; }
+function wp_unschedule_hook($hook) { $GLOBALS['tw']['unscheduled'][] = $hook; return 0; }
 
 /* PostQuality_DB stub — counts queries so the gated skip can prove "before any DB query";
    same signature as the real one, records the command it selects by (ticket 3). */

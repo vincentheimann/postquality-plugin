@@ -8,30 +8,60 @@
  * dismissible Notice by title (owner decision 2026-10-05); completion
  * toasts still come from the table's polling (5.4).
  *
+ * PQM-67: the starts are spaced, START_GAP_MS apart (the first at once), so
+ * a batch never reaches the AI provider as a burst; the cron batch uses the
+ * same gap (PostQuality_Cron::START_GAP). A post not sent yet reads
+ * "Waiting to start" in the report, and leaving the page asks first.
+ *
  * The batch captures ids and titles when it starts, so it keeps running
  * and reporting while the user filters, sorts or pages. While n8n is not
  * connected the button is disabled; the page notice says why (ticket 32).
  */
 import { Button, Modal, Notice } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { postTitle } from '../kit/copy';
 import { isConnected } from '../kit/runs';
 
+/** PQM-67: milliseconds between two starts of a batch, at most six a minute. */
+export const START_GAP_MS = 10000;
+
 /**
- * "{title}: Review requested" or "{title}: {server message}".
+ * "{title}: Review requested", "{title}: {server message}", for the post
+ * being sent "{title}: Requesting…" and for a post not sent yet
+ * "{title}: Waiting to start".
  *
- * @param {Object} result `{ title, ok, message }` for one post.
+ * @param {Object} result `{ title, sent, ok, message }` for one post; `ok` is undefined until the server answers.
  * @return {string} Translated report line.
  */
 function outcomeLine( result ) {
+	let outcome = result.message;
+	if ( ! result.sent ) {
+		outcome = __( 'Waiting to start', 'postquality' );
+	} else if ( result.ok === undefined ) {
+		outcome = __( 'Requesting…', 'postquality' );
+	} else if ( result.ok ) {
+		outcome = __( 'Review requested', 'postquality' );
+	}
 	return sprintf(
-		/* translators: 1: post title; 2: outcome, e.g. "Review requested" or the server's refusal message */
+		/* translators: 1: post title; 2: outcome, e.g. "Review requested", "Waiting to start" or the server's refusal message */
 		__( '%1$s: %2$s', 'postquality' ),
 		postTitle( result.title ),
-		result.ok ? __( 'Review requested', 'postquality' ) : result.message
+		outcome
 	);
+}
+
+/**
+ * Resolves after `ms` milliseconds (at once for 0 or less).
+ *
+ * @param {number} ms Milliseconds.
+ * @return {Promise<void>} Settles after the wait.
+ */
+function pause( ms ) {
+	return ms > 0
+		? new Promise( ( resolve ) => setTimeout( resolve, ms ) )
+		: Promise.resolve();
 }
 
 /**
@@ -44,10 +74,25 @@ function outcomeLine( result ) {
 export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 	const [ confirming, setConfirming ] = useState( false );
 	const [ running, setRunning ] = useState( false );
-	const [ batchSize, setBatchSize ] = useState( 0 ); // progress = results.length of batchSize
+	// The whole batch, in order; an entry gets `sent` when its request
+	// leaves, `ok` and `message` when the server answers.
 	const [ results, setResults ] = useState( [] );
 	const count = selection.length;
 	const quota = viewer && viewer.quota;
+	const sent = results.filter( ( r ) => r.sent ).length;
+
+	// PQM-67: posts not sent yet are lost if the page closes; ask first.
+	useEffect( () => {
+		if ( ! running ) {
+			return undefined;
+		}
+		const ask = ( event ) => {
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', ask );
+		return () => window.removeEventListener( 'beforeunload', ask );
+	}, [ running ] );
 
 	const run = async () => {
 		/* eslint-disable camelcase -- REST item key. */
@@ -58,13 +103,24 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 		/* eslint-enable camelcase */
 		setConfirming( false );
 		onStart();
-		setResults( [] );
-		setBatchSize( batch.length );
+		setResults( batch );
 		setRunning( true );
 
+		let lastStart = null;
 		for ( const post of batch ) {
-			const outcome = await startRun( post.post_id, 'review' );
-			setResults( ( prev ) => [ ...prev, { ...post, ...outcome } ] );
+			if ( lastStart !== null ) {
+				// The gap counts from the previous start: a slow answer is not waited twice.
+				await pause( START_GAP_MS - ( Date.now() - lastStart ) );
+			}
+			lastStart = Date.now();
+			const update = ( values ) =>
+				setResults( ( prev ) =>
+					prev.map( ( r ) =>
+						r.post_id === post.post_id ? { ...r, ...values } : r
+					)
+				);
+			update( { sent: true } );
+			update( await startRun( post.post_id, 'review' ) );
 		}
 
 		setRunning( false );
@@ -74,16 +130,19 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 	if ( running ) {
 		hint = sprintf(
 			/* translators: 1: posts already requested; 2: posts in the batch */
-			__( 'Requesting reviews — %1$d of %2$d done…', 'postquality' ),
-			results.length,
-			batchSize
+			__(
+				'Requesting reviews, one every 10 seconds — %1$d of %2$d requested. Keep this page open until all are requested.',
+				'postquality'
+			),
+			sent,
+			results.length
 		);
 	} else if ( count > 0 ) {
 		hint = sprintf(
 			/* translators: %d: number of selected posts */
 			_n(
 				'%d selected — one confirmation, then it is queued.',
-				'%d selected — one confirmation, then they queue one by one.',
+				'%d selected — one confirmation, then they start one every 10 seconds.',
 				count,
 				'postquality'
 			),
@@ -92,6 +151,10 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 	} else {
 		hint = __( 'Select posts to review them in one go.', 'postquality' );
 	}
+
+	const latest = results
+		.filter( ( r ) => r.ok !== undefined )
+		.slice( -1 )[ 0 ];
 
 	return (
 		<>
@@ -123,14 +186,14 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 				<Notice
 					className="pqm-bulk-report"
 					status={
-						results.every( ( r ) => r.ok ) ? 'success' : 'warning'
+						results.every( ( r ) => r.ok !== false )
+							? 'success'
+							: 'warning'
 					}
 					isDismissible={ ! running }
 					onRemove={ () => setResults( [] ) }
 					// Announce the newest outcome only, not the whole list again.
-					spokenMessage={ outcomeLine(
-						results[ results.length - 1 ]
-					) }
+					spokenMessage={ latest ? outcomeLine( latest ) : '' }
 				>
 					<ul>
 						{ results.map( ( result ) => (
@@ -151,8 +214,8 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 						{ sprintf(
 							/* translators: %d: number of selected posts */
 							_n(
-								'%d post will be queued for review, one after another.',
-								'%d posts will be queued for review, one after another.',
+								'%d post will be queued for review.',
+								'%d posts will be queued for review, one every 10 seconds, so your AI provider is not asked for all of them at once. Keep this page open until all are requested.',
 								count,
 								'postquality'
 							),
