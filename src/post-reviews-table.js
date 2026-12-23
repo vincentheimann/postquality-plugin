@@ -87,7 +87,10 @@ import DetailPanel from './post-reviews/detail-panel';
 import FilterBar from './post-reviews/filter-bar';
 import Pagination from './post-reviews/pagination';
 import SortableHeader from './post-reviews/sortable-header';
-import useViewPrefs, { OPTIONAL_COLUMNS } from './post-reviews/view-prefs';
+import useViewPrefs, {
+	OPTIONAL_COLUMNS,
+	publishedLimit,
+} from './post-reviews/view-prefs';
 import './post-reviews/style.css';
 
 // No `processing`: placeholders never form a post's latest status (5.4), so that filter would be empty.
@@ -614,6 +617,10 @@ export default function PostReviewsTable() {
 	);
 	// The title and Actions always show; the detail row and the empty state span what is shown.
 	const columns = 2 + visible.size + ( canBulk ? 1 : 0 );
+	// PQM-48: the width under which Published leaves, from the columns kept (style.css).
+	const published = visible.has( 'published' )
+		? publishedLimit( visible )
+		: null;
 	const selectable = items.filter(
 		( item ) => item.edit_link && ! inFlight( item )
 	);
@@ -718,8 +725,8 @@ export default function PostReviewsTable() {
 			>
 				<table
 					className={ `widefat fixed striped pqm-posts-table${
-						isLoading ? ' is-loading' : ''
-					}` }
+						published ? ` pqm-published-${ published }` : ''
+					}${ isLoading ? ' is-loading' : '' }` }
 					aria-busy={ isLoading }
 				>
 					<thead>

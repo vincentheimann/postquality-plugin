@@ -21,6 +21,7 @@ import apiFetch from '@wordpress/api-fetch';
 
 import PostReviewsTable from '../../src/post-reviews-table';
 import { outcomeToast } from '../../src/kit/runs';
+import { publishedLimit } from '../../src/post-reviews/view-prefs';
 import { POLL_INTERVAL } from '../../src/kit/use-polling';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
@@ -1824,4 +1825,46 @@ test( 'PQM-48: sorting by a column that is switched off keeps working', async ()
 		order: 'asc',
 	} );
 	expect( headerOf( 'Score' ) ).toBeUndefined();
+} );
+
+// PQM-48, review: Published leaves first, but only when the columns the user keeps leave it no room.
+test.each( [
+	// Every column on, Yoast active: 116.5em, rounded up.
+	[ [ 'score', 'yoast', 'status', 'progress', 'updated', 'reviewed' ], 117 ],
+	// Yoast absent gives its room back; Agents run still leaves at 104.5em, so Published leaves first.
+	[ [ 'score', 'status', 'progress', 'updated', 'reviewed' ], 109 ],
+	// Agents run off: 99.5em of columns; Updated (87.5em with Yoast) leaves after Published.
+	[ [ 'score', 'yoast', 'status', 'updated', 'reviewed' ], 101 ],
+	// Agents run off, no Yoast: 89em, about a 1440px screen's room.
+	[ [ 'score', 'status', 'updated', 'reviewed' ], 89 ],
+	// Agents run and Updated off, no Yoast: 77.25em of columns.
+	[ [ 'score', 'status', 'reviewed' ], 81 ],
+	// Only Score and Status kept: 63.25em; Last reviewed's 65em is gone too.
+	[ [ 'score', 'status' ], 65 ],
+	// Only Score: 51.25em, the narrowest limit.
+	[ [ 'score' ], 53 ],
+	// Nothing else kept: the table's own 51em minimum covers it.
+	[ [], null ],
+] )( 'PQM-48: with %p kept, Published leaves under %p em', ( kept, limit ) => {
+	expect( publishedLimit( new Set( [ ...kept, 'published' ] ) ) ).toBe(
+		limit
+	);
+} );
+
+test( 'PQM-48: the table names the width under which Published leaves, only while Published is on', async () => {
+	await open( PAGE );
+	const table = () => document.querySelector( '.pqm-posts-table' );
+	expect( table().className ).not.toMatch( /pqm-published-/ );
+
+	await toggleColumns();
+	await act( async () => {
+		columnBox( 'Published' ).click();
+	} );
+	// No Yoast here: every other column on.
+	expect( table().classList.contains( 'pqm-published-109' ) ).toBe( true );
+
+	await act( async () => {
+		columnBox( 'Agents run' ).click();
+	} );
+	expect( table().classList.contains( 'pqm-published-89' ) ).toBe( true );
 } );
