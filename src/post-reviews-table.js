@@ -100,7 +100,10 @@ const DEFAULT_QUERY = {
 	orderby: 'reviewed_at',
 	order: 'desc',
 	paged: 1,
+	author: null, // PQM-47: a user id
+	updated: '', // PQM-47: '30d' | '12m' | 'older-12m'
 };
+const UPDATED_VALUES = [ '30d', '12m', 'older-12m' ];
 const QUERY_KEYS = Object.keys( DEFAULT_QUERY );
 
 /**
@@ -134,6 +137,8 @@ function readQueryFromUrl() {
 			: DEFAULT_QUERY.orderby,
 		order: args.order === 'asc' ? 'asc' : 'desc',
 		paged: Number.isInteger( paged ) && paged > 1 ? paged : 1,
+		author: postParam( args.author ),
+		updated: UPDATED_VALUES.includes( args.updated ) ? args.updated : '',
 		post: postParam( args[ POST_PARAM ] ),
 	};
 }
@@ -192,6 +197,8 @@ function hasActiveFilters( query ) {
 		query.status !== '' ||
 		query.min_score !== null ||
 		query.max_score !== null ||
+		query.author !== null ||
+		query.updated !== '' ||
 		query.post !== null
 	);
 }
@@ -250,6 +257,7 @@ function PostRow( {
 	isSelected,
 	onSelect,
 	yoastActive,
+	onAuthor,
 } ) {
 	const detailId = `pqm-detail-${ item.post_id }`;
 
@@ -295,7 +303,25 @@ function PostRow( {
 				</strong>
 				{ item.author && (
 					<span className="pqm-cell-author pqm-muted">
-						{ item.author }
+						{ item.author_id > 0 && onAuthor ? (
+							<Button
+								variant="link"
+								className="pqm-author-filter"
+								aria-label={ sprintf(
+									/* translators: %s: author display name */
+									__(
+										'Show only posts by %s',
+										'postquality'
+									),
+									item.author
+								) }
+								onClick={ () => onAuthor( item.author_id ) }
+							>
+								{ item.author }
+							</Button>
+						) : (
+							item.author
+						) }
 					</span>
 				) }
 			</td>
@@ -475,6 +501,9 @@ export default function PostReviewsTable() {
 	/* eslint-enable camelcase */
 	const setSort = ( orderby, order ) =>
 		setQuery( { ...query, orderby, order, paged: 1 } );
+	const setAuthor = ( author ) => setQuery( { ...query, author, paged: 1 } );
+	const setUpdated = ( updated ) =>
+		setQuery( { ...query, updated, paged: 1 } );
 	const setPage = ( paged ) => setQuery( { ...query, paged } );
 	// Also "Show all posts" for the meta box's one-post link (story 109).
 	const clearFilters = () =>
@@ -483,6 +512,8 @@ export default function PostReviewsTable() {
 			status: '',
 			min_score: null,
 			max_score: null,
+			author: null,
+			updated: '',
 			post: null,
 			paged: 1,
 		} );
@@ -535,6 +566,13 @@ export default function PostReviewsTable() {
 				: new Set( selectable.map( ( item ) => item.post_id ) )
 		);
 
+	// PQM-47: the active author's name, read from a row already listed.
+	const authorName =
+		query.author !== null
+			? items.find( ( item ) => item.author_id === query.author )
+					?.author || ''
+			: '';
+
 	const sortProps = {
 		orderby: query.orderby,
 		order: query.order,
@@ -556,6 +594,11 @@ export default function PostReviewsTable() {
 				viewer={ viewer }
 				onStatusChange={ setStatus }
 				onBandChange={ setBand }
+				updated={ query.updated }
+				onUpdatedChange={ setUpdated }
+				authorId={ query.author }
+				authorName={ authorName }
+				onAuthorClear={ () => setAuthor( null ) }
 			/>
 			{ canBulk && (
 				<BulkBar
@@ -727,6 +770,7 @@ export default function PostReviewsTable() {
 												toggleSelect( item.post_id )
 											}
 											yoastActive={ yoastActive }
+											onAuthor={ setAuthor }
 										/>
 										{ isOpen && (
 											<tr

@@ -11,7 +11,7 @@
  * decision 2026-10-05): a band equals a ScoreBadge color.
  */
 import { Button, SelectControl } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { STATUS_NONE, statusLabel } from '../kit/copy';
 import QuotaNote from '../kit/quota-note';
@@ -82,6 +82,17 @@ function findBand( min, max ) {
 	return SCORE_BANDS.find( ( band ) => band.min === min && band.max === max );
 }
 
+/** PQM-47: the Updated select; `value` is the REST `updated` argument. */
+const UPDATED_OPTIONS = [
+	{ value: '', label: __( 'Any time', 'postquality' ) },
+	{ value: '30d', label: __( 'Last 30 days', 'postquality' ) },
+	{ value: '12m', label: __( 'Last 12 months', 'postquality' ) },
+	{
+		value: 'older-12m',
+		label: __( 'More than 12 months ago', 'postquality' ),
+	},
+];
+
 function chipLabel( status ) {
 	return status ? statusLabel( status ) : __( 'All', 'postquality' );
 }
@@ -94,6 +105,11 @@ export default function FilterBar( {
 	viewer,
 	onStatusChange,
 	onBandChange,
+	updated = '',
+	onUpdatedChange,
+	authorId = null,
+	authorName = '',
+	onAuthorClear,
 } ) {
 	const band = findBand( minScore, maxScore );
 
@@ -145,6 +161,38 @@ export default function FilterBar( {
 				size="compact"
 				__nextHasNoMarginBottom
 			/>
+			{ onUpdatedChange && (
+				<SelectControl
+					className="pqm-filter-score pqm-filter-updated"
+					label={ __( 'Updated', 'postquality' ) }
+					labelPosition="side"
+					value={ updated }
+					options={ UPDATED_OPTIONS }
+					onChange={ onUpdatedChange }
+					size="compact"
+					__nextHasNoMarginBottom
+				/>
+			) }
+			{ authorId !== null && (
+				<span className="pqm-filter-author">
+					{ sprintf(
+						/* translators: %s: author display name */
+						__( 'Author: %s', 'postquality' ),
+						authorName || __( 'one author', 'postquality' )
+					) }
+					<Button
+						variant="link"
+						className="pqm-filter-author-remove"
+						onClick={ onAuthorClear }
+						aria-label={ __(
+							'Remove the author filter',
+							'postquality'
+						) }
+					>
+						{ '×' }
+					</Button>
+				</span>
+			) }
 			<QuotaNote viewer={ viewer } />
 		</div>
 	);
