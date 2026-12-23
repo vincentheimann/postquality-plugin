@@ -787,4 +787,36 @@ foreach ([
 }
 check('no save ever queried users (per-user grants untouched)', $GLOBALS['pqm_test_user_queries'] === []);
 
+/* ─── PQM-23: values held to the fields' ranges; a forged array never throws ── */
+echo "\nPQM-23: ranges and forged arrays\n";
+$ALL_CAPS = ['postquality_manage_settings', 'postquality_manage_agents'];
+setup($ALL_CAPS, true, $stored_option);
+$knobs = static fn(array $cron, $temperature) => $cron + [
+    'cron_enabled' => '1', 'cron_frequency' => 'daily',
+    'agent_prompts' => ['review' => ['instructions' => '', 'temperature' => $temperature, 'model' => '', 'effort' => 'high']],
+];
+$out = PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '5000', 'cron_min_score' => '250', 'cron_max_age_days' => '9999'], '5'));
+check('above the ranges: batch 20, threshold 100, age 365, temperature 1.0',
+    $out['cron_batch_size'] === 20 && $out['cron_min_score'] === 100 && $out['cron_max_age_days'] === 365
+    && $out['agent_prompts']['review']['temperature'] === 1.0);
+$out = PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '0', 'cron_min_score' => '-5', 'cron_max_age_days' => '0'], '-2'));
+check('below the ranges: batch 1, threshold 5 (absint), age 1, temperature 0.0',
+    $out['cron_batch_size'] === 1 && $out['cron_min_score'] === 5 && $out['cron_max_age_days'] === 1
+    && $out['agent_prompts']['review']['temperature'] === 0.0);
+$out = PostQuality_Admin::sanitize_settings($knobs(['cron_batch_size' => '7', 'cron_min_score' => '55', 'cron_max_age_days' => '45'], '1e999'));
+check('in range: kept as posted; a forged 1e999 temperature (INF) is 1.0, so the payload stays valid JSON',
+    $out['cron_batch_size'] === 7 && $out['cron_min_score'] === 55 && $out['cron_max_age_days'] === 45
+    && $out['agent_prompts']['review']['temperature'] === 1.0 && json_encode($out['agent_prompts']) !== false);
+$threw = null;
+try {
+    $out = PostQuality_Admin::sanitize_settings([
+        'blog_profile' => ['technical'], 'notification_url' => ['https://x.example'], 'custom_model' => ['claude-x'],
+    ]);
+} catch (Throwable $e) {
+    $threw = $e->getMessage();
+}
+check('fields forged as arrays: no error, read as empty (profile to its default, no URL, no custom ID)',
+    $threw === null && $out['blog_profile'] === postquality_default_settings()['blog_profile']
+    && $out['notification_url'] === '' && $out['custom_model'] === '');
+
 harness_exit();
