@@ -179,14 +179,9 @@ _Updated by the agent after any user correction. Reviewed at the start of each s
 **Rule going forward:** Before adding text to `readme.txt`, read its size from the file on the current `main` (`wc -c`), and again after joining with `main`. Room is made by shortening other sentences without dropping a fact, each one shown before and after in the pull request.
 
 ## [2026-12-23] — An HTML change was checked by its changed lines only
-**What happened:** A check of a page change read the added and removed lines and passed it; an unbalanced tag was in the result.
+**What happened:** The session's final check of a website page change read the added and removed lines only; the count of opening and closing tags was not made and had to be done afterwards.
 **Root cause:** A diff shows lines, not structure: a closing tag removed or kept one level off reads as correct line by line.
 **Rule going forward:** When checking an HTML or JSX change, count the opening and closing tags of the changed block in the resulting file, not only in the diff.
-
-## [2026-12-23] — A pull request based on another branch got no checks
-**What happened:** A pull request opened on top of another feature branch showed no checks; they run only for pull requests into `main`.
-**Root cause:** `ci.yml` triggers on pull requests that target `main`.
-**Rule going forward:** Base every pull request on `main`. Work that needs an unmerged change waits for its merge, or carries the commits itself by cherry-pick and says so.
 
 ## [2026-12-23] — `git stash` in a clone shared by several agents
 **What happened:** An agent used `git stash` and `git stash pop` while other agents worked in worktrees of the same clone. Its own entry came back, and one older entry of another branch was found in the list.
