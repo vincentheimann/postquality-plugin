@@ -1,6 +1,6 @@
 # The backlog moved to Jira
 
-On 2026-12-23 the open backlog moved to the Jira space `PQM`. This folder keeps the done tickets and the plans as the archive; new tickets are created in Jira, not here. The Jira site's address is in the private workspace's Jira page (`connectors/jira.md`), not in this repository. BMad's ticket store is set to Jira in `_bmad/custom/ticketing-store-config.toml`.
+On 2026-12-23 the open backlog moved to the Jira space `PQM`. This folder keeps the done and dropped tickets and the plans as the archive (bug 184 stays here until the owner marks it done); new tickets are created in Jira, not here. The Jira site's address is in the private workspace's Jira page (`connectors/jira.md`), not in this repository. BMad's ticket store is set to Jira in `_bmad/custom/ticketing-store-config.toml`.
 
 ## Epics
 
