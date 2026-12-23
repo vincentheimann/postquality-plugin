@@ -80,6 +80,8 @@ function postquality_default_settings(): array
  *   where it does not.
  * - Fable 5.2 (story 164, read 2026-12-10) thinks always, like Opus 5.5:
  *   no thinking key is sent and the reserve is added.
+ * - Opus 5.6 and Sonnet 5.6 (PQM-42, read 2026-12-23) think always too
+ *   (`disabled` and `between_tools` are a 400): Opus 5.5's rule.
  */
 function postquality_model_registry(): array
 {
@@ -92,21 +94,21 @@ function postquality_model_registry(): array
             'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
             'thinking'             => ['by_default' => true, 'off' => null, 'off_up_to' => null],
         ],
-        'claude-opus-5-5' => [
-            'label'                => __('Claude Opus 5.5 — very high quality', 'postquality'),
+        'claude-opus-5-6' => [
+            'label'                => __('Claude Opus 5.6 — very high quality', 'postquality'),
             'pricing'              => '$4 / $20',
             'group'                => 'current',
             'supports_temperature' => false,
             'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
             'thinking'             => ['by_default' => true, 'off' => null, 'off_up_to' => null],
         ],
-        'claude-sonnet-5-5' => [
-            'label'                => __('Claude Sonnet 5.5 — best quality/cost balance', 'postquality'),
+        'claude-sonnet-5-6' => [
+            'label'                => __('Claude Sonnet 5.6 — best quality/cost balance', 'postquality'),
             'pricing'              => '$2 / $10',
             'group'                => 'current',
             'supports_temperature' => false,
             'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
-            'thinking'             => ['by_default' => true, 'off' => 'between_tools', 'off_up_to' => 'high'],
+            'thinking'             => ['by_default' => true, 'off' => null, 'off_up_to' => null],
         ],
         'claude-haiku-5-5' => [
             'label'                => __('Claude Haiku 5.5 — fastest, lowest cost', 'postquality'),
@@ -115,6 +117,22 @@ function postquality_model_registry(): array
             'supports_temperature' => false,
             'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
             'thinking'             => ['by_default' => true, 'off' => 'disabled', 'off_up_to' => 'high'],
+        ],
+        'claude-opus-5-5' => [
+            'label'                => __('Claude Opus 5.5', 'postquality'),
+            'pricing'              => '$4 / $20',
+            'group'                => 'earlier',
+            'supports_temperature' => false,
+            'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
+            'thinking'             => ['by_default' => true, 'off' => null, 'off_up_to' => null],
+        ],
+        'claude-sonnet-5-5' => [
+            'label'                => __('Claude Sonnet 5.5', 'postquality'),
+            'pricing'              => '$2 / $10',
+            'group'                => 'earlier',
+            'supports_temperature' => false,
+            'effort_levels'        => ['low', 'medium', 'high', 'xhigh', 'max'],
+            'thinking'             => ['by_default' => true, 'off' => 'between_tools', 'off_up_to' => 'high'],
         ],
         'claude-opus-4-8' => [
             'label'                => __('Claude Opus 4.8', 'postquality'),

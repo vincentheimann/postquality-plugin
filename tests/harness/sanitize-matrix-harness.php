@@ -221,6 +221,23 @@ $out2 = PostQuality_Admin::sanitize_settings(array_merge($input, [
 check('stored temperature (0.7) and effort (low) carried per knob',
     $out2['agent_prompts']['review']['temperature'] === 0.7 && $out2['agent_prompts']['review']['effort'] === 'low');
 
+/* Case 4c (PQM-42): Opus 5.5 and Sonnet 5.5 moved to Earlier models; a site that saved them keeps them */
+echo "\nCase 4c: pro save posting Sonnet 5.5 / Opus 5.5 (now Earlier models) and the new 5.6 models\n";
+$out3 = PostQuality_Admin::sanitize_settings(array_merge($input, [
+    'default_model' => 'claude-sonnet-5-5',
+    'agent_prompts' => ['review' => ['instructions' => '', 'model' => 'claude-opus-5-5', 'effort' => 'high'], 'seo' => ['instructions' => '', 'model' => 'claude-sonnet-5-5']],
+]));
+check('posted Sonnet 5.5 default stays as saved', $out3['default_model'] === 'claude-sonnet-5-5');
+check('posted Opus 5.5 and Sonnet 5.5 agent overrides stay as saved',
+    $out3['agent_prompts']['review']['model'] === 'claude-opus-5-5' && $out3['agent_prompts']['seo']['model'] === 'claude-sonnet-5-5');
+$out3 = PostQuality_Admin::sanitize_settings(array_merge($input, [
+    'default_model' => 'claude-opus-5-5',
+    'agent_prompts' => ['review' => ['instructions' => '', 'model' => 'claude-sonnet-5-6', 'effort' => 'high'], 'seo' => ['instructions' => '', 'model' => 'claude-opus-5-6']],
+]));
+check('posted Opus 5.5 default stays as saved', $out3['default_model'] === 'claude-opus-5-5');
+check('posted Sonnet 5.6 and Opus 5.6 agent overrides are accepted',
+    $out3['agent_prompts']['review']['model'] === 'claude-sonnet-5-6' && $out3['agent_prompts']['seo']['model'] === 'claude-opus-5-6');
+
 /* ─── Case 5: cron_enabled false stays false on a free save ──────────── */
 echo "\nCase 5: free-site save with stored cron_enabled=false stays false\n";
 $stored_off = array_merge($stored_option, ['cron_enabled' => false]);

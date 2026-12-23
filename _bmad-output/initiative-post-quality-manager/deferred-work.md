@@ -249,3 +249,6 @@ Trigger: end of `epic-freemium-and-roles`, when third-party distribution starts.
 - source_plan: `_bmad-output/backlog/story-privacy-policy-says-what-deletion-leaves-of-the-freemius-sdk-plan.md`
   summary: The in-plugin Policy Guide text (`PostQuality_Admin::privacy_policy_content()`) and readme.txt's Freemius paragraph do not say that deleting the plugin leaves Freemius's `fs_accounts` record (name, email address, license key after an opt-in or a license activation), which docs/policies/privacy.md now says.
   evidence: PQM-18's quick review (triage row 1): the method's docblock (class-pqm-admin.php L747-750) asks to keep it in step with the policy; PQM-18's acceptance 3 forbids changing either text in that item, so the owner decides whether a follow-up item carries it.
+- source_plan: `_bmad-output/initiative-post-quality-manager/plan-pqm-42-opus-sonnet-5-6.md`
+  summary: The site's `docs.md` `feature-ai` capture and its alt text show the Default Model labelled "Claude Sonnet 5.5, best quality/cost balance", a label PQM-42 gives to Sonnet 5.6; re-capture on the showcase and update the alt text in a site draft pull request.
+  evidence: `pqm-functions.php` now labels `claude-sonnet-5-5` "Claude Sonnet 5.5" under Earlier models; the capture needs the showcase site, outside PQM-42's build limits.
