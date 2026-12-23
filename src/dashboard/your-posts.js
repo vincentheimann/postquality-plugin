@@ -3,7 +3,9 @@
  * viewer's OWN posts with a successful review, each with the next step its
  * latest review suggests (the first of its `top_edits`, read from the stored
  * review: no AI call), then its score, then Review (only where the viewer may
- * run it) and Open in Editor. North Star: a second reader for the author;
+ * run it) and Open in Editor. A post whose review found it ready to ship
+ * says so before its step, which is then optional; a post the viewer may not
+ * read today (`can_read` false) shows no step. North Star: a second reader for the author;
  * the list is the author's own and says nothing about anyone else.
  *
  * Data: GET /posts?mine=1&reviewed=1&orderby=priority&per_page=5. `mine`
@@ -58,7 +60,7 @@ export default function YourPosts( {
 			<CardBody>
 				<p className="pqm-muted pqm-your-posts-lead">
 					{ __(
-						'Your own posts, each with the next step its latest review suggests. Only you see this list.',
+						'Your own posts, each with the next step its latest review suggests. Everyone sees only their own posts here.',
 						'postquality'
 					) }
 				</p>
@@ -67,16 +69,27 @@ export default function YourPosts( {
 						<li key={ item.post_id } className="pqm-queue-row">
 							<span className="pqm-queue-title">
 								<strong>{ postTitle( item.title ) }</strong>
-								<span className="pqm-queue-meta">
-									<span className="pqm-muted">
-										{ __( 'Next step:', 'postquality' ) }
-									</span>{ ' ' }
-									{ item.next_step ||
-										__(
-											'This review came back without suggested edits.',
-											'postquality'
-										) }
-								</span>
+								{ /* No step where the viewer may not read the post (the server sends none). */ }
+								{ item.can_read !== false && (
+									<span className="pqm-queue-meta">
+										<span className="pqm-muted">
+											{ item.latest_status === 'ship'
+												? __(
+														'Ready to ship. An optional next step:',
+														'postquality'
+													)
+												: __(
+														'Next step:',
+														'postquality'
+													) }
+										</span>{ ' ' }
+										{ item.next_step ||
+											__(
+												'This review came back without suggested edits.',
+												'postquality'
+											) }
+									</span>
+								) }
 							</span>
 							<ScoreBadge score={ item.latest_score } />
 							<span className="pqm-queue-actions">
