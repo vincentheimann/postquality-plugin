@@ -26,7 +26,7 @@ Paths of PHP files are under `postquality/includes/`.
 | Field | Type | Required | Default | Note |
 |---|---|---|---|---|
 | `post_id` | integer | yes | none | |
-| `command` | string | no | `review` | one of the keys of `PostQuality_Features::registry()` (`class-pqm-features.php`): Free build `review`, `takeaways`, `score`, `apply`; the Pro build adds `rewrite`, `sources`, `seo`, `audit` (`paid_registry__premium_only()`). Any other value is refused by WordPress as an invalid parameter. `ping` is not in the list: it is not available through (a). |
+| `command` | string | no | `review` | one of the keys of `PostQuality_Features::registry()` (`class-pqm-features.php`): Free build `review`, `takeaways`, `score`; the Pro build adds `rewrite`, `sources`, `seo`, `audit` (`paid_registry__premium_only()`). Any other value, `apply` included (removed in PQM-85: no route ever ran it), is refused by WordPress as an invalid parameter. `ping` is not in the list: it is not available through (a). |
 
 Permission (`check_can_trigger_post()`, L323): the user holds any `postquality_run_*` capability
 (`check_can_trigger()`, L306) **and** `edit_post` on the post. The callback (`trigger_review_callback()`,
@@ -94,7 +94,7 @@ Read from **Route Command** (a Switch on `command`):
 | Pro (`n8n-workflow.json`) | `score`, `review`, `takeaways`, `sources`, `seo`, `audit`, `rewrite`, `ping` | **Error Fallback** |
 | Free (`n8n-workflow-free.json`) | `score`, `review`, `takeaways`, `ping` | **Error Fallback** |
 
-**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Examples: `sources` on the Free template; `apply`: see Known limits.
+**Error Fallback** builds an item with `error: true`, a message (`This workflow has no step for the "<command>" command.` unless Parse Input gave one; do not match on the wording), `overall_score` 0, empty `status` and `result` `{}`. It goes to **POST Result to WordPress**, so a site that knows the command stores an error row. Example: `sources` on the Free template.
 
 `score` reads only the Yoast values already in the payload (no AI call). `ping` makes no AI call either. `rewrite` (Pro) is the only command that writes to the post: it PATCHes `post_rest_url` with an n8n Basic Auth credential (an Application Password) and sets the post to `pending`.
 
@@ -216,6 +216,5 @@ To rotate the token, change it in Settings and in the n8n Header Auth credential
 
 Stated as the code does today (workflow 12, main adc22c1); none is changed by this page.
 
-- **`apply` has no route.** `apply` is a key of the plugin's registry (`class-pqm-features.php` L108, so `trigger-review` and `/save-review` accept it) and is in **Parse Input**'s valid list in both templates, but **Route Command** has no rule for it in either template. It always ends in **Error Fallback**, and the site stores an error row.
 - **A missing `command` or `post_id` is not stored.** **Parse Input** answers a call without `command`, or without `post_id` (and not `ping`), with an item that has `error: true` and a message but neither field. It goes through **Error Fallback** to **POST Result to WordPress**, whose body then lacks `post_id` and `command`, both required by `save_review_args()` (L546), so WordPress refuses it. Nothing is stored; the failure shows only in the n8n execution log.
 - **The ping calls back its own path.** The test ping's `callback_url` is `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), a one-time id the plugin wrote before sending, not `/save-review`. A caller that sends `command: ping` with a `/save-review` address gets no stored row.

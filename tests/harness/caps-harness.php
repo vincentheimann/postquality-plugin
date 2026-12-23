@@ -6,7 +6,8 @@
  * Notes + Review Triage Log): the ADR 0003 default map, register/remove
  * semantics, the why_not() role×command×plan matrix, and the
  * hidden/gated/allowed split of the registry. Story 14 appends the
- * registry-as-whitelist rows: score/apply explicit free-tier entries and
+ * registry-as-whitelist rows: score an explicit free-tier entry (apply too
+ * until PQM-85 removed it) and
  * the fail-closed fallback for unknown commands. Story 42 (Roles tab) adds
  * the register rule — a cap's defaults only while no manage_options role
  * holds it, so activation and upgrade never reset a role — and the View as
@@ -102,7 +103,7 @@ $default_map = [
     'postquality_manage_agents'   => ['administrator', 'editor'],
     'postquality_manage_settings' => ['administrator'],
 ];
-$registry_commands = ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score', 'apply'];
+$registry_commands = ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score'];
 $paid_commands     = ['rewrite', 'sources', 'seo', 'audit'];
 
 /* ─── Row 1: Default map ─────────────────────────────────────────────── */
@@ -177,13 +178,13 @@ check('non-pqm direct grants and role keys survive',
     $GLOBALS['tw']['users']['quota-lifted author']->caps === ['author' => true, 'edit_others_posts' => true]
     && $GLOBALS['tw']['users']['denied editor']->caps === ['editor' => true]);
 
-/* ─── Row 4: why_not() matrix — role × 8 commands × plan on/off ──────── */
-echo "Row 4 — why_not() matrix (role before plan) over the 8 registry commands\n";
+/* ─── Row 4: why_not() matrix — role × 7 commands × plan on/off ──────── */
+echo "Row 4 — why_not() matrix (role before plan) over the 7 registry commands\n";
 /* Story 1.2's verified matrix, cells unchanged. Story 14 made score/apply
  * explicit free-tier entries on postquality_run_free_agents (the cells they had as
  * the free fallback) and swapped apply_takeaways (not sent since story 5.7,
- * now fail-closed, see Row 6) for apply. */
-$free_cells = ['review' => null, 'takeaways' => null, 'score' => null, 'apply' => null];
+ * now fail-closed, see Row 6) for apply. PQM-85 removed apply (fail-closed, Row 6). */
+$free_cells = ['review' => null, 'takeaways' => null, 'score' => null];
 $expected_matrix = [
     'administrator' => [
         'free' => $free_cells + ['rewrite' => 'plan', 'sources' => 'plan', 'seo' => 'plan', 'audit' => 'plan'],
@@ -272,7 +273,7 @@ foreach (['administrator', 'editor', 'author', 'contributor'] as $role_name) {
                 $ok = $ok && PostQuality_Features::why_not($command) === $want;
             }
             $label = "$role_name " . ($is_pro ? 'pro' : 'free') . ' report ' . ($report === null ? 'none' : ($report['variant'] ?? 'pro'));
-            check("$label: why_not() over the 8 commands follows role, plan, workflow", $ok);
+            check("$label: why_not() over the 7 commands follows role, plan, workflow", $ok);
             $exp_held = $held && !in_array($role_name, ['author', 'contributor'], true) ? $paid_commands : [];
             check("$label: held_commands() = [" . implode(',', $exp_held) . ']', PostQuality_Features::held_commands() === $exp_held);
             check("$label: held ∩ hidden ∩ gated pairwise empty", array_intersect(PostQuality_Features::held_commands(), PostQuality_Features::hidden_commands()) === []
@@ -288,15 +289,15 @@ $GLOBALS['tw']['report'] = null; // Update workflow deletes the report: released
 check('released: the report gone, held_commands() empty and sources allowed', PostQuality_Features::held_commands() === [] && PostQuality_Features::can('sources'));
 
 /* ─── Row 6 (story 14): the registry is the command whitelist ────────── */
-echo "Row 6 — registry = the 8 commands with their tiers; unknown commands fail closed\n";
+echo "Row 6 — registry = the 7 commands with their tiers; unknown commands fail closed\n";
 $free_entry = ['tier' => 'free', 'capability' => 'postquality_run_free_agents'];
 $paid_entry = ['tier' => 'paid', 'capability' => 'postquality_run_paid_agents'];
-check('registry keys === the 8 commands', array_keys(PostQuality_Features::registry()) === $registry_commands);
-check('review, takeaways, score, apply free on postquality_run_free_agents; rewrite, sources, seo, audit paid on postquality_run_paid_agents',
+check('registry keys === the 7 commands', array_keys(PostQuality_Features::registry()) === $registry_commands);
+check('review, takeaways, score free on postquality_run_free_agents; rewrite, sources, seo, audit paid on postquality_run_paid_agents',
     array_map(fn($entry) => array_intersect_key($entry, $free_entry), PostQuality_Features::registry()) === [
         'review'  => $free_entry, 'takeaways' => $free_entry,
         'rewrite' => $paid_entry, 'sources'   => $paid_entry, 'seo' => $paid_entry, 'audit' => $paid_entry,
-        'score'   => $free_entry, 'apply'     => $free_entry,
+        'score'   => $free_entry,
     ]);
 /* Story 11: the registry is the one label source */
 check('every registry entry carries a non-empty label string',
@@ -304,7 +305,7 @@ check('every registry entry carries a non-empty label string',
 check("label('seo') === 'SEO', label('takeaways') === 'Takeaways'",
     PostQuality_Features::label('seo') === 'SEO' && PostQuality_Features::label('takeaways') === 'Takeaways');
 check("label('foo') === 'foo' (unknown passes through raw, no ucfirst)", PostQuality_Features::label('foo') === 'foo');
-$unknown_commands = ['foo', 'apply_takeaways', 'ping', ''];
+$unknown_commands = ['foo', 'apply_takeaways', 'apply', 'ping', '']; // apply: removed by PQM-85
 foreach (['administrator', 'editor', 'author', 'contributor'] as $role_name) {
     foreach ([false, true] as $is_pro) {
         reset_world(['administrator', 'editor', 'author', 'contributor'], $is_pro, $role_name);

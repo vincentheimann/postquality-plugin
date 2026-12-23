@@ -33,4 +33,4 @@ Built 2026-10-05 (story 23); the owner swapped the typed block-name field for a 
 - **Known ceilings:** only top-level blocks are matched; the hand-made fallback needs the pattern's first block to have a block name (editor's Advanced panel). Editing a pattern later changes future inserts, not posts already inserted into.
 - **Locked in by:** `tests/harness/insert-block-harness.php` (every matrix row with the owner's Group › Heading + List, Spacer pattern; core's serializer copied verbatim), sanitize-matrix Case 7 and the render-matrix "Pattern field" / "Pattern to use row (story 24)" rows.
 
-Not done here: block-aware detection in the Takeaways prompt (with story 22's template fixes); the dead `apply` enum (story 14); theme/plugin-registered patterns (`WP_Block_Patterns_Registry`), when the owner asks.
+Not done here: block-aware detection in the Takeaways prompt (with story 22's template fixes); the dead `apply` enum (story 14; removed by PQM-85 on 2026-12-23); theme/plugin-registered patterns (`WP_Block_Patterns_Registry`), when the owner asks.

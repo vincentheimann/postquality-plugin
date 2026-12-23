@@ -317,7 +317,7 @@ check('Ping OK keeps its way to POST Result to WordPress through Result Ready (s
     && ($free['connections']['Result Ready']['main'][0][0]['node'] ?? null) === 'POST Result to WordPress');
 preg_match('/const validCommands = \[([^\]]*)\]/', $nodes['Parse Input']['parameters']['jsCode'], $m);
 preg_match_all("/'([a-z_]+)'/", $m[1] ?? '', $valid);
-check('Parse Input accepts score, review, takeaways, apply only', $valid[1] === ['score', 'review', 'takeaways', 'apply']);
+check('Parse Input accepts score, review, takeaways only (apply removed, PQM-85)', $valid[1] === ['score', 'review', 'takeaways']);
 /** Bug 178: Route Command's rule values that Parse Input would reject: a rejected item keeps its real command, so any such rule would send it to an agent. */
 function rules_outside_parse_input(array $t, ?array $extra_rules = null): array {
     $n = array_column($t['nodes'], null, 'name');

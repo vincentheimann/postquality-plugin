@@ -19,7 +19,7 @@
  *
  * Story 14 appends: the /trigger-review and /save-review `command` enums
  * equal the registry keys (the one command whitelist), and the viewer's
- * hidden list covers all 8 registry commands.
+ * hidden list covers all 7 registry commands.
  *
  * Ticket 32 appends the viewer's `connected` / `can_manage_settings` flags
  * (webhook URL set or empty × admin or author).
@@ -182,13 +182,13 @@ foreach (['/post-score', '/save-review', '/reviews/(?P<post_id>\d+)', '/trigger-
    so WP's arg validation answers 400 rest_invalid_param for anything else. */
 echo "Command enums = registry keys\n";
 $registry_keys = array_keys(PostQuality_Features::registry());
-check('registry keys are the 8 commands',
-    $registry_keys === ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score', 'apply']);
+check('registry keys are the 7 commands',
+    $registry_keys === ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score']);
 foreach (['/trigger-review', '/save-review'] as $route) {
     $enum = $routes[$ns . $route]['args']['command']['enum'] ?? null;
     check("$route command enum === array_keys(registry())", $enum === $registry_keys);
-    check("$route command enum leaves out unknown commands (foo, apply_takeaways)",
-        is_array($enum) && !in_array('foo', $enum, true) && !in_array('apply_takeaways', $enum, true));
+    check("$route command enum leaves out unknown commands (foo, apply_takeaways, apply since PQM-85)",
+        is_array($enum) && !in_array('foo', $enum, true) && !in_array('apply_takeaways', $enum, true) && !in_array('apply', $enum, true));
 }
 /* The n8n template keeps its own list (Parse Input's validCommands): a registry-only
    addition would pass WP and be rejected by n8n, so the two sets must match too. */
@@ -629,7 +629,7 @@ $v = viewer_block();
 check('can_trigger false', $v['can_trigger'] === false);
 check('quota null despite an applicable limit', $v['quota'] === null && PostQuality_Features::quota_state() !== null);
 check('gated_commands empty', $v['gated_commands'] === []);
-check('all 8 registry commands hidden', $v['hidden_commands'] === ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score', 'apply']);
+check('all 7 registry commands hidden', $v['hidden_commands'] === ['review', 'takeaways', 'rewrite', 'sources', 'seo', 'audit', 'score']);
 check('hidden equals PostQuality_Features::hidden_commands()', $v['hidden_commands'] === PostQuality_Features::hidden_commands());
 
 /* Bug 177: held_commands — the paid commands a licensed site's Free workflow cannot run; disjoint from gated and hidden */

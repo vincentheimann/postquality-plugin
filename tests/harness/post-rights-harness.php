@@ -313,7 +313,7 @@ check('[kept] A with the Roles-tab grant of paid agents, Pro licensed, runs Rewr
 
 echo "Run another author's post\n";
 foreach (['P1', 'P2'] as $p) {
-    foreach (['review', 'takeaways', 'score', 'apply'] as $command) {
+    foreach (['review', 'takeaways', 'score'] as $command) {
         as_user(11);
         [$status, $code] = run($ID[$p], $command);
         check("[fix] A runs $command on $p → 403 rest_forbidden, nothing sent, stored or spent", $status === 403 && $code === 'rest_forbidden' && nothing_spent());
@@ -395,7 +395,7 @@ foreach (['D1' => '', 'A1' => 'https://chat.example/hook', 'A2' => 'https://chat
 }
 
 echo "Another command on a draft\n";
-foreach (['takeaways', 'sources', 'seo', 'audit', 'rewrite', 'score', 'apply'] as $command) {
+foreach (['takeaways', 'sources', 'seo', 'audit', 'rewrite', 'score'] as $command) {
     as_user(11, ['postquality_run_paid_agents'], true);
     [$status, $code] = run($ID['D1'], $command);
     check("[draft] A (paid agents granted, Pro licensed) runs $command on the draft D1 → 400 pqm_review_only_on_draft, nothing sent, stored or spent, the draft untouched",

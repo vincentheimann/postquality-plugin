@@ -23,6 +23,7 @@ require __DIR__ . '/lib/wp-stubs.php'; // the runner (check(), harness_exit()); 
 $tpl = json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/n8n-workflow.json'), true);
 if (!is_array($tpl)) { fwrite(STDERR, "FATAL: template is not valid JSON\n"); exit(1); }
 $NODES = array_column($tpl['nodes'], null, 'name');
+$FREE_NODES = array_column(json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/n8n-workflow-free.json'), true)['nodes'], null, 'name');
 
 /* ─── node runner ────────────────────────────────────────────────────── */
 exec('node --version 2>&1', $out, $code);
@@ -326,15 +327,17 @@ $out  = run_code('Format Score', $no_title);
 $body = post_body($out);
 check('POST body carries post_id 7 and error_message "Post not found."', $out['callback_url'] !== '' && $body['post_id'] === 7 && $body['command'] === 'score' && $body['error_message'] === 'Post not found.');
 
-/* Row: unhandled command — Error Fallback names it */
+/* Row: unhandled command — Error Fallback names it (a paid command on the Free template, bug 178; apply left every list with PQM-85) */
 echo "Unhandled command\n";
-$apply = parsed_input('apply');
-$out   = run_code('Error Fallback', $apply);
+$unhandled = parsed_input('sources', [], $FREE_NODES);
+$out   = run_code('Error Fallback', $unhandled, [], $FREE_NODES);
 $body  = post_body($out);
 check('Error Fallback: error true, message names the command, no download advice',
-    $out['error'] === true && $out['message'] === 'This workflow has no step for the "apply" command.');
-check('POST body: error_message = message, command apply, post_id kept',
-    $body['error_message'] === $out['message'] && $body['command'] === 'apply' && $body['post_id'] === 7 && $body['status'] === '');
+    $out['error'] === true && $out['message'] === 'This workflow has no step for the "sources" command.');
+check('POST body: error_message = message, command sources, post_id kept',
+    $body['error_message'] === $out['message'] && $body['command'] === 'sources' && $body['post_id'] === 7 && $body['status'] === '');
+check('PQM-85: apply is in neither template\'s Parse Input list',
+    !str_contains($NODES['Parse Input']['parameters']['jsCode'], "'apply'") && !str_contains($FREE_NODES['Parse Input']['parameters']['jsCode'], "'apply'"));
 
 /* Row: success — body adds error_message '' only */
 echo "Success\n";
@@ -450,7 +453,7 @@ $review_item = run_code('Parse Review Result', ['content' => [['type' => 'text',
 $no_post     = run_code('Format Score', ['title' => ''] + parsed_input('score', ['notification_url' => $hook]));
 $api_failed  = run_code('Parse Review Result', $api_error, parse_refs($review_base, 'Parse Review Result'));
 $bad_json    = run_code('Parse Review Result', $garbage, parse_refs($review_base, 'Parse Review Result'));
-$fallback    = run_code('Error Fallback', parsed_input('apply', ['notification_url' => $hook]));
+$fallback    = run_code('Error Fallback', parsed_input('sources', ['notification_url' => $hook], $FREE_NODES), [], $FREE_NODES);
 $no_address  = run_code('Format Score', parsed_input('score'));
 $rw_failed_in   = run_code('Parse Rewrite Response', $garbage, parse_refs(parsed_input('rewrite', ['notification_url' => $hook]), 'Parse Rewrite Response'));
 $rewrite_failed = run_code('Format Rewrite Confirmation', $rw_failed_in, ['Parse Rewrite Response' => $rw_failed_in]);

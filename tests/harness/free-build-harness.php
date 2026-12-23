@@ -298,7 +298,7 @@ require $free . '/postquality.php';
 /* ─── Row: Free build registry and defaults ──────────────────────────── */
 echo "Row — the Free build's registry, defaults and insert keys are free only\n";
 $registry = PostQuality_Features::registry();
-check('registry = review, takeaways, score, apply', array_keys($registry) === ['review', 'takeaways', 'score', 'apply']);
+check('registry = review, takeaways, score (apply removed, PQM-85)', array_keys($registry) === ['review', 'takeaways', 'score']);
 check('every entry is tier free', array_unique(array_column($registry, 'tier')) === ['free']);
 check('agent defaults = review, takeaways', array_keys(postquality_default_settings()['agent_prompts']) === ['review', 'takeaways']);
 check('output budgets = review, takeaways', array_keys(postquality_agent_max_tokens()) === ['review', 'takeaways']);
