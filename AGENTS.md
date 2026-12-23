@@ -58,3 +58,7 @@ WordPress plugin for professional bloggers in any niche: it triggers Claude agen
 - Before proposing a change to an external system's settings (GitHub repo or Actions, n8n, hosting), read the current value through its API and confirm the mechanism in the tool's docs or source; never ask to apply a combination the documentation does not state as valid (`memory/lessons.md` 2026-10-08).
 
 <!-- /bmad:context -->
+
+## North Star
+
+Read `docs/north-star.md` before any product, UX or copy decision; it wins where another document disagrees.

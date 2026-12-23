@@ -12,7 +12,7 @@ As a blog grows, its back-catalog quietly ages: older posts drift out of date, q
 
 PostQuality closes that gap by making content review a routine: on demand in the free version, on a schedule in Pro. Every post is scored on four universal pillars — Structure, Readability, Engagement, Credibility — the results are stored as history, and the dashboard shows at a glance where to act next. Niche tailoring lives in Blog Profiles, Editorial Standards and editable prompts, never in code, so the same plugin serves a marketing blog, a technical IT blog, or a lifestyle site equally well.
 
-**Vision:** make automated quality control as standard for WordPress content as SEO plugins made keyword optimization — in any niche, with the blogger always in control of the criteria.
+**Mission and vision:** give everyone who writes on a WordPress blog a second reader for each post, one that shows what would make the post stronger and leaves the writing, and the voice, to the author. Authors ask for the review because it makes them want to write. The mission, the vision and the principles are on one page: [North Star](docs/north-star.md).
 
 ## How it works
 
