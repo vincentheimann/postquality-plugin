@@ -81,7 +81,7 @@ class PostQuality_Categories {
             add_action( 'created_category', [ __CLASS__, 'save_names' ] );
             add_action( 'edited_category', [ __CLASS__, 'save_names' ] );
             add_action( 'admin_menu', [ __CLASS__, 'register_page' ], 11 );
-            add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_assets' ] );
+            add_action( 'admin_enqueue_scripts', [ __CLASS__, 'enqueue_assets' ], 20 ); // After PostQuality_Admin's, whose Settings assets it takes off this page.
         }
     }
 
@@ -703,6 +703,10 @@ class PostQuality_Categories {
         $asset   = require $asset_path;
         $version = $asset['version'] ?? POSTQUALITY_VERSION;
 
+        // PostQuality_Admin::enqueue_assets() loads the Settings page's script, its settings data and its styles on every
+        // `postquality-` page; this page uses none of them, and an Author may open it.
+        wp_dequeue_script( 'postquality-admin' );
+        wp_dequeue_style( 'postquality-admin' );
         wp_enqueue_script( 'postquality-categories', POSTQUALITY_PLUGIN_URL . self::BUILD_DIR . 'categories.js', $asset['dependencies'] ?? [], $version, true );
         wp_set_script_translations('postquality-categories', 'postquality');
         PostQuality_Admin::enqueue_app_style( $version ); // wp-components and the kit's rules.
