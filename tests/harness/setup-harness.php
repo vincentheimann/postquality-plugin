@@ -975,7 +975,7 @@ $moved = static function (array $options, bool $pro = true): array {
 [$writes, $events, $auto] = $moved($url);
 check('licensed, URL saved, no report: the option written once (autoload on), one event scheduled; the later load schedules none', $writes === ['postquality_pro_check']
     && $auto['postquality_pro_check'] === true && $events === ['postquality_check_workflow']);
-[$writes, $events] = $moved($url + ['postquality_workflow_version_seen' => ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free']]);
+[$writes, $events] = $moved($url + ['postquality_workflow_version_seen' => ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free']]);
 check('a stored report: the option written, no event (the report is known)', $writes === ['postquality_pro_check'] && $events === []);
 [$writes, $events] = $moved([]);
 check('no URL saved: the option written, no event', $writes === ['postquality_pro_check'] && $events === []);
@@ -1004,7 +1004,7 @@ check('the ping fails (500): the report stays null, no failed record', count($pi
 check('the ping times out (WP_Error): the report stays null, no failed record', count($pings) === 1 && $report === null);
 [$pings, $report] = $run_check($url, ['response' => ['code' => 404]]);
 check('the ping 404s: the report stays null, no failed record (no gone read either)', $report === null);
-[$pings, $report] = $run_check($url + ['postquality_workflow_version_seen' => ['version' => 11, 'via' => 'test', 'at' => 1]], ['response' => ['code' => 200]]);
+[$pings, $report] = $run_check($url + ['postquality_workflow_version_seen' => ['version' => 12, 'via' => 'test', 'at' => 1]], ['response' => ['code' => 200]]);
 check('a report meanwhile stored: no ping', $pings === []);
 [$pings] = $run_check($url, ['response' => ['code' => 200]], false);
 check('no longer licensed when the event runs: no ping', $pings === []);

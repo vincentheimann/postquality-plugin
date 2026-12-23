@@ -624,12 +624,12 @@ check('hidden equals PostQuality_Features::hidden_commands()', $v['hidden_comman
 
 /* Bug 177: held_commands — the paid commands a licensed site's Free workflow cannot run; disjoint from gated and hidden */
 echo "Viewer: held for the workflow (bug 177)\n";
-$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$free_report = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 $viewer_paid = ['postquality_view_reviews', 'postquality_run_free_agents', 'postquality_run_paid_agents', 'postquality_manage_agents', 'postquality_manage_settings'];
 foreach ([
     'Pro, report Free, admin'  => [true,  $free_report, $viewer_paid, ['rewrite', 'sources', 'seo', 'audit'], []],
     'Pro, report Free, author' => [true,  $free_report, ['postquality_view_reviews', 'postquality_run_free_agents'], [], ['rewrite', 'sources', 'seo', 'audit']],
-    'Pro, report Pro, admin'   => [true,  ['version' => 11, 'via' => 'test', 'at' => 1], $viewer_paid, [], []],
+    'Pro, report Pro, admin'   => [true,  ['version' => 12, 'via' => 'test', 'at' => 1], $viewer_paid, [], []],
     'Pro, no report, admin'    => [true,  null, $viewer_paid, [], []],
     'Free plan, report Free'   => [false, $free_report, $viewer_paid, [], []],
 ] as $label => [$pro, $report, $caps, $exp_held, $exp_hidden]) {

@@ -128,7 +128,7 @@ check('plan_allows(seo) is true on pro', PostQuality_Features::plan_allows('seo'
 
 /* ─── Row 3b (bug 177): a paid command on a licensed site whose stored report says Free ───── */
 echo "Row 3b — held for the workflow: the batch is skipped, review still runs\n";
-$free_report = ['version' => 11, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
+$free_report = ['version' => 12, 'via' => 'test', 'at' => 1, 'variant' => 'free'];
 foreach (['seo', 'audit', 'sources', 'rewrite'] as $paid) {
     reset_world(['cron_command' => $paid], true);
     $GLOBALS['tw']['report'] = $free_report;
@@ -140,7 +140,7 @@ $GLOBALS['tw']['report'] = $free_report;
 PostQuality_Cron::run_scheduled_review();
 check('review still runs on the same site', $GLOBALS['tw']['db_queries'] === 1 && $GLOBALS['tw']['webhook_calls'] === 3);
 reset_world(['cron_command' => 'seo'], true);
-$GLOBALS['tw']['report'] = ['version' => 11, 'via' => 'test', 'at' => 1];
+$GLOBALS['tw']['report'] = ['version' => 12, 'via' => 'test', 'at' => 1];
 PostQuality_Cron::run_scheduled_review();
 check('a report without a variant (Pro workflow) holds nothing', $GLOBALS['tw']['webhook_calls'] === 3);
 reset_world(['cron_command' => 'seo'], true);

@@ -261,12 +261,12 @@ echo "Save paid command rejected by the Free workflow\n";
 $GLOBALS['tw']['options'] = site_options();
 [$res, $row] = save_body([
     'post_id' => 7, 'command' => 'sources', 'overall_score' => 0, 'status' => '', 'result' => [],
-    'workflow_version' => 11, 'workflow_variant' => 'free',
+    'workflow_version' => 12, 'workflow_variant' => 'free',
     'error_message' => 'This workflow has no step for the "sources" command.',
 ]);
 check('201, stored as an error with the sentence', $res instanceof WP_REST_Response && $res->get_status() === 201 && $row['status'] === 'error'
     && $row['command'] === 'sources' && $row['result_data'] === json_encode(['error' => 'This workflow has no step for the "sources" command.']));
-check('the stored report says version 11, variant free', postquality_workflow_report()['version'] === 11 && (postquality_workflow_report()['variant'] ?? null) === 'free');
+check('the stored report says version 12, variant free', postquality_workflow_report()['version'] === 12 && (postquality_workflow_report()['variant'] ?? null) === 'free');
 $save_args = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/save-review']['args'] ?? [];
 check('save-review on the Pro build: the command enum holds sources and not foo, the workflow_variant enum holds free',
     in_array('sources', $save_args['command']['enum'] ?? [], true) && !in_array('foo', $save_args['command']['enum'] ?? [], true)
@@ -311,8 +311,8 @@ check('stored row identical to a body without error_message', $with === $without
 
 /* Rows: save without a result (bug 155) — a call reporting no error needs an array result */
 echo "Save without a result (bug 155)\n";
-$fixed_report = ['version' => 11, 'via' => 'test', 'at' => 1700000000];
-$base = ['post_id' => 7, 'command' => 'review', 'overall_score' => 0, 'status' => '', 'workflow_version' => 11];
+$fixed_report = ['version' => 12, 'via' => 'test', 'at' => 1700000000];
+$base = ['post_id' => 7, 'command' => 'review', 'overall_score' => 0, 'status' => '', 'workflow_version' => 12];
 $refused = [
     'no result' => $base,
     'null result' => $base + ['result' => null],
@@ -455,7 +455,7 @@ check('every Parse Input stamp === POSTQUALITY_WORKFLOW_VERSION (the command ite
 
 /* ─── Story 35: the n8n connection is secured and host-agnostic ──────── */
 echo "Secured, host-agnostic connection (story 35)\n";
-check('POSTQUALITY_WORKFLOW_VERSION is 11', POSTQUALITY_WORKFLOW_VERSION === 11);
+check('POSTQUALITY_WORKFLOW_VERSION is 12', POSTQUALITY_WORKFLOW_VERSION === 12);
 $trigger = $nodes['Webhook Trigger'];
 check('Webhook Trigger answers on receipt with {"ok":true,"workflow_version":POSTQUALITY_WORKFLOW_VERSION} (the ping handshake)',
     !isset($trigger['parameters']['responseMode']) // n8n default: onReceived, the mode that shows responseData
