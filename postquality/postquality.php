@@ -149,9 +149,11 @@ if ( postquality_fs()->is__premium_only() ) {
     add_action('admin_init', ['PostQuality_Admin', 'note_pro__premium_only']);
     // PQM-26: the SDK's hidden pricing page gets the title core finds no menu for (no strip_tags() deprecation).
     add_action('admin_menu', ['PostQuality_License', 'register_pricing_title__premium_only'], 99);
+    // PQM-45: the sentence says what renewing gives back.
     postquality_fs()->add_filter('sticky_message_license_expired', static fn($message) => sprintf(
-        '%s <a href="%s">%s</a>',
+        '%s %s <a href="%s">%s</a>',
         $message,
+        esc_html__('Renewing brings back Rewrite, Sources, SEO and Audit, with your overrides, schedules and role settings.', 'postquality'),
         esc_url(POSTQUALITY_PRICING_URL),
         esc_html__('Renew Pro', 'postquality')
     ));
