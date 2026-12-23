@@ -1,5 +1,34 @@
 # Changelog
 
+## [4.4.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.3.0...v4.4.0) (2026-12-23)
+
+
+### Features
+
+* **cron:** scheduled reviews skip a post nobody changed since its latest result ([16faa63](https://github.com/vincentheimann/postquality-plugin/commit/16faa6388e8bde34b09c62b2624ed592ba10efba))
+* **meta-box:** delete a post's results from the post editor ([d64551a](https://github.com/vincentheimann/postquality-plugin/commit/d64551a96cc75f46a42681aaf24ec06d9ba5a182))
+* reviews: a writer who may not edit others' posts sees only their own posts' scores ([e301466](https://github.com/vincentheimann/postquality-plugin/commit/e30146601d213ab4b82d05d61d2f0de4eebc7e5a))
+
+
+### Bug Fixes
+
+* **cron:** a Settings save re-times scheduled reviews only when the schedule changed ([4cf24f4](https://github.com/vincentheimann/postquality-plugin/commit/4cf24f4e022105a9bc02328fb5680fccba59c17c))
+* **cron:** an unchanged Settings save still mends a missing or stray schedule ([783bb13](https://github.com/vincentheimann/postquality-plugin/commit/783bb1381ee66acaaaef4080b832cfd5db7bfaa8))
+* **cron:** every word on which posts a run picks says "updated since" ([1c88edc](https://github.com/vincentheimann/postquality-plugin/commit/1c88edc6a86f82a9118bc73cd40f53be97245901))
+* **danger-zone:** delete only this site's data on a multisite network ([bf3092f](https://github.com/vincentheimann/postquality-plugin/commit/bf3092f45fc3720d94b61d344acba71ad7027ecc))
+* **danger-zone:** say on a network which per-user data stays ([544b7d0](https://github.com/vincentheimann/postquality-plugin/commit/544b7d032004b4fafba9e6bbe294f40efb7065da))
+* **meta-box:** the post title reaches the delete confirmation decoded and safe in its script ([18d8812](https://github.com/vincentheimann/postquality-plugin/commit/18d8812d608b79f90de594d0c82e478d365f72b9))
+* **release:** the notes join keeps the notes when its file cannot be written ([bbb968b](https://github.com/vincentheimann/postquality-plugin/commit/bbb968b9fa3f34360159f372eaf7f6dc7867031a))
+* **reviews:** a co-author reads the results of a post they may edit, and no user counts nothing ([c06ba34](https://github.com/vincentheimann/postquality-plugin/commit/c06ba340b1d4da26f48ac1fe148c63e7c77c4d63))
+* **settings:** a model change says nothing about locked agent controls ([d42494e](https://github.com/vincentheimann/postquality-plugin/commit/d42494eb775e378ae414ce37ef992f4a8d18755a))
+* **settings:** a page no role can change says so, never "an Administrator" ([a4999ec](https://github.com/vincentheimann/postquality-plugin/commit/a4999ec1fd4b8d7cb37e9a6217483077339a99ed))
+* **settings:** a page with nothing to change says so and never shows no panel ([ee1d5b8](https://github.com/vincentheimann/postquality-plugin/commit/ee1d5b844233a435f33f975d3204a6d9751c9178))
+* **settings:** every panel shows in every browser when the page's script does not run ([7b7d57b](https://github.com/vincentheimann/postquality-plugin/commit/7b7d57bfba4285180fe2191709fd629a4d329680))
+* **settings:** say it when a saved value was corrected or refused ([7c1b044](https://github.com/vincentheimann/postquality-plugin/commit/7c1b044023be00dfc867d50a4c319436ca868d94))
+* **settings:** screen readers get the Custom model hint, the locks and their changes ([cb4ea7d](https://github.com/vincentheimann/postquality-plugin/commit/cb4ea7db37e39a66c0804d850e84bd4375ed95a6))
+* **settings:** the page's own words say what they mean ([00d4e16](https://github.com/vincentheimann/postquality-plugin/commit/00d4e169db2b087d3259aff15959d52eb46e9bb9))
+* **uninstall:** clear the scheduled event that sends the next post of a batch ([a0e245b](https://github.com/vincentheimann/postquality-plugin/commit/a0e245b4d2400784e76cfedc3bbe236b5922e950))
+
 ## [4.3.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.2.0...v4.3.0) (2026-12-23)
 
 
