@@ -278,8 +278,8 @@ check('total 2, pages 1', $data['total'] === 2 && $data['pages'] === 1);
 check('counts reach the response after the in_flight query (ship 1, none 1)',
     $data['counts']['ship'] === 1 && $data['counts']['none'] === 1 && $data['counts']['all'] === 2);
 $item = $data['items'][0];
-check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153), published_display + author appended (story 171), modified_display appended (story 176)',
-    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read', 'published_display', 'author', 'modified_display']);
+check('item keys: 5.1–5.3 keys byte-identical, in_flight appended (5.4), wp_post_status + yoast appended (5.10), can_read appended (bug 153), published_display + author appended (story 171), author_id appended (PQM-47), modified_display appended (story 176)',
+    array_keys($item) === ['post_id', 'title', 'edit_link', 'latest_score', 'latest_status', 'latest_reviewed', 'latest_reviewed_display', 'commands', 'in_flight', 'wp_post_status', 'yoast', 'can_read', 'published_display', 'author', 'author_id', 'modified_display']);
 check('can_read: a published, unprotected post reads for a viewer holding read (bug 153)', $item['can_read'] === true && $data['items'][1]['can_read'] === true);
 check('item carries post_id/title/edit_link/latest_* /commands',
     $item['post_id'] === 7
@@ -1006,6 +1006,57 @@ check('C: % and _ escaped in the LIKE term', prepared_with($wpdb, 'post_title LI
 check('C: the prefilter is the longest run without & < > " \'', prepared_with($wpdb, 'post_title LIKE %s')['args'] === ['% a longest run%']);
 [, $wpdb] = pick_request(['search' => str_repeat('a', 300)], [[]]);
 check('C: the term is capped at 200 characters', strlen(prepared_with($wpdb, 'post_title LIKE %s')['args'][0]) === 202);
+
+/* ─── PQM-47: author and update-date filters ──────────────────────────── */
+echo "PQM-47: author and updated\n";
+defined('DAY_IN_SECONDS') || define('DAY_IN_SECONDS', 86400);
+foreach (['author' => 'integer', 'updated' => 'string'] as $arg => $type) {
+    check("$arg: optional $type, no sanitize_callback (lessons 2026-10-05)",
+        ($routes[$ns . '/posts']['args'][$arg] ?? null) === ['required' => false, 'type' => $type]);
+}
+$count_sql = fn($w) => preg_replace('/\s+/', ' ', (string) $w->last_var_sql);
+$clause_in = function ($params, string $needle) {
+    [, $wpdb] = pick_request($params, [[]]);
+    $items = limit_args($wpdb);
+    return [$items, $wpdb];
+};
+foreach ([[ [], 'absent' ], [ ['author' => 0], '0' ], [ ['author' => -3], 'negative' ], [ ['author' => 'abc'], 'text' ]] as [$params, $what]) {
+    [$items, $wpdb] = $clause_in($params, 'author');
+    check("author $what: no author clause in the items or count query", strpos($items['sql'], 'post_author = %d') === false && strpos($wpdb->last_var_sql, 'post_author') === false);
+}
+[$items, $wpdb] = $clause_in(['author' => 7], 'author');
+$p = prepared_with($wpdb, 'post_author = %d');
+check('author 7: p.post_author = %d prepared with 7 in the items query', $p !== null && $p['args'] === [7] && strpos($items['sql'], 'p.post_author = %d') !== false);
+check('author 7: the count query carries the same prepared clause (total follows the filter)', strpos($count_sql($wpdb), 'p.post_author = %d') !== false);
+check('author 7: paging and the p.ID tie-breaker unchanged', $items['args'] === [20, 0] && strpos($items['sql'], 'ORDER BY latest_reviewed DESC, p.ID DESC') !== false);
+
+foreach ([ '30d' => ['>=', 30], '12m' => ['>=', 365], 'older-12m' => ['<', 365] ] as $value => [$op, $days]) {
+    [$items, $wpdb] = $clause_in(['updated' => $value], 'updated');
+    $p = prepared_with($wpdb, "GREATEST(p.post_modified_gmt, p.post_date_gmt) $op %s");
+    $cut = $p['args'][0] ?? '';
+    check("updated=$value: the Updated column's date $op a prepared GMT cut-off $days days back",
+        $p !== null && $cut === gmdate('Y-m-d H:i:s', strtotime($cut)) && abs(strtotime($cut . ' UTC') - (time() - $days * 86400)) < 5);
+    check("updated=$value: the count query has the same clause", strpos($count_sql($wpdb), "GREATEST(p.post_modified_gmt, p.post_date_gmt) $op %s") !== false);
+}
+foreach (['bogus', '', '1y'] as $bad) {
+    $base = limit_args(pick_request([], [[]])[1])['sql'];
+    [$items] = $clause_in(['updated' => $bad], 'updated');
+    check('updated=' . var_export($bad, true) . ': ignored, the query is as without it', $items['sql'] === $base);
+}
+[$items, $wpdb] = $clause_in(['author' => 7, 'updated' => '30d', 'status' => 'ship', 'min_score' => 71, 'orderby' => 'score', 'page' => 2], 'combined');
+check('combined: author, updated, status and score band all in the query, sort and paging kept',
+    prepared_with($wpdb, 'post_author = %d') !== null && strpos($items['sql'], 'GREATEST(p.post_modified_gmt, p.post_date_gmt) >=') !== false
+    && prepared_with($wpdb, 'lr.status = %s')['args'] === ['ship'] && prepared_with($wpdb, 'latest_score >= %d')['args'] === [71]
+    && strpos($items['sql'], 'ORDER BY latest_score DESC, p.ID DESC') !== false && $items['args'] === [20, 20]);
+[$data] = pick_request(['author' => 7, 'updated' => '30d', 'status' => 'ship'], [[pick_row('7', 'One', '7')]], [7 => 'Ada']);
+check('combined: counts stay the site-wide facets, the viewer block and the other keys are unchanged',
+    $data['counts'] === ['all' => 0, 'ship' => 0, 'needs_revision' => 0, 'major_revision' => 0, 'error' => 0, 'none' => 0]
+    && $data['viewer'] === viewer_block() && array_keys($data) === ['items', 'total', 'pages', 'counts', 'viewer', 'yoast_active']);
+check('item: author_id is the id of the author named (7), nothing else added', $data['items'][0]['author_id'] === 7 && $data['items'][0]['author'] === 'Ada');
+$GLOBALS['tw']['caps'] = ['read'];
+check('rights: the permission callback still needs postquality_view_reviews, with or without the filters', PostQuality_REST_API::check_view_reviews() === false);
+$GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'read', 'edit_others_posts', 'edit_published_posts'];
+check('rights: the route is registered with check_view_reviews', ($routes[$ns . '/posts']['permission_callback'] ?? null) === ['PostQuality_REST_API', 'check_view_reviews']);
 
 /** How many item batches were read (prepare()s carrying LIMIT). */
 function batch_reads(PQM_Stub_WPDB $wpdb): int { return count(array_filter($wpdb->prepared, fn($p) => strpos($p['sql'], 'LIMIT %d OFFSET %d') !== false)); }
