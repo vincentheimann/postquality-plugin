@@ -27,6 +27,9 @@ import { isConnected } from '../kit/runs';
 /** PQM-67: milliseconds between two starts of a batch, at most six a minute. */
 export const START_GAP_MS = 10000;
 
+/** PQM-56: from this many posts the confirmation also says how long the starts take. */
+const LONG_BATCH = 30;
+
 /**
  * "{title}: Review requested", "{title}: {server message}", for the post
  * being sent "{title}: Requesting…" and for a post not sent yet
@@ -222,6 +225,20 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 							count
 						) }
 					</p>
+					{ count > LONG_BATCH && (
+						<p>
+							{ sprintf(
+								/* translators: %d: minutes the starts of the batch take, one every 10 seconds */
+								__(
+									'Requesting all of them takes about %d minutes.',
+									'postquality'
+								),
+								Math.ceil(
+									( ( count - 1 ) * START_GAP_MS ) / 60000
+								)
+							) }
+						</p>
+					) }
 					{ quota && (
 						<p>
 							{ sprintf(

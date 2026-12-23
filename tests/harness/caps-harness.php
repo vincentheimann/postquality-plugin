@@ -49,6 +49,7 @@ function wp_get_current_user() { return new WP_User(); }
 /* Core's capability__in also matches users through a role holding the cap; the
    stub models only the direct-grant match, all that remains once roles are stripped. */
 function get_users($args) {
+    if (isset($args['meta_key'])) { return []; } // PQM-56: uninstall() looks for the users holding persisted_preferences; none here
     $GLOBALS['tw']['users_query'] = $args;
     return array_values(array_filter($GLOBALS['tw']['users'] ?? [],
         static fn($user) => array_intersect_key($user->caps, array_flip($args['capability__in'])) !== []));

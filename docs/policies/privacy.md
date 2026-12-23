@@ -24,9 +24,10 @@ Nothing is sent before you configure a webhook address or connect an n8n instanc
 - The plugin settings, including your n8n webhook address and token and your settings text.
 - If you connect your n8n instance by key: its address, the n8n API key and the result of the last check; once the plugin has set the workflow up, the IDs of the workflow and credentials it created there or that you let it manage, so that rotating the webhook token writes the new one into that webhook credential and updating the workflow writes the new template onto that workflow. The key is kept in your site's database, as WordPress keeps other secrets, and is never sent anywhere but that address; only its last four characters are shown in WP Admin, so you can tell which key is stored. **Forget key** on the n8n Workflow page removes it. An n8n API key opens your whole n8n instance, so create one for this site alone, with an expiration date, and delete it in n8n when you stop using the plugin.
 - A monthly counter of AI actions per user, used for the Author quota.
+- Your Post Reviews view choices (posts per page, hidden columns), in WordPress's own per-user preferences.
 - Per-role plugin capabilities, stored in your site's roles.
 
-Deleting the plugin (not just deactivating it) removes the table, the settings (the n8n address and API key included), the counters and the capabilities. It leaves `fs_accounts`, the record Freemius keeps in your site's database for every Freemius-powered plugin or theme on the site. After an opt-in or a license activation that record holds the name and email address of the connected Freemius account and, if you activated a license, its key; you can delete it once no other Freemius-powered plugin or theme is installed.
+Deleting the plugin (not just deactivating it) removes the table, the settings (the n8n address and API key included), the counters, your Post Reviews view choices and the capabilities. It leaves `fs_accounts`, the record Freemius keeps in your site's database for every Freemius-powered plugin or theme on the site. After an opt-in or a license activation that record holds the name and email address of the connected Freemius account and, if you activated a license, its key; you can delete it once no other Freemius-powered plugin or theme is installed.
 
 ### Visitors to your site
 

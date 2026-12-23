@@ -92,6 +92,11 @@
 	width: 10.5em;
 }
 
+/* Published (PQM-48), off by default: a date only, like Updated. */
+.pqm-posts-table .pqm-col-published {
+	width: 10.5em;
+}
+
 /* Column priority: as the room shrinks, the columns other places already
    cover leave first, so Post never drops under its ~16em. Agents run
    (the detail panel has a tab per agent) leaves first, then Updated (its
@@ -103,6 +108,15 @@
    visible widths + 20px padding per column + the 16em Post floor, with
    the bulk column on (and, for Agents run, the Yoast column); without
    them, a column leaves early. */
+/* Published leaves first, before Agents run (PQM-48): its 10.5em and 20px of
+   padding, about 12em at 14px, on top of the widest limit below. */
+@container (max-width: 116.5em) {
+	.pqm-posts-table .pqm-col-published,
+	.pqm-posts-table .pqm-cell-published {
+		display: none;
+	}
+}
+
 @container (max-width: 104.5em) {
 	.pqm-posts-table .pqm-col-progress,
 	.pqm-posts-table .pqm-cell-progress {
@@ -556,4 +570,51 @@
 
 .pqm-tablenav .pagination-links .paging-input {
 	margin: 0 6px;
+}
+
+/* PQM-56: the page size on the left of the bottom navigation, the page links
+   on the right. */
+.pqm-tablenav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	height: auto;
+}
+
+.pqm-tablenav .tablenav-pages {
+	margin: 0;
+}
+
+.pqm-tablenav .pqm-per-page .components-base-control__label,
+.pqm-tablenav .pqm-per-page .components-input-control__label {
+	color: #646970;
+	font-weight: 400;
+	text-transform: none;
+}
+
+/* PQM-48: the Columns menu: one native checkbox per column. */
+.pqm-columns-menu-content .components-popover__content {
+	box-sizing: border-box;
+	min-width: 200px;
+	padding: 12px 16px;
+}
+
+.pqm-columns-fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.pqm-columns-fieldset legend {
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.pqm-columns-option {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
 }
