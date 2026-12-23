@@ -86,7 +86,9 @@ function get_current_user_id() { return $GLOBALS['tw']['current_user'] ?? 0; }
 function get_users($args) {
     $GLOBALS['tw']['users_queries'][] = $args;
     if (isset($args['meta_key'])) {
-        return array_keys(array_filter($GLOBALS['tw']['user_meta'] ?? [], static fn($meta) => array_key_exists($args['meta_key'], $meta)));
+        // meta_compare LIKE: as core, the value (serialized as stored) must contain meta_value.
+        return array_keys(array_filter($GLOBALS['tw']['user_meta'] ?? [], static fn($meta) => array_key_exists($args['meta_key'], $meta)
+            && (($args['meta_compare'] ?? '') !== 'LIKE' || str_contains(serialize($meta[$args['meta_key']]), $args['meta_value']))));
     }
     return array_values(array_filter($GLOBALS['tw']['users'] ?? [],
         static fn($user) => array_intersect_key($user->caps, array_flip($args['capability__in'])) !== []));
@@ -510,7 +512,15 @@ $core_scope = ['core/edit-post' => ['fullscreenMode' => false], 'other-plugin/sc
 $GLOBALS['tw']['user_meta'][7][$prefs_key] = $core_scope + ['postquality/post-reviews' => ['perPage' => 100, 'hiddenColumns' => ['score']], '_modified' => '2026-12-23T10:00:00.000Z'];
 $GLOBALS['tw']['user_meta'][9][$prefs_key] = ['postquality/post-reviews' => ['perPage' => 50], '_modified' => '2026-12-23T10:00:00.000Z']; // only our scope
 $GLOBALS['tw']['user_meta'][11] = ['nickname' => 'eleven', $prefs_key => $core_scope]; // never touched ours
+$GLOBALS['tw']['user_meta'][13] = [$prefs_key => 'not an array "postquality/post-reviews"']; // malformed, yet naming the scope
+$GLOBALS['tw']['users_queries'] = [];
 PostQuality_Activator::uninstall();
+$prefs_queries = array_values(array_filter($GLOBALS['tw']['users_queries'], static fn($q) => ($q['meta_key'] ?? '') === $prefs_key));
+check('PQM-56: deletion asks only for the users whose preferences name the scope (LIKE on the value), among every user of the database (blog_id 0), as ids',
+    count($prefs_queries) === 1 && $prefs_queries[0]['meta_compare'] === 'LIKE' && $prefs_queries[0]['meta_value'] === '"postquality/post-reviews"'
+    && $prefs_queries[0]['blog_id'] === 0 && $prefs_queries[0]['fields'] === 'ID');
+check('PQM-56: a malformed copy is left as it was', $GLOBALS['tw']['user_meta'][13][$prefs_key] === 'not an array "postquality/post-reviews"');
+unset($GLOBALS['tw']['user_meta'][13]);
 check('PQM-56: deletion removes the postquality/post-reviews scope from every user\'s persisted_preferences, the other scopes stay as they were',
     $GLOBALS['tw']['user_meta'][7][$prefs_key] === $core_scope + ['_modified' => '2026-12-23T10:00:00.000Z']);
 check('PQM-56: a copy that held only our scope (and the modified stamp) is deleted, not left empty', !array_key_exists($prefs_key, $GLOBALS['tw']['user_meta'][9] ?? []));

@@ -150,14 +150,26 @@ class PostQuality_Activator {
      * `<prefix>persisted_preferences` (an array of scopes). Removes this
      * plugin's one scope from every user's copy and leaves the other scopes
      * (the block editor's, other plugins') untouched; a copy left empty is deleted.
+     * Only the users whose copy names the scope are read (a LIKE on the stored
+     * value, so a large site never loads every editor's preferences), and every
+     * user of the database is searched (`blog_id` 0), a user removed from this
+     * site of a network included. The key carries this site's prefix, as core's.
      */
     private static function remove_view_preferences(): void {
         global $wpdb;
 
-        $key = $wpdb->prefix . 'persisted_preferences';
-        $args = [ 'fields' => 'ID', 'number' => -1 ];
+        $key  = $wpdb->prefix . 'persisted_preferences'; // this site's prefix, as core's get_blog_prefix()
+        $args = [
+            'fields'      => 'ID',
+            'number'      => -1,
+            'blog_id'     => 0,
+            'count_total' => false,
+        ];
         // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- the users holding the preferences meta, read once on deletion
         $args['meta_key'] = $key;
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- narrowed to copies naming the scope (its serialized, quoted name)
+        $args['meta_value']   = '"' . self::VIEW_PREFERENCES_SCOPE . '"';
+        $args['meta_compare'] = 'LIKE';
         $holders = get_users( $args );
         foreach ( $holders as $user_id ) {
             $preferences = get_user_meta( (int) $user_id, $key, true );
