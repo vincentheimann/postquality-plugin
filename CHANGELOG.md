@@ -1,5 +1,58 @@
 # Changelog
 
+## [4.3.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.2.0...v4.3.0) (2026-12-23)
+
+
+### Features
+
+* **admin:** a review says how it moved since the previous one (PQM-62) ([e4722f0](https://github.com/vincentheimann/postquality-plugin/commit/e4722f0bc8a1e9e76f99c85084588e2094ca8ca0))
+* **admin:** a review shows what would make the post stronger before the score (PQM-61) ([5bc19dc](https://github.com/vincentheimann/postquality-plugin/commit/5bc19dc03a37cbf1658cac01633efd2514ecf534))
+* **admin:** Post Reviews page size (20, 50, 100) and a column choice ([c8dc852](https://github.com/vincentheimann/postquality-plugin/commit/c8dc8527adb50800b901e0b2e7c3c3514ea2b338))
+* **admin:** PQM-47: Post Reviews filters by author and by update date ([e3034ba](https://github.com/vincentheimann/postquality-plugin/commit/e3034baa9be2d2d2f24be1b27a25ea0b2a9cdd56))
+* **admin:** the Pro lines say what Pro gives, one link each (PQM-45) ([0cc109c](https://github.com/vincentheimann/postquality-plugin/commit/0cc109cb607d52827eee63488649228a4378278a))
+* **categories:** a Categories pass proposes categories from the names a site gives each category ([926624f](https://github.com/vincentheimann/postquality-plugin/commit/926624f805de2ce393591f1b56e0a2fdf423f9b3))
+* **dashboard:** PQM-30: a "Your posts" card shows each author their own posts to strengthen next ([810148f](https://github.com/vincentheimann/postquality-plugin/commit/810148f156d8ab2a9a3de819d6bdcf0404b913c8))
+* **models:** a Custom model ID not in the list gets room for the model's thinking (PQM-35) ([f2cfb19](https://github.com/vincentheimann/postquality-plugin/commit/f2cfb19d0292a6966a1e1bb84c07ec914e266795))
+* **models:** PQM-42 list Claude Opus 5.6 and Sonnet 5.6, move the 5.5 pair to Earlier models ([38e684e](https://github.com/vincentheimann/postquality-plugin/commit/38e684e71e3d77d1df4d8c7434a74d6003b2600b))
+* **n8n:** a workflow fix reaches existing sites as an optional update ([a07d0bf](https://github.com/vincentheimann/postquality-plugin/commit/a07d0bf10d82375369aeaf3192cad69006bbb196))
+* review: Review runs on a draft from the editor box ([97cc758](https://github.com/vincentheimann/postquality-plugin/commit/97cc75881b1c87adbdb1ed79ff1945f5d82cacfd))
+* **reviews:** PQM-52: a writer deletes a post's review results ([5beadcc](https://github.com/vincentheimann/postquality-plugin/commit/5beadcc321792077820d375569f8ff38585ec614))
+* **settings:** PQM-16: a Danger Zone tab lets an Administrator delete plugin data without uninstalling ([ed49939](https://github.com/vincentheimann/postquality-plugin/commit/ed4993926da0ea3245ea72923476b90d465d4fa4))
+
+
+### Bug Fixes
+
+* **activator:** PQM-9 review patches: assert the dropped write, add the retry row, state the known limits ([b430048](https://github.com/vincentheimann/postquality-plugin/commit/b4300484fa4e70a8e300a86562eb43fa7a1d37a5))
+* **activator:** record the database version on the upgrade path (PQM-9) ([0aab901](https://github.com/vincentheimann/postquality-plugin/commit/0aab901d674a222e868b9e7eb664847acf5dfff4))
+* **admin:** give the SDK's hidden pricing page a title on PHP 8.1 (PQM-26) ([c557c64](https://github.com/vincentheimann/postquality-plugin/commit/c557c64c210d2cc3d6a9753a855e879f29f17708))
+* **admin:** result tabs show labels, and the review status only for Review and Audit (PQM-20) ([2e1f362](https://github.com/vincentheimann/postquality-plugin/commit/2e1f3626cb2479ffdbd88d70929373917f39f130))
+* **admin:** the first-review line is one translatable string; order tests name the Score heading (PQM-61) ([fcd52c6](https://github.com/vincentheimann/postquality-plugin/commit/fcd52c6a5f48495fa83c107063f7e1ddadd4b217))
+* **admin:** the review movement's plan, pillar grid, release and tests (PQM-62) ([576c397](https://github.com/vincentheimann/postquality-plugin/commit/576c39763f1e62185706e85f780a87985f9dd6c5))
+* audit: count the cut of the HTML the way the workflow does ([6fab259](https://github.com/vincentheimann/postquality-plugin/commit/6fab259c4bd6aac22a3051bff5ed3911b949a82c))
+* **categories:** "Run again" re-reads every post not read, a batch at a time ([0c17181](https://github.com/vincentheimann/postquality-plugin/commit/0c171817c490f73757fac92122eef321fad32388))
+* **categories:** a combining mark belongs to the word a name must match whole ([b58987b](https://github.com/vincentheimann/postquality-plugin/commit/b58987b3e7e3790d8b212686bcb11122e15eae22))
+* **categories:** the Categories page loads none of the Settings page's assets ([90f6291](https://github.com/vincentheimann/postquality-plugin/commit/90f6291c593bc388a5e6cde98964ec00d36a2fa7))
+* **categories:** the names field needs Pro, and every build's uninstall deletes the names ([2f4aa42](https://github.com/vincentheimann/postquality-plugin/commit/2f4aa421fb08399bf0123995b1aa8de4735db5fd))
+* **dashboard:** PQM-30: the card's words say only what holds ([c2e680c](https://github.com/vincentheimann/postquality-plugin/commit/c2e680c16b9f3b6bc02bc0d9126c8d3c76700270))
+* **dashboard:** the score trend gives each week's value to keyboard and screen-reader users (PQM-19) ([b10adfb](https://github.com/vincentheimann/postquality-plugin/commit/b10adfbf3bb83a99ce5f9b3dc97ecc9c240d7d1a))
+* **dashboard:** the score trend leaves modifier keys to the browser (PQM-19) ([6964129](https://github.com/vincentheimann/postquality-plugin/commit/6964129fb1199fa3cba8e1d302b46f0b8a9eacd2))
+* **links:** PQM-27 the shipped links name the renamed GitHub repository ([c5c9b68](https://github.com/vincentheimann/postquality-plugin/commit/c5c9b68acd515b50ce721e1509a36d0506ae3dd1))
+* **n8n:** a forged workflow revision can no longer fail a ping or a callback ([0e7d8bf](https://github.com/vincentheimann/postquality-plugin/commit/0e7d8bf4c7a7e727d8248577af3805dffb6fb37d))
+* **post-reviews:** give the batch time sentence its plural forms ([3b36f43](https://github.com/vincentheimann/postquality-plugin/commit/3b36f4396db495ee4af1bb1adde906962db9fcb3))
+* **post-reviews:** PQM-47: keep the Updated filter through a reload, name the author filter plainly ([ca7c490](https://github.com/vincentheimann/postquality-plugin/commit/ca7c4907e8fcfd22172a126744ef879413e3f6f2))
+* **post-reviews:** show Published when the columns kept leave it room ([78a0c4a](https://github.com/vincentheimann/postquality-plugin/commit/78a0c4a4506e3554e46f6b700d24ca3013c24500))
+* **privacy:** the policy says the post travels in the webhook call (PQM-33) ([9f81586](https://github.com/vincentheimann/postquality-plugin/commit/9f8158629fd4b38a5551d58c33efa8daf49cc1a1))
+* **rest:** a long post is never shortened by Rewrite, and a result says when its agent read only the start ([5e537b9](https://github.com/vincentheimann/postquality-plugin/commit/5e537b92f4d7be2fc013fd66763d272c7d9d704d))
+* **rest:** PQM-30: give a next step only for an own post the viewer may read today ([113fb9b](https://github.com/vincentheimann/postquality-plugin/commit/113fb9b19c945e704521e872c55c18d284e7aec9))
+* review: no notification for a draft, and say why an empty new post is not saved ([614e324](https://github.com/vincentheimann/postquality-plugin/commit/614e324b22444b9fd91fba232380b9bb9f2297b1))
+* **reviews:** PQM-52: keep focus in the panel after deleting results ([e460365](https://github.com/vincentheimann/postquality-plugin/commit/e460365c28836e4764a0fa39fb33642bffd27358))
+* **reviews:** starts sent in a row are spaced 10 seconds apart (PQM-67) ([ff553af](https://github.com/vincentheimann/postquality-plugin/commit/ff553afe352b817e3ab090f6e9b66921852b6a8b))
+* **settings:** PQM-23: hold saved values to their fields and fix four review findings ([2207be1](https://github.com/vincentheimann/postquality-plugin/commit/2207be1879722068799f1e77c2be54b90a2b71f0))
+* **settings:** the Danger Zone refuses a typed confirmation that is not text ([8766294](https://github.com/vincentheimann/postquality-plugin/commit/8766294cb9dbdce77d26c019d7f2388fdd514944))
+* **uninstall:** read only the users whose preferences name the Post Reviews scope ([72790c6](https://github.com/vincentheimann/postquality-plugin/commit/72790c628c8961141e26aa63f85457bcea1fe81d))
+* **workflow:** a provider rate limit says so in plain words (PQM-67) ([fc882f3](https://github.com/vincentheimann/postquality-plugin/commit/fc882f37127675259c2dfca110cfb26167e596ba))
+* **workflow:** the Parse nodes say why an answer cannot be saved, workflow v12 (PQM-65) ([d3f4243](https://github.com/vincentheimann/postquality-plugin/commit/d3f424341d95a0fd87efd7f1484593a3edcab4b6))
+
 ## [4.2.0](https://github.com/vincentheimann/postquality-plugin/compare/v4.1.0...v4.2.0) (2026-12-22)
 
 
