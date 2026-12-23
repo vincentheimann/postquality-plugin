@@ -4,8 +4,9 @@
 # The tool is the Atlassian MCP server the private workspace wires under the name `postquality-jira`, not acli
 # (the starter names MCP as the alternative; it has no link-creation tool). The site's address and the account
 # are in the private workspace's Jira page (connectors/jira.md), never in this repository.
-# The house rules of the repo starter still hold: the `write` verb never pushes; since 2026-10-29 the session
-# commits the ticket files with its PR and the user merges; the active initiative is committed in
+# The house rules of the repo starter still hold: the `write` verb commits on the current feature branch, pushes
+# and opens a draft PR without asking (AGENTS.md Policy, owner 2026-10-29), never works on `main`, and the user
+# merges; the active initiative is committed in
 # _bmad/custom/config.toml, not in config.user.toml. Skills read [tickets] and [verbs] through a script, so
 # comments are never loaded.
 # Every ticketing config has the same fields; only the prose and the maps differ. `description` sits
@@ -25,16 +26,18 @@ site = ""     # the site's address is in the private workspace's Jira page (conn
 access = """
 Use only the Atlassian MCP server the workspace wires under the name `postquality-jira`, only the space
 `PQM`, and plain JQL only (always `project = PQM AND ...`). Call no other Atlassian server and touch no
-other space. Custom fields and work types are addressed by id where the site translates names. If a call
+other space. Custom fields are addressed by id, work types by their English name. If a call
 fails on auth, a work type, or a status, tell the user what is blocking, confirm the setup with them, and
 ask them to sign in again (`/connect jira`) when that is the cause.
+The site's address and the items' urls are never written into this repository: `site` stays empty on purpose,
+because each person's own connection knows the site.
 """
 
 fields = """
 Every Story and Task carries two numbers: the estimate is Jira's "Story point estimate" (`customfield_10016`)
 and Business Value is `customfield_10044`, both on the scale 1, 2, 3, 5, 8, 13. Every item carries exactly one
-label for the repository it touches: `plugin`, `website` or `workspace`, and a parent epic. No due date and no
-version. severity is Jira's priority: P0 = Highest, P1 = High, P2 = Medium, P3 = Low; set it at create and
+repository label (`plugin`, `website` or `workspace`), plus a `risk-*` label and `hitl` when set, and a parent
+epic. No due date and no version. severity is Jira's priority: P0 = Highest, P1 = High, P2 = Medium, P3 = Low; set it at create and
 change it the same way. risk is a label risk-low, risk-medium, or risk-high. Empty field: default priority,
 no risk label.
 """
@@ -71,21 +74,25 @@ Initiative: with [tickets.types].initiative empty, the default, it is never sent
 publishes, the initiative stays local, and epics sit loose in the space.
 The body sent is the whole local file, without the frontmatter lines tracker_id,
 remote, tracker_status, status, assignee.
-After a write, mirror tracker_id (the key), remote (the url), tracker_status, assignee, and after in the
-local file — never status, which is the build's; commit local files on the current branch when `output_folder`
-is in a git repo, never push.
+After a write, mirror only tracker_id (the key, e.g. PQM-12) and tracker_status into the local file, and
+assignee and after when set — never `remote` or any item url, and never status, which is the build's. Commit the
+local files on the current feature branch with a Conventional Commits message (`chore(tickets): ...`), push it
+and open a draft PR without asking (house rule, AGENTS.md Policy, owner 2026-10-29); the user merges. Never work
+on `main`.
 An `after` naming a sibling's id or `<epic id>.<entry id>` is that entry's item, published first when it is still local; `epic-<slug>` is the epic's item.
 """
 
 query = """
 One work item: `getJiraIssue` for the key (fields key, issuetype, summary, status, assignee, parent, labels,
-issuelinks, resolution, description). after is the "is blocked by" links; Rejected is dropped; the
+issuelinks, resolution, description). after is the "is blocked by" links plus the "Blocked by:" line of the description; Rejected is dropped; the
 description's covers holds the source requirement ids. Children: `searchJiraIssuesUsingJql` with
 `project = PQM AND parent = <key>`. Words: `project = PQM AND text ~ "<words>"`, narrowed by issuetype or
 status per the maps. The local file, when there is one: `tickets.py find <folder> <key>`.
 A child the tracker holds with no file in the tree gets an `[[entry]]` with the next unused `id` in its parent's `tickets.toml`, then its file.
-Mirror the item's status into the local file as tracker_status, the BMad word per [tickets.status], beside tracker_id and remote — never into status, which is the build's.
-Candidates to start (one that `tickets.py next` lists under `ready_to_refine` gets its criteria first): tracker_status backlog ([tickets.status].backlog on the tracker), every "is blocked by" link done, no blocked_at (every item of the space is assigned to the owner, so an assignee does not mean started). Offer all
+Mirror the item's status into the local file as tracker_status, the BMad word per [tickets.status], beside tracker_id (the key) — never the item's url, and never into status, which is the build's.
+NOT READY (REFINEMENT) mirrors as tracker_status backlog with `refined: false` and is not a start candidate.
+Blockers come from the "is blocked by" links and also from the "Blocked by:" line of the description (the tools cannot create links, so `write` records it there); a ticket with a blocker not done is not ready.
+Candidates to start (one that `tickets.py next` lists under `ready_to_refine` gets its criteria first): tracker_status backlog ([tickets.status].backlog on the tracker), every "is blocked by" link and every key on the "Blocked by:" line done, no blocked_at (every item of the space is assigned to the owner, so an assignee does not mean started). Offer all
 ready tickets; when one must be chosen, the one that unblocks the most work behind it.
 """
 

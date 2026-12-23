@@ -114,7 +114,7 @@ Access is driven entirely by five `postquality_*` capabilities, remappable on th
 - `docs/distribution.md` — every field the WordPress.org directory, the licensing provider, GitHub and the website ask for, with its value or its owner
 - `docs/policies/` — privacy, terms, refund and support texts published on postquality.com, plus the readme's External services block
 - `docs/user-paths.md` — new-user and existing-user journeys with their EBM Current/Unrealized Value; the Product Owner's guide to where effort goes next
-- `_bmad-output/` — the product initiative, its epics, the backlog tickets and build plans (BMad Method, git-backed); `_bmad/` — BMad runtime and team overrides
+- `_bmad-output/` — the product initiative, its epics, the closed tickets and build plans (BMad Method, git-backed; the open tickets are in Jira since 2026-12-23); `_bmad/` — BMad runtime and team overrides
 
 ## Development
 
