@@ -177,7 +177,9 @@ export function PillarMeters( { data } ) {
 }
 
 /**
- * A done Review row: the meta line, the pillar meters and the top edits.
+ * A done Review row, in reading order (North Star principle 4): what would
+ * make the post stronger, then the score as the author's guide. The order is
+ * the order of the markup.
  *
  * @param {Object} props
  * @param {Object} props.row Latest Review row, in the 'done' state.
@@ -191,20 +193,28 @@ export default function ReviewSummary( { row } ) {
 
 	return (
 		<>
+			<h3 className="pqm-detail-heading">
+				{ __( 'What would make this post stronger', 'postquality' ) }
+			</h3>
+			{ topEdits.length > 0 ? (
+				<ol className="pqm-top-edits">
+					{ topEdits.map( ( edit, index ) => (
+						<li key={ index }>{ String( edit ) }</li>
+					) ) }
+				</ol>
+			) : (
+				<p>
+					{ __(
+						'This review came back without suggested edits.',
+						'postquality'
+					) }
+				</p>
+			) }
+			<h3 className="pqm-detail-heading">
+				{ __( 'Score', 'postquality' ) }
+			</h3>
 			<ResultMeta row={ row } />
 			<PillarMeters data={ data } />
-			{ topEdits.length > 0 && (
-				<>
-					<h3 className="pqm-detail-heading">
-						{ __( 'Top edits', 'postquality' ) }
-					</h3>
-					<ol className="pqm-top-edits">
-						{ topEdits.map( ( edit, index ) => (
-							<li key={ index }>{ String( edit ) }</li>
-						) ) }
-					</ol>
-				</>
-			) }
 		</>
 	);
 }
