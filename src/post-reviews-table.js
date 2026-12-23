@@ -300,6 +300,7 @@ function PostRow( {
 	onSelect,
 	visible,
 	onAuthor,
+	showAuthor = true,
 } ) {
 	const detailId = `pqm-detail-${ item.post_id }`;
 
@@ -343,7 +344,7 @@ function PostRow( {
 						</>
 					) }
 				</strong>
-				{ item.author && (
+				{ showAuthor && item.author && (
 					<span className="pqm-cell-author pqm-muted">
 						{ item.author_id > 0 && onAuthor ? (
 							<Button
@@ -646,8 +647,10 @@ export default function PostReviewsTable() {
 
 	// PQM-47: the active author's name, from a listed row or the last click;
 	// '' after a reload to an empty list (the label then names no one).
+	// PQM-69: a viewer who sees their own posts only gets no author name, link or filter.
+	const showAuthor = ! viewer || viewer.can_see_others !== false;
 	const authorName =
-		query.author !== null
+		showAuthor && query.author !== null
 			? items.find( ( item ) => item.author_id === query.author )
 					?.author ||
 				( pickedAuthor?.id === query.author ? pickedAuthor.name : '' )
@@ -676,7 +679,7 @@ export default function PostReviewsTable() {
 				onBandChange={ setBand }
 				updated={ query.updated }
 				onUpdatedChange={ setUpdated }
-				authorId={ query.author }
+				authorId={ showAuthor ? query.author : null }
 				authorName={ authorName }
 				onAuthorClear={ () => setAuthor( null ) }
 			>
@@ -879,6 +882,7 @@ export default function PostReviewsTable() {
 											}
 											visible={ visible }
 											onAuthor={ pickAuthor }
+											showAuthor={ showAuthor }
 										/>
 										{ isOpen && (
 											<tr

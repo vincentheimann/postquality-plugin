@@ -593,7 +593,7 @@ $GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'postquality_run_free_agen
 $GLOBALS['tw']['user_meta'] = [42 => ['postquality_monthly_usage' => ['month' => '2026-10', 'count' => 6]]];
 $v = viewer_block();
 check('viewer keys are {can_trigger,quota,gated_commands,hidden_commands,held_commands (bug 177)} + connected, can_manage_settings appended (ticket 32)',
-    array_keys($v) === ['can_trigger', 'quota', 'gated_commands', 'hidden_commands', 'held_commands', 'connected', 'can_manage_settings']);
+    array_keys($v) === ['can_trigger', 'quota', 'gated_commands', 'hidden_commands', 'held_commands', 'connected', 'can_manage_settings', 'can_see_others']);
 check('can_trigger true', $v['can_trigger'] === true);
 check('quota: limit 20, used 6, remaining 14',
     is_array($v['quota'])

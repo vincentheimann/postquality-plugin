@@ -211,9 +211,11 @@ world();
 $d = posts_with(['author' => 7, 'mine' => 'true', 'reviewed' => '1', 'per_page' => 100]);
 check('the answer is the viewer\'s reviewed posts (1, 2), no row and no next step of user 7', sorted_ids($d) === [1, 2]
     && !in_array(7, array_column($d['items'], 'author_id'), true) && strpos(json_encode($d), 'Another of seven') === false);
-check('without mine, author=7 still narrows to user 7 (PQM-47 unchanged) and carries no next_step', (function () {
+check('without mine, an Editor\'s author=7 still narrows to user 7 (PQM-47 unchanged) and carries no next_step', (function () {
+    $GLOBALS['tw']['caps'][] = 'edit_others_posts'; // PQM-69: only a viewer of every author's posts may name an author
     world();
     $d = posts_with(['author' => 7, 'per_page' => 100]);
+    array_pop($GLOBALS['tw']['caps']);
     return sorted_ids($d) === [5, 6] && !array_key_exists('next_step', $d['items'][0]);
 })());
 
@@ -240,12 +242,15 @@ $GLOBALS['tw']['user_id'] = 42;
 $GLOBALS['tw']['caps'] = ['postquality_view_reviews', 'postquality_run_free_agents', 'read'];
 
 echo "mine=0 and absent: the list is as before\n";
+$GLOBALS['tw']['caps'][] = 'edit_others_posts'; // PQM-69: the whole blog is an Editor's list; an Author's is their own (own-posts-harness.php)
 foreach ([[], ['mine' => '0'], ['mine' => 'false']] as $p) {
     world();
     $d = posts_with($p + ['per_page' => 100]);
     check('mine ' . json_encode($p) . ': every post, no next_step key, no author filter in the SQL',
         count($d['items']) === 6 && !array_key_exists('next_step', $d['items'][0]) && strpos(implode(' ', $wpdb->sql_log), 'post_author =') === false);
 }
+
+array_pop($GLOBALS['tw']['caps']);
 
 echo "reviewed=1: only posts whose latest review succeeded\n";
 world();
