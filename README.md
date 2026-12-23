@@ -72,6 +72,8 @@ The admin app (the Dashboard, Post Reviews and the n8n Workflow page's setup gui
 
 The routes n8n and integrations use. The admin app's own routes (`/posts`, `/dashboard`, `/workflow`, `/ping/{id}`, `/n8n/*`) are in `postquality/includes/class-pqm-rest-api.php`.
 
+To drive the workflow from a chat tool or another automation, read the [webhook contract](n8n/webhook-contract.md): payload fields, commands, callback and token.
+
 | Route | Method | Auth | Purpose |
 |---|---|---|---|
 | `/post-score` | GET | `postquality_view_reviews` + `read_post` on the post (and `edit_post` when it has a password) | Post content, metadata, and SEO data for the workflow |
