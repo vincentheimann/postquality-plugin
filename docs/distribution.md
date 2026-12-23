@@ -117,17 +117,7 @@ One source, two builds, the same version number in both: the Pro build is the CI
 
 ## GitHub repository (story 48)
 
-| Field | Value (read 2026-10-09) | Source / owner |
-|---|---|---|
-| Repository | github.com/vincentheimann/postquality-plugin (`post-quality-manager` until chore 156), public since 2026-11-11 (entry 4.8) | epic-delivery-pipeline |
-| Description | the tagline in docs/brand.md (set 2026-10-09) | story 48 |
-| Topics | `wordpress-plugin`, `content-quality`, `n8n`, `ai` (set 2026-10-09; topics may name integrations, the product name may not) | story 48 |
-| Website | https://postquality.com (set 2026-10-09) | story 48 |
-| Community files | `SECURITY.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/` (bug, feature, config), `.github/PULL_REQUEST_TEMPLATE.md` | story 48 |
-| Default branch | main, under two rulesets applied by the owner on 2026-11-11 (read back through the API): "main: no force push" (deletion and force pushes blocked, no bypass, so admins cannot force push either) and "main: CI checks" (the four checks from GitHub Actions, not strict; bypass: the repository admin role, always, for release PRs); no classic branch protection, which exempts admins by default (GitHub's docs) | story 48, applied at entry 4.8 |
-| Discussions | off, and they stay off (owner, 2026-11-11) | story 48; owner decision at entry 4.8 |
-| Private vulnerability reporting | on since 2026-11-11, with secret scanning and push protection (owner; read back through the API) | story 48, applied at entry 4.8; the address is hello@postquality.com (story 46) |
-| Release conventions | release-please on Conventional Commits, rebase merges, `postquality-<version>.zip` per release (`post-quality-manager-<version>.zip` up to 4.0.8); public since 4.0.0 (entry 4.8), the zip is the Free build (pre-releases before it) | memory/delivery-pipeline.md |
+The repository's settings table moved to [`github.md`](github.md) § 4.1 on 2026-12-23, with its dates and sources. That page also describes the workflows and the owner's release steps.
 
 ## Website: postquality.com (story 45; story 57 improves it)
 
