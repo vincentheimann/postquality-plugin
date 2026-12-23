@@ -145,12 +145,14 @@ describe( 'Model change announcements (PQM-81)', () => {
 		const field = document.getElementById( 'pqm_custom_model' );
 		[ 'c', 'cl', 'cla' ].forEach( ( value ) => {
 			field.value = value;
-			field.dispatchEvent( new window.Event( 'input', { bubbles: true } ) );
+			field.dispatchEvent(
+				new window.Event( 'input', { bubbles: true } )
+			);
 		} );
 		expect( window.wp.a11y.speak ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	test( 'one agent\'s own model select announces its own flip', () => {
+	test( "one agent's own model select announces its own flip", () => {
 		renderAi( 'full' );
 		boot();
 		const own = document.querySelector( '.pqm-agent-model' );

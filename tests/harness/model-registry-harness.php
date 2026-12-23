@@ -224,7 +224,8 @@ $out = PostQuality_Admin::sanitize_settings(['default_model' => 'claude-sonnet-4
 check('a Settings save keeps claude-sonnet-4-6', $out['default_model'] === 'claude-sonnet-4-6');
 $ok = true;
 foreach (array_merge($CURRENT, $EARLIER, ['custom']) as $model) {
-    $ok = $ok && PostQuality_Admin::sanitize_settings(['default_model' => $model, 'custom_model' => ''])['default_model'] === $model;
+    // PQM-78: Custom needs an ID (an empty one keeps the previous model and says so), so the field is filled for it.
+    $ok = $ok && PostQuality_Admin::sanitize_settings(['default_model' => $model, 'custom_model' => 'claude-x-1'])['default_model'] === $model;
 }
 check('the sanitizer accepts every listed model and custom', $ok);
 check('an unknown model posted falls back to the default (Sonnet 5.5)',
