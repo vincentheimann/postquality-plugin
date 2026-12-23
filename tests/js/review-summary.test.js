@@ -186,4 +186,30 @@ describe( 'ReviewSummary movement', () => {
 		expect( el.textContent ).toContain( 'the score moved from 64 to 71.' );
 		expect( el.textContent ).not.toContain( '(was' );
 	} );
+
+	test( 'a pillar on one side only: "(was N)" follows the earlier review, never the latest alone', () => {
+		const wasOf = ( el ) =>
+			[ ...el.querySelectorAll( '.pqm-pillar-was' ) ].map(
+				( n ) => n.textContent
+			);
+		// Earlier review had Structure only; the latest has all four.
+		let el = show( [
+			review( 2, 71 ),
+			review( 1, 64, { result_data: { structure: { score: 50 } } } ),
+		] );
+		expect( wasOf( el ) ).toEqual( [ '(was 50)', '', '', '' ] );
+		// The latest lacks Structure; the earlier had it: its number still shows.
+		const latest = review( 2, 71 );
+		delete latest.result_data.structure;
+		el = show( [ latest, review( 1, 64 ) ] );
+		expect( wasOf( el ) ).toEqual( [
+			'(was 54)',
+			'(was 55)',
+			'(was 56)',
+			'(was 57)',
+		] );
+		expect( el.querySelector( '.pqm-pillar-score' ).textContent ).toBe(
+			'—'
+		);
+	} );
 } );
