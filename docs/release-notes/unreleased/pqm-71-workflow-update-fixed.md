@@ -1,0 +1,5 @@
+## Fixed
+
+**The AI no longer gives your posts a house tone, and your Editorial Standards are sent as advice.** When Editorial Standards was empty, Review, Rewrite and SEO used to ask for a "professional yet accessible" voice of their own. They now keep each post's own voice and speak about the post, not its writer. When you fill in Editorial Standards, the text is sent as your blog's advice on voice and style, followed where it fits the author's voice, and it now reaches Takeaways and SEO too. It is kept apart from the post's text, so nothing written in a post can pass for your advice. The hints under Editorial Standards, in Settings and in the setup guide, say so. This needs the workflow update above.
+
+**A call the workflow cannot run now gets an error reply.** A call from a chat tool or a script with no command, with a command PostQuality does not know, or with no post ID used to be answered "ok" and then do nothing. Your n8n workflow now answers it at once with an error and one sentence saying what is missing, and runs nothing. A call it accepts is answered at once, as before, and the work goes on after the reply. This needs the workflow update above.
