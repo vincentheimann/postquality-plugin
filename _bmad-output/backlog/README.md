@@ -89,5 +89,6 @@ These have no old number.
 | `PQM-54` | An expert edits the scoring criteria of the generated n8n workflow | `PQM-2` |
 | `PQM-12` | Every price on the site shows its currency | `PQM-3` |
 | `PQM-55` | A release no longer needs a hand edit of version numbers on the site | `PQM-3` |
+| `PQM-60` | The website's content is reviewed against the North Star and says what the product is for | `PQM-3` |
 
 One more new story, "A writer runs a review on a post that is still a draft", has no Jira key of its own in the migration record; ticket 191 (`PQM-46`) covers the same ground.
