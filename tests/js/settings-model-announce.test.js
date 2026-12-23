@@ -161,6 +161,19 @@ describe( 'Model change announcements (PQM-81)', () => {
 		expect( window.wp.a11y.speak ).toHaveBeenCalledTimes( 1 );
 	} );
 
+	test( 'boxes in the locked fieldset (no Pro license): a global model change announces nothing', () => {
+		renderAi( 'full', 2 );
+		const fieldset = document.createElement( 'fieldset' );
+		fieldset.disabled = true;
+		document
+			.querySelectorAll( '.pqm-agent-box' )
+			.forEach( ( b ) => fieldset.appendChild( b ) );
+		document.body.appendChild( fieldset );
+		boot();
+		choose( 'none' );
+		expect( window.wp.a11y.speak ).not.toHaveBeenCalled();
+	} );
+
 	test( 'without wp.a11y the page still works', () => {
 		delete window.wp;
 		renderAi( 'full' );
