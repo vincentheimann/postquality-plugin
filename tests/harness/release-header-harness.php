@@ -514,7 +514,7 @@ check("the build job's head, whole: needs release-please, today's if, contents: 
 ]);
 $build_steps = $job_steps($build_job);
 check("the build job's checkout takes the tag and persists no credentials", ($build_steps[0] ?? []) === [
-    '      - uses: actions/checkout@v7',
+    '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
     '        with:',
     '          ref: ${{ needs.release-please.outputs.tag_name }}',
     '          persist-credentials: false',
