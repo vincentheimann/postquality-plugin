@@ -69,6 +69,12 @@ class PostQuality_Cron {
      * re-makes the event with a first run at once, so calling it on every
      * save started a paid batch each time.
      *
+     * An unchanged save still mends a schedule that does not match the
+     * setting, as every save did before: switched on with no event (after a
+     * deactivation, or a move from the Free build) schedules it, and
+     * switched off with an event left behind clears it, since the event's
+     * callback does not read the switch and would keep sending paid batches.
+     *
      * @param mixed $old_settings The stored settings before the save.
      * @param mixed $new_settings The stored settings after it.
      */
@@ -81,7 +87,8 @@ class PostQuality_Cron {
             ];
         };
 
-        if ( $timing( $old_settings ) === $timing( $new_settings ) ) {
+        $new = $timing( $new_settings );
+        if ( $timing( $old_settings ) === $new && $new[0] === ( false !== wp_next_scheduled( self::HOOK ) ) ) {
             return;
         }
 

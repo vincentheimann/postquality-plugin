@@ -247,9 +247,22 @@ reset_world($on_daily, false);
 $GLOBALS['tw']['events'] = [];
 PostQuality_Cron::schedule_if_changed(null, $on_daily);
 check('no earlier settings (first save) with cron on: scheduled', wp_next_scheduled('postquality_cron_review_posts') !== false);
+/* An unchanged save mends a schedule that does not match the switch, as every save did before PQM-76. */
 $fixture($off);
-PostQuality_Cron::schedule_if_changed($on_daily, $on_daily);
-check('unchanged save while off, with a stray event: left alone (no re-time)', $untouched());
+PostQuality_Cron::schedule_if_changed($off, $off);
+check('unchanged save while off, with an event left behind: cleared (its callback does not read the switch)',
+    $GLOBALS['tw']['events'] === [] && in_array('postquality_cron_send_next', $GLOBALS['tw']['unscheduled'], true));
+reset_world($on_daily, false);
+$GLOBALS['tw']['events'] = [];
+$GLOBALS['tw']['unscheduled'] = [];
+PostQuality_Cron::schedule_if_changed($on_daily, ['n8n_webhook_url' => 'https://b.example/w'] + $on_daily);
+check('unchanged schedule while on, with no event (after a deactivation): scheduled again',
+    wp_next_scheduled('postquality_cron_review_posts') !== false);
+reset_world($off, false);
+$GLOBALS['tw']['events'] = [];
+$GLOBALS['tw']['unscheduled'] = [];
+PostQuality_Cron::schedule_if_changed($off, ['n8n_webhook_url' => 'https://b.example/w'] + $off);
+check('unchanged save while off, with no event: nothing scheduled', $GLOBALS['tw']['events'] === []);
 
 /* The Settings save hook and the setup dialog's REST save go through it; the deactivation, Danger Zone reset and uninstall paths keep their own calls. */
 $admin_src = file_get_contents($base . '/admin/class-pqm-admin.php');
