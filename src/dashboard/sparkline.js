@@ -4,8 +4,11 @@
  * series in WP blue, recessive grid, endpoint dot + direct label, no
  * legend; hover shows a crosshair + tooltip from React state (mockup).
  * Null points (no analyzed post yet) are skipped; with fewer than two
- * points a sentence replaces the chart.
+ * points a sentence replaces the chart. The chart is one tab stop: arrows,
+ * Home and End step through the weeks, Escape clears. A visually hidden
+ * list gives a screen reader every week once; the tooltip stays aria-hidden.
  */
+import { VisuallyHidden } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -19,6 +22,13 @@ const PAD = { top: 12, right: 40, bottom: 12, left: 10 };
  */
 export default function Sparkline( { trend } ) {
 	const [ hover, setHover ] = useState( null ); // index into `points`
+	const weekText = ( p ) =>
+		sprintf(
+			/* translators: 1: week end date; 2: average score */
+			__( 'Week ending %1$s — average %2$d', 'postquality' ),
+			p.label,
+			p.value
+		);
 	const slots = trend.length;
 	const step = slots > 1 ? ( W - PAD.left - PAD.right ) / ( slots - 1 ) : 0;
 	const points = trend
@@ -64,6 +74,24 @@ export default function Sparkline( { trend } ) {
 		setHover( best );
 	};
 
+	const onKeyDown = ( event ) => {
+		const lastIndex = points.length - 1;
+		const current = hover === null ? lastIndex : hover;
+		// The axis is not mirrored in RTL: Left is always the older week.
+		const next = {
+			ArrowLeft: Math.max( 0, current - 1 ),
+			ArrowRight: Math.min( lastIndex, current + 1 ),
+			Home: 0,
+			End: lastIndex,
+		}[ event.key ];
+		if ( event.key === 'Escape' ) {
+			setHover( null );
+		} else if ( next !== undefined ) {
+			event.preventDefault();
+			setHover( next );
+		}
+	};
+
 	return (
 		<div className="pqm-spark">
 			<svg
@@ -80,6 +108,12 @@ export default function Sparkline( { trend } ) {
 					first.value,
 					last.value
 				) }
+				tabIndex={ 0 }
+				onFocus={ () =>
+					setHover( ( h ) => ( h === null ? points.length - 1 : h ) )
+				}
+				onBlur={ () => setHover( null ) }
+				onKeyDown={ onKeyDown }
 				onMouseMove={ onMove }
 				onMouseLeave={ () => setHover( null ) }
 			>
@@ -146,14 +180,14 @@ export default function Sparkline( { trend } ) {
 						transform: 'translate(-50%, -130%)',
 					} }
 				>
-					{ sprintf(
-						/* translators: 1: week end date; 2: average score */
-						__( 'Week ending %1$s — average %2$d', 'postquality' ),
-						active.label,
-						active.value
-					) }
+					{ weekText( active ) }
 				</div>
 			) }
+			<VisuallyHidden as="ul">
+				{ points.map( ( p ) => (
+					<li key={ p.label }>{ weekText( p ) }</li>
+				) ) }
+			</VisuallyHidden>
 		</div>
 	);
 }
