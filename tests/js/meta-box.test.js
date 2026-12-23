@@ -4,8 +4,10 @@
  * saves first and starts the run only when the save went through and
  * nothing is left unsaved; a post published without a reload offers
  * Review. Classic Editor: unsaved changes start no run and ask for a save.
- * A post that is not published or pending offers no action and still shows
- * its past review. The other rows: the result, a run in progress on load
+ * A draft (PQM-46) offers Review but no link to Post Reviews; a new post is
+ * saved as a draft first (block editor) or asked to be saved (Classic
+ * Editor); a status that cannot run offers no action and still shows its
+ * past review. The other rows: the result, a run in progress on load
  * (it lands, or the server returns it failed after 15 minutes), a failed run, a post never reviewed, a
  * refused start, not connected, the quota, a viewer who may not run Review.
  * The WordPress-provided externals (api-fetch, components, data, url) are
@@ -331,21 +333,134 @@ test( 'Classic Editor, nothing unsaved: the run starts', async () => {
 	expect( document.querySelector( '.mock-notice-warning' ) ).toBeNull();
 } );
 
-test( 'not reviewable (a draft): the sentence, no action, no link, the past review still shown', async () => {
+test( 'a saved draft (block editor): Review is offered, the past review shown, no link to Post Reviews (PQM-46)', async () => {
 	mockEditor.status = 'draft';
 	await mount( { status: 'draft' }, [ DONE ] );
 
-	expect( text() ).toContain( 'Reviews run on published and pending posts.' );
+	expect( action().textContent ).toBe( 'Re-run Review' );
+	expect( text() ).not.toContain( 'Reviews run on' );
+	expect( text() ).toContain( 'Shorten the intro.' );
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
+} );
+
+test( 'a saved draft never reviewed: "Not reviewed yet." and Run Review, then the run starts and the result lands in the box', async () => {
+	const now = Date.parse( '2026-12-23T10:00:00Z' );
+	jest.useFakeTimers();
+	jest.setSystemTime( now );
+	mockEditor.status = 'draft';
+	const landed = { ...DONE, reviewed_at: gmt( now + 60 * 1000 ) };
+	await mount( { status: 'draft' }, [], {
+		// Nothing stored until the run starts, then its row, then the result.
+		[ `GET ${ REVIEWS }` ]: () => {
+			if ( ! triggered() ) {
+				return [];
+			}
+			return Date.now() < now + 60 * 1000
+				? [ processing( gmt( now ) ) ]
+				: [ landed ];
+		},
+	} );
+	expect( text() ).toContain( 'Not reviewed yet.' );
+	expect( action().textContent ).toBe( 'Run Review' );
+
+	await clickAction();
+	expect( triggered() ).toBe( 1 );
+	expect( status() ).toContain( 'Review is running in n8n' );
+
+	await wait( 61 * 1000 + POLL_INTERVAL );
+	await flush();
+	expect( text() ).toContain( 'Shorten the intro.' );
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
+} );
+
+test( 'a saved draft with unsaved changes: Save and review saves, then the run starts', async () => {
+	mockEditor.status = 'draft';
+	mockEditor.dirty = true;
+	mockEditor.savePost = jest.fn( () => {
+		mockEditor.dirty = false;
+		return Promise.resolve();
+	} );
+	await mount( { status: 'draft' } );
+	expect( action().textContent ).toBe( 'Save and review' );
+
+	await clickAction();
+
+	expect( mockEditor.savePost ).toHaveBeenCalledTimes( 1 );
+	expect( triggered() ).toBe( 1 );
+} );
+
+test( 'Classic Editor, a saved draft: Run Review, and no link', async () => {
+	window.wp = { autosave: { server: { postChanged: () => false } } };
+	await mount( { status: 'draft', isBlockEditor: false } );
+
+	expect( action().textContent ).toBe( 'Run Review' );
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
+	await clickAction();
+	expect( triggered() ).toBe( 1 );
+} );
+
+test( 'block editor, a new post never saved (auto-draft): Save and review saves it as a draft, then the run starts', async () => {
+	mockEditor.status = 'auto-draft';
+	mockEditor.savePost = jest.fn( () => {
+		mockEditor.status = 'draft'; // core saves a new post as a draft
+		return Promise.resolve();
+	} );
+	await mount( { status: 'auto-draft' } );
+	expect( action().textContent ).toBe( 'Save and review' );
+
+	await clickAction();
+
+	expect( mockEditor.savePost ).toHaveBeenCalledTimes( 1 );
+	expect( triggered() ).toBe( 1 );
+} );
+
+test( 'block editor, a new post whose save leaves it an auto-draft: no run', async () => {
+	mockEditor.status = 'auto-draft';
+	await mount( { status: 'auto-draft' } ); // savePost leaves the status as it was
+
+	await clickAction();
+
+	expect( mockEditor.savePost ).toHaveBeenCalledTimes( 1 );
+	expect( triggered() ).toBe( 0 );
+} );
+
+test( 'Classic Editor, a new post (auto-draft): the box says to save the draft first, no action, no link', async () => {
+	window.wp = { autosave: { server: { postChanged: () => false } } };
+	await mount( { status: 'auto-draft', isBlockEditor: false } );
+
+	expect( text() ).toContain( 'Save the draft first, then run the review.' );
+	expect( action() ).toBeUndefined();
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
+} );
+
+test( 'a status that cannot run (private): the sentence names drafts, published and pending posts; no action, no link, the past review still shown', async () => {
+	mockEditor.status = 'private';
+	await mount( { status: 'private' }, [ DONE ] );
+
+	expect( text() ).toContain(
+		'Reviews run on drafts, and on published and pending posts.'
+	);
 	expect( action() ).toBeUndefined();
 	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
 	expect( text() ).toContain( 'Shorten the intro.' );
 	expect( text() ).not.toContain( 'Not reviewed yet.' );
 } );
 
+test( 'block editor, a draft the editor saved as pending without a reload: the box links to Post Reviews', async () => {
+	mockEditor.status = 'draft';
+	await mount( { status: 'draft' } );
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
+
+	mockEditor.status = 'pending';
+	await render( { status: 'draft' } );
+
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).not.toBeNull();
+} );
+
 test( 'block editor, a draft published without a reload: the box offers Review and links to Post Reviews', async () => {
 	mockEditor.status = 'draft';
 	await mount( { status: 'draft' } );
-	expect( action() ).toBeUndefined();
+	expect( document.querySelector( `a[href="${ LINK }"]` ) ).toBeNull();
 
 	mockEditor.status = 'publish'; // the editor saved the post as published
 	await render( { status: 'draft' } );
