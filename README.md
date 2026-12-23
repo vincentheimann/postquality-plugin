@@ -34,7 +34,7 @@ The free version runs Review and Key Takeaways when you ask; Rewrite, Sources, S
 - **Blog profiles and Editorial Standards** — choose a Blog Profile (Marketing, Technical/IT, Lifestyle, Food & Recipes, Travel, Health & Wellness) for the Website Context and a tone preset (Professional, Casual, Direct) for the Editorial Standards every post follows (Review, and Rewrite on Pro); Settings → AI shows the exact text each agent sends to Claude, and Custom opens a text field for your own
 - **On-demand commands** — run Review or Key Takeaways on a post from WP Admin, and *(Pro)* Rewrite, Sources, SEO or Audit
 - **Insert into Post** — put the suggested Takeaways, or *(Pro)* Sources, into the post with one confirmed click, as a plain list or *(Pro)* in a pattern you design in Appearance → Patterns; the previous version stays in Revisions
-- **Scheduled reviews** *(Pro)* — run Review, SEO or Audit daily or weekly on a batch of posts, picking those whose last result scores below a threshold and that changed since, or is older than a set number of days
+- **Scheduled reviews** *(Pro)* — run Review, SEO or Audit daily or weekly on a batch of posts, picking those it never ran on, those whose last result scores below a threshold and that were updated since, and those whose last result is older than a set number of days
 - **Agent settings** *(Pro)* — per-agent model, reasoning effort, temperature (where the model supports it), and custom instructions; changes apply on the next command with no workflow re-import
 - **Roles tab** *(Pro)* — choose what each role may do, custom roles included ([Admin pages & capabilities](#admin-pages--capabilities))
 

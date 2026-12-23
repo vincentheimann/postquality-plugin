@@ -219,7 +219,7 @@ function Schedule( { state, saving, onSave } ) {
 	const knobs = sprintf(
 		/* translators: 1: agent label, e.g. "Review"; 2: "every day" or "every week"; 3: posts per run; 4: score 0–100; 5: days */
 		__(
-			'%1$s runs %2$s on up to %3$d posts: first those it has not run on yet, then those whose latest result scores below %4$d or is older than %5$d days.',
+			'%1$s runs %2$s on up to %3$d posts: first those it has not run on yet, then those whose latest result scores below %4$d and that were updated since, and those whose latest result is older than %5$d days.',
 			'postquality'
 		),
 		commandLabel( state.cron_command ),
