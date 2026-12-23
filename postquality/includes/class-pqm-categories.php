@@ -121,6 +121,9 @@ class PostQuality_Categories {
     }
 
     public static function render_add_field(): void {
+        if ( ! PostQuality_Features::is_pro() ) {
+            return; // The field is Pro's, as the pass: a site without a valid license neither sees nor saves it.
+        }
         wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
         ?>
         <div class="form-field term-postquality-names-wrap">
@@ -133,6 +136,9 @@ class PostQuality_Categories {
 
     /** @param object $term The category being edited. */
     public static function render_edit_field( $term ): void {
+        if ( ! PostQuality_Features::is_pro() ) {
+            return;
+        }
         $value = (string) get_term_meta( (int) $term->term_id, self::META_KEY, true );
         wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
         ?>
@@ -166,7 +172,7 @@ class PostQuality_Categories {
         if ( '' === $nonce || ! wp_verify_nonce( $nonce, self::NONCE_ACTION ) || ! isset( $_POST['postquality_names'] ) ) {
             return;
         }
-        if ( ! current_user_can( 'manage_categories' ) ) {
+        if ( ! current_user_can( 'manage_categories' ) || ! PostQuality_Features::is_pro() ) {
             return;
         }
 
@@ -177,13 +183,6 @@ class PostQuality_Categories {
         } else {
             delete_term_meta( (int) $term_id, self::META_KEY );
         }
-    }
-
-    /**
-     * Uninstall: the names of every category go (the rows go with the table).
-     */
-    public static function delete_all_names(): void {
-        delete_metadata( 'term', 0, self::META_KEY, '', true );
     }
 
     /**

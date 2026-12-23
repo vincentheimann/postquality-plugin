@@ -128,11 +128,9 @@ class PostQuality_Activator {
         foreach ( self::LEGACY_NAMES['user_meta_deleted'] as $old ) {
             delete_metadata( 'user', 0, $old, '', true );
         }
-        if ( postquality_fs()->is__premium_only() ) {
-            if ( class_exists( 'PostQuality_Categories' ) ) {
-                PostQuality_Categories::delete_all_names(); // PQM-40: the names given to categories (term meta, every term).
-            }
-        }
+        // The names given to categories for the Categories pass (term meta, every term): written by the Pro build only,
+        // deleted by both, so a site that moved back to the Free build and deletes it keeps none.
+        delete_metadata( 'term', 0, 'postquality_names', '', true );
         // The scheduled-reviews nudge dismissed per user (bug 144, PostQuality_REST_API::CRON_NUDGE_META): it has
         // no legacy name; the site-wide option it replaced still goes with the options above.
         delete_metadata( 'user', 0, 'postquality_cron_nudge_dismissed', '', true );
