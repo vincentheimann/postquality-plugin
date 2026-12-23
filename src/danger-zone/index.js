@@ -46,6 +46,17 @@ function List( { items } ) {
 	);
 }
 
+/**
+ * A text or list that depends on the site: a function of the state, else itself.
+ *
+ * @param {*}      value A value, or a function of the state.
+ * @param {Object} state The summary the server gave.
+ * @return {*} The value.
+ */
+function resolve( value, state ) {
+	return typeof value === 'function' ? value( state ) : value;
+}
+
 function ActionModal( { action, state, onClose } ) {
 	const [ typed, setTyped ] = useState( '' );
 	const [ removeN8n, setRemoveN8n ] = useState( false );
@@ -119,7 +130,7 @@ function ActionModal( { action, state, onClose } ) {
 					<p>
 						<strong>{ __( 'This stays:', 'postquality' ) }</strong>
 					</p>
-					<List items={ action.stays } />
+					<List items={ resolve( action.stays, state ) } />
 					{ action.irreversible && (
 						<p className="pqm-danger-irreversible">
 							{ __(
@@ -265,10 +276,16 @@ const ACTIONS = [
 		n8n: true,
 		irreversible: true,
 		title: __( 'Delete all plugin data', 'postquality' ),
-		description: __(
-			'Removes everything the plugin stores, as deleting it would, then sets it up again, as after a fresh activation.',
-			'postquality'
-		),
+		description: ( state ) =>
+			state.multisite
+				? __(
+						'Removes what the plugin stores for this site, then sets it up again, as after a fresh activation. The sites of the network share users, so what the plugin keeps per user stays.',
+						'postquality'
+					)
+				: __(
+						'Removes everything the plugin stores, as deleting it would, then sets it up again, as after a fresh activation.',
+						'postquality'
+					),
 		button: __( 'Delete all plugin data…', 'postquality' ),
 		confirm: __( 'Delete all plugin data', 'postquality' ),
 		removes: ( state ) => [
@@ -286,30 +303,36 @@ const ACTIONS = [
 				'All settings, the n8n address and API key, the setup the plugin made and the setup guide',
 				'postquality'
 			),
-			sprintf(
-				/* translators: %d: number of users */
-				_n(
-					'The monthly counter of %d user',
-					'The monthly counters of %d users',
-					state.quota_users,
-					'postquality'
-				),
-				state.quota_users
-			),
+			...( state.multisite
+				? []
+				: [
+						sprintf(
+							/* translators: %d: number of users */
+							_n(
+								'The monthly counter of %d user',
+								'The monthly counters of %d users',
+								state.quota_users,
+								'postquality'
+							),
+							state.quota_users
+						),
+					] ),
 			__(
 				'The role choices on Settings → Roles: they return to the defaults',
 				'postquality'
 			),
-			__(
-				'The review schedule, and the dismissed notices',
-				'postquality'
-			),
+			state.multisite
+				? __( 'The review schedule', 'postquality' )
+				: __(
+						'The review schedule, and the dismissed notices',
+						'postquality'
+					),
 			__(
 				'The webhook token changes: the workflow in n8n stops being accepted until you set n8n up again',
 				'postquality'
 			),
 		],
-		stays: [
+		stays: ( state ) => [
 			__(
 				'Your posts and their content, including inserted Takeaways and Sources blocks',
 				'postquality'
@@ -319,6 +342,14 @@ const ACTIONS = [
 				'Anything in n8n, unless you tick the box below',
 				'postquality'
 			),
+			...( state.multisite
+				? [
+						__(
+							'On this network: the monthly counters and dismissed notices of users, which every site of the network shares, and the data of the other sites',
+							'postquality'
+						),
+					]
+				: [] ),
 		],
 	},
 ];
@@ -334,7 +365,7 @@ export default function DangerZone( { state } ) {
 					key={ action.key }
 				>
 					<h3>{ action.title }</h3>
-					<p>{ action.description }</p>
+					<p>{ resolve( action.description, state ) }</p>
 					<Button
 						variant="secondary"
 						isDestructive

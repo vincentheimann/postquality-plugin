@@ -110,6 +110,8 @@ if (!function_exists('sanitize_key')) { function sanitize_key($s) { return preg_
 if (!function_exists('absint')) { function absint($n) { return abs((int) $n); } }
 /* PQM-67: PostQuality_Cron::clear_scheduled_events() drops a batch still being sent; no queue here (start-spacing-harness.php keeps one). */
 if (!function_exists('wp_unschedule_hook')) { function wp_unschedule_hook($hook, $wp_error = false) { return 0; } }
+/* PQM-96: the Danger Zone's summary asks whether the site is a network; a harness that tests one declares its own. */
+if (!function_exists('is_multisite')) { function is_multisite() { return false; } }
 if (!function_exists('wp_parse_url')) { function wp_parse_url($u, $c = -1) { return parse_url($u, $c); } }
 if (!function_exists('wp_parse_args')) { function wp_parse_args($args, $defaults = []) { return array_merge($defaults, (array) $args); } }
 if (!function_exists('maybe_serialize')) { function maybe_serialize($d) { return is_array($d) || is_object($d) ? serialize($d) : $d; } }

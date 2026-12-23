@@ -13,9 +13,11 @@
  *  - Reset settings: `postquality_settings` rewritten with the defaults (the
  *    webhook token and the n8n Webhook URL kept), the setup guide's progress
  *    option deleted, the review schedule set again from the defaults (Pro).
- *  - Delete all plugin data: PostQuality_Activator::uninstall() unchanged (the
- *    one removal list; this class never copies it), the pending batch event
- *    uninstall() does not know, then PostQuality_Activator::activate().
+ *  - Delete all plugin data: PostQuality_Activator::uninstall_site() (the one
+ *    removal list of uninstall(), pending batch event included; this class
+ *    never copies it), then PostQuality_Activator::activate(). On a multisite
+ *    network it removes this site's part only (PQM-96): the per-user meta
+ *    shared by the network (counters, dismissed notices) stays.
  * Freemius's own options (`fs_*`) and the license are never touched.
  */
 
@@ -106,7 +108,7 @@ class PostQuality_Danger_Zone {
      * Counts the Modals show, and whether the n8n checkbox is offered: only
      * with a setup map made on the connected instance and a key that passes.
      *
-     * @return array{host: string, reviews: int, quota_users: int, n8n: array{offer: bool, host: string}}
+     * @return array{host: string, reviews: int, quota_users: int, multisite: bool, n8n: array{offer: bool, host: string}}
      */
     public static function summary(): array {
         $state = PostQuality_N8n::public_state();
@@ -117,6 +119,7 @@ class PostQuality_Danger_Zone {
             'host'        => self::host(),
             'reviews'     => PostQuality_DB::count_all(),
             'quota_users' => self::quota_users(),
+            'multisite'   => is_multisite(), // PQM-96: on a network the per-user counters belong to every site: "Delete all plugin data" leaves them
             'n8n'         => [ 'offer' => $offer, 'host' => $offer ? (string) ( '' !== $setup['host'] ? $setup['host'] : PostQuality_N8n::host( (string) $state['base_url'] ) ) : '' ],
         ];
     }
@@ -195,7 +198,7 @@ class PostQuality_Danger_Zone {
 
     /**
      * In this order: n8n (only when asked; a refusal stops everything before
-     * any local deletion), uninstall() (the one
+     * any local deletion), uninstall_site() (the one
      * removal list, pending batch event included), activate() (empty table, default role grants,
      * a new webhook token), then the current user's capabilities reloaded as
      * maybe_upgrade() does (bug 94), so the Administrator is not locked out.
@@ -206,7 +209,7 @@ class PostQuality_Danger_Zone {
      */
     public static function delete_all_data( bool $remove_from_n8n ): array|WP_Error {
         $reviews = PostQuality_DB::count_all();
-        $quota   = self::quota_users();
+        $quota   = is_multisite() ? 0 : self::quota_users(); // On a network the counters stay (uninstall_site()): none is cleared.
         $left    = '';
         if ( $remove_from_n8n ) {
             $removed = PostQuality_N8n::start_over( true );
@@ -218,7 +221,7 @@ class PostQuality_Danger_Zone {
             }
         }
 
-        PostQuality_Activator::uninstall();
+        PostQuality_Activator::uninstall_site();
         PostQuality_Activator::activate();
         wp_get_current_user()->for_site();
 
@@ -251,12 +254,20 @@ class PostQuality_Danger_Zone {
         if ( is_wp_error( $result ) ) {
             return $result;
         }
-        $message = sprintf(
-            /* translators: 1: review results deleted, 2: users whose counter was cleared */
-            __( 'All PostQuality data was deleted (%1$d review results, %2$d monthly counters) and the plugin was set up again. The setup guide starts again, the role choices are back to the defaults and the webhook token changed: set n8n up again for its workflow to be accepted. Freemius\'s own record and your license stayed.', 'postquality' ),
-            $result['reviews'],
-            $result['quota_users']
-        );
+        if ( is_multisite() ) {
+            $message = sprintf(
+                /* translators: %d: review results deleted */
+                __( 'All PostQuality data of this site was deleted (%d review results) and the plugin was set up again. The monthly counters and dismissed notices of users, which every site of the network shares, and the other sites\' data stayed. The setup guide starts again, the role choices are back to the defaults and the webhook token changed: set n8n up again for its workflow to be accepted. Freemius\'s own record and your license stayed.', 'postquality' ),
+                $result['reviews']
+            );
+        } else {
+            $message = sprintf(
+                /* translators: 1: review results deleted, 2: users whose counter was cleared */
+                __( 'All PostQuality data was deleted (%1$d review results, %2$d monthly counters) and the plugin was set up again. The setup guide starts again, the role choices are back to the defaults and the webhook token changed: set n8n up again for its workflow to be accepted. Freemius\'s own record and your license stayed.', 'postquality' ),
+                $result['reviews'],
+                $result['quota_users']
+            );
+        }
 
         return new WP_REST_Response( [
             'tone'    => '' === $result['n8n_left'] ? 'success' : 'warning',

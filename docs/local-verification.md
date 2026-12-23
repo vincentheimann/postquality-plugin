@@ -309,6 +309,7 @@ _Owner's look, on the showcase site after step 1's backup and step 2's install: 
 3. **Reset settings…**: the Modal needs no typing. After it: the settings are the defaults, the webhook token and the n8n Webhook URL are unchanged, the setup guide starts again, reviews are unchanged.
 4. **Delete all plugin data…**: the Modal says the role choices and the webhook token change. On a provisioned setup the n8n box is offered and starts unticked; on a hand-made setup it is absent. After it (box unticked): the plugin is active, Settings opens, the setup guide starts again, the reviews table is empty, and nothing changed in n8n; with the box ticked, only the workflow and credentials the plugin created are gone from n8n, the hand-made objects stay.
 5. Read `debug.log` (step 9): no PHP notice from any of the four.
+6. Multisite (PQM-96, not supported, so only if a Local multisite sandbox exists): on a network of two sites sharing one user, run **Delete all plugin data…** on site A. The Modal says it removes what the plugin stores for this site and that the monthly counters and dismissed notices of users stay. After it, site B still has its reviews, settings and Post Reviews view choices, and the shared user's counter is still there. The harnesses stub multisite; no real network was walked.
 
 ## A disposable n8n
 

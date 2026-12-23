@@ -552,7 +552,7 @@ check('the field and the page are hooked on the category screens and the menu', 
 
 echo "Row — uninstall removes the names of every category\n";
 $activator = (string) file_get_contents(POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-activator.php');
-preg_match('/public static function uninstall\(\): void \{(.*?)\n    \}\n/s', $activator, $body);
+preg_match('/private static function remove_all\( bool \$network_user_meta \): void \{(.*?)\n    \}\n/s', $activator, $body); // uninstall()'s one removal list (PQM-96)
 $line = "delete_metadata( 'term', 0, '" . PostQuality_Categories::META_KEY . "', '', true );";
 check('PostQuality_Activator::uninstall() deletes the meta key of every term', str_contains($body[1] ?? '', $line));
 check('outside any Pro block, so the Free build deletes it too (a site moved back to Free)', (bool) preg_match('/\n        ' . preg_quote($line, '/') . '/', $body[1] ?? ''));
