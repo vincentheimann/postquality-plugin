@@ -1,1 +1,3 @@
+## What changed
+
 **Scheduled reviews no longer look again at a post nobody changed.** A post that scored below your Min Score Threshold used to be picked again on every scheduled run, and paid for again, even though nothing in it had changed. Now it is picked again only when it was updated after its latest result from that command: any save of the post counts, a change of its status too, as the Updated column of Post Reviews shows. Posts the command never ran on, posts whose last run failed, and posts whose latest result is older than your Max Result Age are picked as before, updated or not. The Command hint under Automated Reviews says so. Running a command by hand is never skipped. You have nothing to do.
