@@ -503,16 +503,47 @@ PostQuality_Categories::save_names(10);
 check('an empty field removes the names: the category leaves the pass', !isset(World::$terms[10]['meta']['postquality_names']) && PostQuality_Categories::terms_with_names() === []);
 ob_start(); PostQuality_Categories::render_add_field(); PostQuality_Categories::render_edit_field((object) ['term_id' => 10]); $html = ob_get_clean();
 check('both screens show a "PostQuality names" field', substr_count($html, 'PostQuality names') === 2 && substr_count($html, 'name="postquality_names"') === 2);
+World::$pro = false;
+ob_start(); PostQuality_Categories::render_add_field(); PostQuality_Categories::render_edit_field((object) ['term_id' => 10]); $html = ob_get_clean();
+$_POST['postquality_names'] = 'Kept out';
+PostQuality_Categories::save_names(10);
+check('without Pro (a lapsed license on the Pro build) the field is neither shown nor saved', $html === '' && !isset(World::$terms[10]['meta']['postquality_names']));
+World::$pro = true;
 $hooks_before = $GLOBALS['hooks'];
 PostQuality_Categories::register_hooks();
 check('the field and the page are hooked on the category screens and the menu', isset($GLOBALS['hooks']['category_add_form_fields'], $GLOBALS['hooks']['category_edit_form_fields'], $GLOBALS['hooks']['created_category'], $GLOBALS['hooks']['edited_category'], $GLOBALS['hooks']['admin_menu'], $GLOBALS['hooks']['rest_api_init']));
 
 echo "Row — uninstall removes the names of every category\n";
+$activator = (string) file_get_contents(POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-activator.php');
+preg_match('/public static function uninstall\(\): void \{(.*?)\n    \}\n/s', $activator, $body);
+$line = "delete_metadata( 'term', 0, '" . PostQuality_Categories::META_KEY . "', '', true );";
+check('PostQuality_Activator::uninstall() deletes the meta key of every term', str_contains($body[1] ?? '', $line));
+check('outside any Pro block, so the Free build deletes it too (a site moved back to Free)', (bool) preg_match('/\n        ' . preg_quote($line, '/') . '/', $body[1] ?? ''));
 World::reset();
 World::term(10, 'A', 'x'); World::term(11, 'B', 'y'); World::term(12, 'C');
-PostQuality_Categories::delete_all_names();
-check('no term keeps postquality_names', array_filter(array_column(World::$terms, 'meta')) === []);
-$activator = (string) file_get_contents(POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-activator.php');
-check('PostQuality_Activator::uninstall() calls it inside the Pro block', (bool) preg_match('/is__premium_only\(\) \) \{\s*if \( class_exists\( \'PostQuality_Categories\' \) \) \{\s*PostQuality_Categories::delete_all_names\(\);/', $activator));
+eval(str_replace('delete_metadata', 'delete_metadata', $line));
+check('that call leaves no term with postquality_names', array_filter(array_column(World::$terms, 'meta')) === []);
+
+echo "Row — the Free build holds no trace of the page, the field, the routes or the built screen\n";
+$free_out = sys_get_temp_dir() . '/pqm-categories-free-' . getmypid();
+$proc = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/bin/build-free.php', $free_out], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+stream_get_contents($pipes[1]); stream_get_contents($pipes[2]);
+$built = proc_close($proc) === 0;
+$tree  = '';
+if ($built) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($free_out . '/postquality', FilesystemIterator::SKIP_DOTS)) as $f) {
+        $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($free_out . '/postquality/')));
+        if (!str_starts_with($rel, 'vendor/') && preg_match('/\.(php|js|css|json)$/', $rel)) { $tree .= "\n== $rel\n" . file_get_contents($f->getPathname()); }
+    }
+}
+check('the Free build is written', $built);
+check('no class file and no admin/build/pro folder', $built && !file_exists($free_out . '/postquality/includes/class-pqm-categories.php') && !file_exists($free_out . '/postquality/admin/build/pro'));
+check('no class, route, page, field or screen string in the Free tree', $built && !preg_match('/PostQuality_Categories::|class PostQuality_Categories|categories\/pass|categories\/proposals|postquality-categories|(?<!class-)pqm-categories|PostQuality names|category_add_form_fields/', $tree));
+check("the meta key appears only in uninstall()'s delete", $built && substr_count($tree, "'postquality_names'") === 1 && str_contains($tree, $line));
+if (is_dir($free_out)) {
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($free_out, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($it as $f) { $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname()); }
+    rmdir($free_out);
+}
 
 harness_exit();
