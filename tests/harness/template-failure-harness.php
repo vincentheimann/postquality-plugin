@@ -602,6 +602,42 @@ foreach (['sources', 'seo', 'audit', 'rewrite'] as $paid) {
     check("$paid: the notification gets Error Fallback's chat_message",
         notification($free_t, $out, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $out['chat_message']]);
 }
+/* ─── PQM-71: no house tone by default, the Editorial Standards as advice kept apart from the post, the author's voice kept ── */
+const PQM71_HEADING = "THE BLOG'S EDITORIAL ADVICE (follow where it fits the author's voice):";
+const PQM71_LINE    = "Keep the author's own voice, and speak about the post, not the writer.";
+/** The system prompt and the user message a Build node sends, for a post with these Editorial Standards. */
+function built_prompt(string $build, string $command, string $voice, array $nodes): array {
+    $item = parsed_input($command, ['brand_voice' => $voice, 'content_html' => '<p>Body text.</p>', 'excerpt' => 'An excerpt.'], $nodes);
+    $body = json_decode(run_code($build, $item, [], $nodes)['claudeBody'], true);
+    return [$body['system'], $body['messages'][0]['content']];
+}
+foreach ($variants as $variant => $t) {
+    echo "Prompts: voice and advice ($variant template)\n";
+    $tn     = array_column($t['nodes'], null, 'name');
+    $builds = array_filter(['Build Review Body' => 'review', 'Build Rewrite Body' => 'rewrite', 'Build SEO Body' => 'seo'], static fn($n) => isset($tn[$n]), ARRAY_FILTER_USE_KEY);
+    $codes  = implode("\n", array_map(static fn($n) => $n['parameters']['jsCode'] ?? '', $t['nodes']));
+    check("$variant: no prompt carries the old fallback tone, calls the standards rules, or asks for an expert tone (AC 1, 2, 3)",
+        stripos($codes, 'Professional yet accessible') === false && stripos($codes, 'Active voice preferred') === false
+        && stripos($codes, 'VOICE RULES') === false && stripos($codes, 'expert tone') === false);
+    foreach ($builds as $build => $command) {
+        [$system] = built_prompt($build, $command, '', $tn);
+        check("$variant, $build, no Editorial Standards: no advice heading and no tone (AC 1)",
+            !str_contains($system, PQM71_HEADING) && stripos($system, 'professional yet accessible') === false);
+        [$system, $user] = built_prompt($build, $command, 'House advice: short paragraphs.', $tn);
+        check("$variant, $build, Editorial Standards set: under the advice heading in the system prompt, never in the post's message (AC 2)",
+            str_contains($system, PQM71_HEADING . "\nHouse advice: short paragraphs.") && !str_contains($user, 'House advice') && str_contains($user, 'Body text.') && !str_contains($system, 'Body text.'));
+    }
+    foreach (array_intersect_key($builds, ['Build Review Body' => 1, 'Build Rewrite Body' => 1]) as $build => $command) {
+        check("$variant, $build: the one neutral line on the author's voice (AC 5)", substr_count(built_prompt($build, $command, '', $tn)[0], PQM71_LINE) === 1);
+    }
+    check("$variant: Review's Credibility pillar asks for evidence and experience (AC 3)",
+        str_contains(built_prompt('Build Review Body', 'review', '', $tn)[0], "4. Credibility (E-E-A-T): Trustworthiness, claims backed by evidence or sources, and the author's own experience."));
+    if (isset($tn['Build SEO Body'])) {
+        $seo = built_prompt('Build SEO Body', 'seo', '', $tn)[0];
+        check("$variant: the SEO prompt has no MUST and no example phrase (AC 4)", !str_contains($seo, 'MUST') && !str_contains($seo, 'Read more to find out') && str_contains($seo, "its style follows the blog's editorial advice"));
+    }
+}
+
 /* ─── PQM-86: a call no site could store a result for is refused at once, with no callback ── */
 foreach ($variants as $variant => $t) {
     echo "Refused at once ($variant template)\n";

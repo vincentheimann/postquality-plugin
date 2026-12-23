@@ -137,7 +137,7 @@ function Standards( props ) {
 		<PresetChoice
 			{ ...props }
 			why={ __(
-				'The voice and rules every post follows. Reviews check them, rewrites apply them.',
+				"Advice on voice and style, sent with each review. It advises; each post keeps its author's own voice.",
 				'postquality'
 			) }
 			label={ __( 'Editorial Standards', 'postquality' ) }
@@ -150,7 +150,7 @@ function Standards( props ) {
 				'postquality'
 			) }
 			emptyHint={ __(
-				'Empty: the AI falls back to "professional yet accessible, active voice".',
+				'Empty: no advice on voice or style is sent, and each post is read in its own voice.',
 				'postquality'
 			) }
 		/>
