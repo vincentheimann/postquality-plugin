@@ -77,6 +77,7 @@ All strings translatable through the text domain `postquality` (`__()`/`esc_html
 |---|---|---|---|---|
 | Admin copy (Settings, n8n Workflow) | `postquality/admin/class-pqm-admin.php`, `postquality/admin/js/pqm-admin.js` | many items (`git log`) | Screen names unchanged (`docs/brand.md` § Naming) | — |
 | Dashboard, Post Reviews, meta box | `src/dashboard/`, `src/post-reviews/`, `src/meta-box/`, shared labels in `src/kit/copy.js` | many items; `copy.js` PQM-20 | Labels the site's `docs.md` and `features.md` quote verbatim: a change here is followed by the site | — |
+| Categories page and the category names field (Pro) | `src/categories/`; `postquality/includes/class-pqm-categories.php` (the field on Posts, Categories, the pass's reasons and messages) | PQM-40 | Proposals only, never a verdict: the author decides (North Star); no author, count or score on the page | — |
 | Welcome notice | `PostQuality_Admin::welcome_state()` and `admin_notices()` | `[VERIFY]` | Shown to administrators until setup is complete | Next step |
 | Setup guide | `src/setup/`, `src/n8n-connection/` | PQM-45 (its Get Pro line) | Quoted by the site's `docs.md` | Requirements |
 | Get Pro, Renew Pro and the locked notes | `class-pqm-admin.php` (the plugin-row links and the "Available with Pro" notes), `postquality.php` (the lapse link), `src/setup/config-steps.js` | PQM-45 | Say what Pro gives, without nagging (PQM-45) | Pro outcomes |
