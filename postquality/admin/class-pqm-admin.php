@@ -1463,7 +1463,7 @@ class PostQuality_Admin
                                 <option value="<?php echo esc_attr($cron_cmd); ?>" <?php selected($settings['cron_command'], $cron_cmd); ?>><?php echo esc_html(PostQuality_Features::label($cron_cmd)); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="description"><?php esc_html_e('The agent that runs on each schedule, on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold or is older than the age below, oldest result first.', 'postquality'); ?></p>
+                            <p class="description"><?php esc_html_e('The agent that runs on each schedule, on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold and that were changed since that result, or whose latest result is older than the age below (changed or not), oldest result first.', 'postquality'); ?></p>
                         </td>
                     </tr>
                     <tr>
