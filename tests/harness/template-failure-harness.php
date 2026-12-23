@@ -127,7 +127,7 @@ check('Ping OK passes the item through with score 0, status \'\', result \'{}\' 
 check('Ping OK → Result Ready → POST Result to WordPress, the same connections every review takes',
     if_target('Ping OK', 0) === 'Result Ready' && if_target('Result Ready', 0) === 'POST Result to WordPress');
 check('the callback body: command ping, no post_id, score 0, status \'\', result {}, version 12, error_message \'\'',
-    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'workflow_revision' => 1, 'error_message' => '']);
+    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'workflow_revision' => 2, 'error_message' => '']);
 $post_node = $NODES['POST Result to WordPress']['parameters'];
 check('the callback node reads its address and X-PQM-Token header from the item: /ping/{id} and the site\'s token', run_expr($post_node['url'], $ok) === $ping_url
     && run_expr(array_column($post_node['headerParameters']['parameters'], 'value', 'name')['X-PQM-Token'], $ok) === 'token');
@@ -351,7 +351,7 @@ foreach ($successes as $cmd => $item) {
     $body = post_body($item);
     $v2   = json_decode(run_expr(V2_BODY, $item), true);
     check("$cmd: error_message is ''", $body['error_message'] === '');
-    check("$cmd: workflow_revision 1 (PQM-58)", ($body['workflow_revision'] ?? null) === 1);
+    check("$cmd: workflow_revision 2 (PQM-58; 2 since PQM-71/86)", ($body['workflow_revision'] ?? null) === 2);
     unset($body['error_message'], $body['workflow_revision']);
     check("$cmd: every other field identical to the v2 body", $body === $v2 && $v2['status'] !== '');
 }
@@ -602,12 +602,41 @@ foreach (['sources', 'seo', 'audit', 'rewrite'] as $paid) {
     check("$paid: the notification gets Error Fallback's chat_message",
         notification($free_t, $out, $saved) === ['if' => $hook, 'url' => $hook, 'text' => $out['chat_message']]);
 }
-echo "Unknown command on the Pro template\n";
-$foo = parsed_input('foo', []);
-check('Pro, foo: the item keeps the callback fields, error true, no variant',
-    $foo['error'] === true && $foo['post_id'] === 7 && $foo['auth_token'] === 'token' && $foo['callback_url'] !== '' && !array_key_exists('workflow_variant', $foo));
-$out = run_code('Error Fallback', $foo);
-check('Pro, foo: Error Fallback names the command', $out['message'] === 'This workflow has no step for the "foo" command.');
+/* ─── PQM-86: a call no site could store a result for is refused at once, with no callback ── */
+foreach ($variants as $variant => $t) {
+    echo "Refused at once ($variant template)\n";
+    $tn       = array_column($t['nodes'], null, 'name');
+    $accepted = $tn['Call Accepted?']['parameters']['conditions']['conditions'][0]['leftValue'];
+    $refusal  = $tn['Respond Refused']['parameters']['responseBody'];
+    $payload  = ['post_id' => 7, 'callback_url' => 'https://example.test/wp-json/post-quality/v1/save-review', 'auth_token' => 'secret-token', 'content' => 'Body text.'];
+    $calls    = [
+        'no command'             => $payload,
+        'an empty command'       => ['command' => '  '] + $payload,
+        'no post_id'             => ['command' => 'review'] + array_diff_key($payload, ['post_id' => true]),
+        'apply (removed, PQM-85)' => ['command' => 'apply'] + $payload,
+        'an unknown command'     => ['command' => 'foo'] + $payload,
+    ];
+    foreach ($calls as $label => $body) {
+        $item = run_code('Parse Input', ['body' => $body], [], $tn);
+        check("$variant, $label: Parse Input gives only refused, error and a plain message (no token, no payload)",
+            array_keys($item) === ['refused', 'error', 'message'] && $item['refused'] === true && $item['error'] === true
+            && is_string($item['message']) && $item['message'] !== '' && !str_contains(json_encode($item), 'secret-token'));
+        check("$variant, $label: Call Accepted? is false, so Respond Refused answers it", run_expr($accepted, $item) === false);
+        check("$variant, $label: Respond Refused's body is {ok: false, error: <the message>}",
+            json_decode(run_expr($refusal, $item), true) === ['ok' => false, 'error' => $item['message']]);
+    }
+    $no_post = run_code('Parse Input', ['body' => $calls['no post_id']], [], $tn);
+    check("$variant: the messages tell the three cases apart",
+        str_contains(run_code('Parse Input', ['body' => $payload], [], $tn)['message'], 'no command')
+        && str_contains($no_post['message'], 'no post_id')
+        && str_contains(run_code('Parse Input', ['body' => $calls['an unknown command']], [], $tn)['message'], 'not one PostQuality knows'));
+    foreach (['review' => parsed_input('review', [], $tn), 'ping' => run_code('Parse Input', ['body' => ['command' => 'ping']], [], $tn)] as $label => $item) {
+        check("$variant, $label: Call Accepted? is true, so Respond Accepted answers and the run goes on", run_expr($accepted, $item) === true && !isset($item['refused']));
+    }
+    check("$variant: Respond Refused ends the run: nothing after it, so no callback", empty($t['connections']['Respond Refused']['main'][0] ?? []));
+}
+$foo_free = parsed_input('sources', [], $free_nodes);
+check('Free: a paid command is no refusal: it keeps its callback fields for Error Fallback (bug 178)', !isset($foo_free['refused']) && $foo_free['error'] === true && $foo_free['post_id'] === 7);
 check('Free: a held command stays an item with error false', parsed_input('review', [], $free_nodes)['error'] === false);
 
 /* ─── Bug 165: an unscored metric reads "—", and a failure without details no longer points at n8n's log ── */

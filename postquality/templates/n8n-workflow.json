@@ -6,16 +6,15 @@
         "httpMethod": "POST",
         "path": "__PQM_WEBHOOK_PATH__",
         "authentication": "headerAuth",
-        "options": {
-          "responseData": "{\"ok\":true,\"workflow_version\":12,\"workflow_revision\":1}"
-        }
+        "responseMode": "responseNode",
+        "options": {}
       },
       "id": "pqm-node-001",
       "name": "Webhook Trigger",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        -1200,
+        -1648,
         500
       ],
       "credentials": {
@@ -26,15 +25,76 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\n\n// Required fields\nconst command = (body.command || '').toLowerCase().trim();\nconst postId = body.post_id;\nconst callbackUrl = body.callback_url || '';\nconst authToken = body.auth_token || '';\nconst notificationUrl = body.notification_url || '';\n\n// The plugin's test ping: Ping OK sends the item on to POST Result to WordPress, which calls the site back\n// at callback_url with auth_token (the round trip, story 2). One line: the stamp below stays the one the Free derivation reads.\nif (command === 'ping') {\n  return [{ json: { command: 'ping', ping: true, error: false, callback_url: callbackUrl, auth_token: authToken, notification_url: '', workflow_version: 12, workflow_revision: 1 } }];\n}\n\nif (!command || !postId) {\n  return [{ json: { error: true, message: 'Missing required fields: command, post_id' } }];\n}\n\nconst validCommands = ['score', 'review', 'takeaways', 'sources', 'seo', 'audit', 'rewrite'];\n\nconst item = {\n  command,\n  callback_url: callbackUrl,\n  auth_token: authToken,\n  notification_url: notificationUrl,\n  post_id: postId,\n  slug: body.slug || '',\n  post_type: body.post_type || 'post',\n  title: body.title || '',\n  link: body.link || '',\n  post_rest_url: body.post_rest_url || '',\n  excerpt: body.excerpt || '',\n  content: body.content || '',\n  content_html: body.content_html || '',\n  seo_score: body.seo_score || 0,\n  readability_score: body.readability_score || 0,\n  focus_keyphrase: body.focus_keyphrase || '',\n  meta_description: body.meta_description || '',\n  seo_title: body.seo_title || '',\n  brand_voice: body.brand_voice || '',\n  website_context: body.website_context || '',\n  agent_prompts: body.agent_prompts || {},\n  llm: body.llm || {},\n  workflow_version: 12,\n  workflow_revision: 1,\n  error: false\n};\n\n// A command this workflow holds no step for still reaches Route Command's fallback and Error Fallback with the callback fields, so the site stores the error.\nif (!validCommands.includes(command)) {\n  return [{ json: { ...item, error: true } }];\n}\n\nreturn [{ json: item }];"
+        "jsCode": "const input = $input.first().json;\nconst body = input.body || input;\n\n// Required fields\nconst command = (body.command || '').toLowerCase().trim();\nconst postId = body.post_id;\nconst callbackUrl = body.callback_url || '';\nconst authToken = body.auth_token || '';\nconst notificationUrl = body.notification_url || '';\n\n// A call no site could store a result for (no command, a command no PostQuality workflow has, no post_id) is refused at once:\n// Call Accepted? sends it to Respond Refused (HTTP 400, this message only: never the token or the payload), and no callback is sent.\nconst knownCommands = ['score', 'review', 'takeaways', 'sources', 'seo', 'audit', 'rewrite', 'ping'];\nconst refuse = (message) => [{ json: { refused: true, error: true, message } }];\nif (!command) {\n  return refuse('The call has no command. PostQuality\\'s commands are score, review, takeaways, sources, seo, audit, rewrite and ping.');\n}\n\n// The plugin's test ping: Ping OK sends the item on to POST Result to WordPress, which calls the site back\n// at callback_url with auth_token (the round trip, story 2). One line: the stamp below stays the one the Free derivation reads.\nif (command === 'ping') {\n  return [{ json: { command: 'ping', ping: true, error: false, callback_url: callbackUrl, auth_token: authToken, notification_url: '', workflow_version: 12, workflow_revision: 2 } }];\n}\n\nif (!knownCommands.includes(command)) {\n  return refuse('This command is not one PostQuality knows. Its commands are score, review, takeaways, sources, seo, audit, rewrite and ping.');\n}\nif (!postId) {\n  return refuse('The call has no post_id. Every command but ping needs the ID of a post.');\n}\n\nconst validCommands = ['score', 'review', 'takeaways', 'sources', 'seo', 'audit', 'rewrite'];\n\nconst item = {\n  command,\n  callback_url: callbackUrl,\n  auth_token: authToken,\n  notification_url: notificationUrl,\n  post_id: postId,\n  slug: body.slug || '',\n  post_type: body.post_type || 'post',\n  title: body.title || '',\n  link: body.link || '',\n  post_rest_url: body.post_rest_url || '',\n  excerpt: body.excerpt || '',\n  content: body.content || '',\n  content_html: body.content_html || '',\n  seo_score: body.seo_score || 0,\n  readability_score: body.readability_score || 0,\n  focus_keyphrase: body.focus_keyphrase || '',\n  meta_description: body.meta_description || '',\n  seo_title: body.seo_title || '',\n  brand_voice: body.brand_voice || '',\n  website_context: body.website_context || '',\n  agent_prompts: body.agent_prompts || {},\n  llm: body.llm || {},\n  workflow_version: 12,\n  workflow_revision: 2,\n  error: false\n};\n\n// A known command this workflow holds no step for (a paid one on the Free template) still reaches Route Command's fallback and Error Fallback with the callback fields, so the site stores the error.\nif (!validCommands.includes(command)) {\n  return [{ json: { ...item, error: true } }];\n}\n\nreturn [{ json: item }];"
       },
       "id": "pqm-node-002",
       "name": "Parse Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -976,
+        -1424,
         500
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !$json.refused }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        }
+      },
+      "id": "pqm-node-004",
+      "name": "Call Accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -1200,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\":true,\"workflow_version\":12,\"workflow_revision\":2}",
+        "options": {}
+      },
+      "id": "pqm-node-005",
+      "name": "Respond Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -976,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.message }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "pqm-node-006",
+      "name": "Respond Refused",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -976,
+        640
       ]
     },
     {
@@ -739,6 +799,35 @@
       ]
     },
     "Parse Input": {
+      "main": [
+        [
+          {
+            "node": "Call Accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Accepted?": {
+      "main": [
+        [
+          {
+            "node": "Respond Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Refused",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Accepted": {
       "main": [
         [
           {

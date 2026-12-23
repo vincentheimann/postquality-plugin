@@ -89,15 +89,16 @@ define('POSTQUALITY_REST_NAMESPACE', 'post-quality/v1');
 // The public pricing page, the one place Pro is sold (ADR 0013): every upsell link opens it (bug 59).
 define('POSTQUALITY_PRICING_URL', 'https://postquality.com/pricing/');
 // Bumped whenever templates/n8n-workflow.json changes in a way that requires
-// a re-import, together with the template's Parse Input stamp and its Webhook
-// Trigger reply. The workflow reports its version on a test ping (v5+) and in
+// a re-import, together with the template's Parse Input stamp and its
+// Respond Accepted reply (the Webhook Trigger's until PQM-86). The workflow reports its version on a test ping (v5+) and in
 // every WP callback, so the n8n Workflow page can flag outdated imports.
 define('POSTQUALITY_WORKFLOW_VERSION', 12);
 // PQM-58: raised for a template fix that needs no re-import (the version
 // stays), together with the template's three `workflow_revision` stamps. At
 // the current version, a workflow reporting a lower revision (absent = 0) is
-// offered the update as optional; nothing is blocked meanwhile.
-define('POSTQUALITY_WORKFLOW_REVISION', 1);
+// offered the update as optional; nothing is blocked meanwhile. Revision 2
+// (PQM-71, 73, 74, 85, 86): prompts, Takeaways, chat report, refused calls.
+define('POSTQUALITY_WORKFLOW_REVISION', 2);
 
 /* ─── Includes ───────────────────────────────────────────────────────── */
 // Every postquality_* helper lives in includes/pqm-functions.php, never here: PHP

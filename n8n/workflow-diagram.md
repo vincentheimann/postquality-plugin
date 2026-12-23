@@ -29,8 +29,8 @@ Contract details, by the workflow version that introduced them:
   `error_message: $json.error ? ($json.message || 'The workflow could not complete this command. Run it again.') : ''`;
   the plugin stores a non-empty one as a review with status `error` and the kit shows
   "Could not complete". Boundary: only failures with a post and a command the plugin
-  accepts reach `/save-review`. A Parse Input rejection of a missing `command`/`post_id`
-  cannot be stored and shows only in the n8n execution log; a command the workflow has
+  accepts reach `/save-review`. A call with a missing `command`/`post_id` or an unknown command
+  cannot be stored: since revision 2 it is refused in the immediate answer (HTTP 400, below); a command the workflow has
   no step for (a paid one on the Free template) goes on with its callback fields to
   Error Fallback, so the site stores the error. `Rewrite Parsed?` keeps a failed rewrite
   away from `Update WP Post (Rewrite)`, so the post is never PATCHed (or unpublished
@@ -50,8 +50,9 @@ Contract details, by the workflow version that introduced them:
   signs in with an Application Password, which WordPress core offers only there. Known
   limitation: a v3 import ignores the header and the new field, so it keeps working
   but its trigger stays unauthenticated until you re-import.
-- **The test ping reads the version (v5).** The Webhook Trigger answers on receipt with
-  `{"ok":true,"workflow_version":12,"workflow_revision":1}` (its Response Data option, no extra node), so the
+- **The test ping reads the version (v5).** The Webhook Trigger answered on receipt with
+  `{"ok":true,"workflow_version":12,"workflow_revision":1}` (its Response Data option; since revision 2,
+  Respond Accepted gives the same answer, below), so the
   plugin's test ping learns which workflow runs. An older import answers n8n's default
   body without a version, and the plugin reports it as an older version.
 - **The test ping proves the way back (v7, story 2).** Parse Input's ping item carries
@@ -125,14 +126,25 @@ Contract details, by the workflow version that introduced them:
   read, so nothing was saved. Run the command again." (Rewrite: "so your post was not
   changed" in the first three, its delimiter message unchanged for an unreadable answer).
   Before v12 all four read "returned invalid JSON." (Rewrite: the delimiter message).
+- **A call the workflow cannot run is refused in the answer (v12 revision 2, PQM-86).** The Webhook Trigger
+  answers through Respond to Webhook nodes (response mode "Using Respond to Webhook node"). Parse Input marks
+  `refused` a call with no `command`, a command no PostQuality template knows (`apply` since PQM-85) or no
+  `post_id` (not `ping`), with only a plain `message`; `Call Accepted?` sends it to `Respond Refused`, which answers
+  HTTP 400 `{"ok":false,"error":<message>}` and ends the run: no callback, no notification. Every other call goes
+  to `Respond Accepted`, which answers `{"ok":true,"workflow_version":12,"workflow_revision":2}` (Free: plus
+  `"workflow_variant":"free"`) and passes the item on to `Route Command`, before any AI call. A paid command on
+  the Free template is known, so it still reaches Error Fallback and is stored. Revision 1 answered "ok" to every
+  call and such a call failed only in n8n's execution log.
 
 Solid edges are the connections in the template; dotted edges show the failure items
 travelling the same connections into `/save-review` and the notification.
 
 ```mermaid
 flowchart TD
-    A[Webhook Trigger<br>POST from WP plugin or any client<br>Header Auth: X-PQM-Token] --> B[Parse Input<br>stamps workflow_version 12, workflow_revision 1]
-    B --> C{Route Command}
+    A[Webhook Trigger<br>POST from WP plugin or any client<br>Header Auth: X-PQM-Token<br>answers through a Respond node] --> B[Parse Input<br>stamps workflow_version 12, workflow_revision 2]
+    B --> CA{Call Accepted?}
+    CA -->|true| RA[Respond Accepted<br>200 ok, version, revision] --> C{Route Command}
+    CA -->|false: no command, unknown command, no post_id| RF([Respond Refused<br>400 ok false + error<br>no callback])
 
     C -->|score| SC[Format Score] --> RR
     C -->|review| B1[Build Review Body] --> H1[Claude - Review Agent] --> P1[Parse Review Result] --> RR

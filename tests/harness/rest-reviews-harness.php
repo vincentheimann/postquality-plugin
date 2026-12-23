@@ -413,8 +413,8 @@ $trigger = array_column($served['nodes'], null, 'name')['Webhook Trigger'];
 check('GET /workflow: the trigger path is pqm-execute-example-com, no __PQM_ placeholder left',
     $trigger['parameters']['path'] === 'pqm-execute-example-com' && postquality_webhook_path() === 'pqm-execute-example-com'
     && !str_contains(json_encode($served), '__PQM_'));
-check('GET /workflow: the trigger replies and Parse Input stamps POSTQUALITY_WORKFLOW_VERSION',
-    json_decode($trigger['parameters']['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]
+check('GET /workflow: Respond Accepted replies and Parse Input stamps POSTQUALITY_WORKFLOW_VERSION',
+    json_decode(array_column($served['nodes'], null, 'name')['Respond Accepted']['parameters']['responseBody'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]
     && str_contains(array_column($served['nodes'], null, 'name')['Parse Input']['parameters']['jsCode'], 'workflow_version: ' . POSTQUALITY_WORKFLOW_VERSION . ','));
 foreach ([
     'https://Blog.Example.com'      => 'pqm-execute-blog-example-com', // capitals
@@ -466,11 +466,11 @@ foreach (['n8n-workflow.json' => 'Pro', 'n8n-workflow-free.json' => 'Free'] as $
     $t  = json_decode(file_get_contents(dirname(__DIR__, 2) . '/postquality/templates/' . $file), true);
     $tn = array_column($t['nodes'], null, 'name');
     preg_match_all('/workflow_revision: (\d+)/', $tn['Parse Input']['parameters']['jsCode'], $rm);
-    $reply = json_decode($tn['Webhook Trigger']['parameters']['options']['responseData'] ?? '', true);
+    $reply = json_decode($tn['Respond Accepted']['parameters']['responseBody'] ?? '', true); // the immediate reply since PQM-86
     check("$label: Parse Input stamps the revision on the command item and the ping item, === the constant",
         count($rm[1]) === 2 && array_unique(array_map('intval', $rm[1])) === [POSTQUALITY_WORKFLOW_REVISION]
         && (bool) preg_match('/^  workflow_version: \d+,\n(  workflow_variant: \'free\',\n)?  workflow_revision: \d+,$/m', $tn['Parse Input']['parameters']['jsCode']));
-    check("$label: the Webhook Trigger's reply carries workflow_revision === the constant", ($reply['workflow_revision'] ?? null) === POSTQUALITY_WORKFLOW_REVISION
+    check("$label: the immediate reply (Respond Accepted) carries workflow_revision === the constant", ($reply['workflow_revision'] ?? null) === POSTQUALITY_WORKFLOW_REVISION
         && ($reply['workflow_version'] ?? null) === POSTQUALITY_WORKFLOW_VERSION);
     check("$label: the callback body sends workflow_revision from the item, 0 when absent",
         str_contains($tn['POST Result to WordPress']['parameters']['body'], 'workflow_revision: $json.workflow_revision || 0, '));
@@ -500,9 +500,21 @@ $GLOBALS['tw']['options'] = site_options();
 echo "Secured, host-agnostic connection (story 35)\n";
 check('POSTQUALITY_WORKFLOW_VERSION is 12', POSTQUALITY_WORKFLOW_VERSION === 12);
 $trigger = $nodes['Webhook Trigger'];
-check('Webhook Trigger answers on receipt with {"ok":true,"workflow_version":POSTQUALITY_WORKFLOW_VERSION} (the ping handshake)',
-    !isset($trigger['parameters']['responseMode']) // n8n default: onReceived, the mode that shows responseData
-    && json_decode($trigger['parameters']['options']['responseData'] ?? '', true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]);
+check('PQM-86: the Webhook Trigger answers through the Respond to Webhook nodes, with no Response Data of its own',
+    ($trigger['parameters']['responseMode'] ?? null) === 'responseNode' && !isset($trigger['parameters']['options']['responseData']));
+check('Respond Accepted answers {"ok":true,"workflow_version":…,"workflow_revision":…} with code 200 (the ping handshake), then Route Command runs',
+    $nodes['Respond Accepted']['type'] === 'n8n-nodes-base.respondToWebhook' && $nodes['Respond Accepted']['parameters']['respondWith'] === 'json'
+    && !isset($nodes['Respond Accepted']['parameters']['options']['responseCode'])
+    && json_decode($nodes['Respond Accepted']['parameters']['responseBody'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION]
+    && ($tpl['connections']['Respond Accepted']['main'][0][0]['node'] ?? null) === 'Route Command');
+check('Respond Refused answers 400 {ok: false, error: <message>} and ends the run (no callback)',
+    $nodes['Respond Refused']['type'] === 'n8n-nodes-base.respondToWebhook' && ($nodes['Respond Refused']['parameters']['options']['responseCode'] ?? null) === 400
+    && $nodes['Respond Refused']['parameters']['responseBody'] === '={{ JSON.stringify({ ok: false, error: $json.message }) }}'
+    && empty($tpl['connections']['Respond Refused']['main'][0] ?? []));
+check('Parse Input → Call Accepted? → (true) Respond Accepted, (false) Respond Refused',
+    ($tpl['connections']['Parse Input']['main'][0][0]['node'] ?? null) === 'Call Accepted?'
+    && ($tpl['connections']['Call Accepted?']['main'][0][0]['node'] ?? null) === 'Respond Accepted'
+    && ($tpl['connections']['Call Accepted?']['main'][1][0]['node'] ?? null) === 'Respond Refused');
 check('Webhook Trigger checks Header Auth with the per-site credential',
     ($trigger['parameters']['authentication'] ?? null) === 'headerAuth'
     && ($trigger['credentials'] ?? null) === ['httpHeaderAuth' => ['name' => 'PostQuality webhook - __PQM_SITE_HOST__']]);
