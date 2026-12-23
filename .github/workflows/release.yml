@@ -97,7 +97,7 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@v5
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
 
   # Story 131: the release's first job holds the secret and builds; the scan
   # and the publish run in jobs of their own below.
@@ -116,7 +116,7 @@ jobs:
       free_sha256: ${{ steps.free_digest.outputs.sha256 }}
     steps:
       # On a release, build the tagged commit; on a dispatch, the dispatched ref.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
@@ -127,7 +127,7 @@ jobs:
       - name: Versions agree
         run: php tests/harness/release-header-harness.php
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -153,7 +153,7 @@ jobs:
           echo "file=postquality-$V.zip" >> "$GITHUB_OUTPUT"
 
       - name: Upload zip artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.zip.outputs.file }}
           path: ${{ steps.zip.outputs.file }}
@@ -259,7 +259,7 @@ jobs:
       # Kept even when the Free side fails, for the record.
       - name: Upload the Freemius Pro build
         if: always() && steps.freemius.outputs.pro != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.freemius.outputs.pro }}
           path: ${{ steps.freemius.outputs.pro }}
@@ -329,7 +329,7 @@ jobs:
       - name: Upload the Freemius Free build
         id: free_upload
         if: needs.release-please.outputs.release_created == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.freemius.outputs.free }}
           path: ${{ steps.freemius.outputs.free }}
