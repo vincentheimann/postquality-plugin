@@ -23,6 +23,7 @@ date_default_timezone_set('UTC'); // deterministic latest_reviewed_display asser
 define('ABSPATH', __DIR__ . '/');
 define('ARRAY_A', 'ARRAY_A');
 define('WEEK_IN_SECONDS', 7 * 86400);
+define('DAY_IN_SECONDS', 86400); // PQM-47's `updated` window
 
 $GLOBALS['tw'] = [
     'caps'      => [],
@@ -56,7 +57,8 @@ function _prime_post_caches($ids, $terms = true, $meta = true) { $GLOBALS['tw'][
 function cache_users($ids) { $GLOBALS['tw']['cached_users'][] = $ids; }
 function get_userdata($id) { $u = $GLOBALS['tw']['users'][(int) $id] ?? null; return $u === null ? false : (object) ['display_name' => $u]; }
 function rest_sanitize_boolean($v) { return is_string($v) ? !in_array(strtolower($v), ['false', '0', ''], true) : (bool) $v; }
-function get_post($id) { return (object) ['ID' => (int) $id, 'post_author' => '1', 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => '']; }
+/* tw.protected: posts with a password, whose content (and reviews) a viewer without edit_post may not read (bug 153). */
+function get_post($id) { return (object) ['ID' => (int) $id, 'post_author' => '1', 'post_type' => 'post', 'post_status' => 'publish', 'post_password' => in_array((int) $id, $GLOBALS['tw']['protected'] ?? [], true) ? 'secret' : '']; }
 function apply_filters($tag, $value) { return $value; }
 function sanitize_title($title, $fallback_title = '', $context = 'save') { return strtolower((string) $title); } // WP's real arity
 function is_admin() { return false; }
@@ -257,6 +259,32 @@ check('the first top edit of the latest review', $d['items'][0]['next_step'] ===
 check('a shipped post shows its own first edit', $d['items'][1]['next_step'] === 'Try a closing question');
 check('the next step of another author\'s post is nowhere in the answer', strpos(json_encode($d), 'private next step') === false && strpos(json_encode($d), 'Another of seven') === false);
 check('the list is in priority order, most to gain first (needs_revision before ship)', ids($d) === [1, 2]);
+
+echo "next_step only where the viewer may read the post today\n";
+world();
+$GLOBALS['tw']['protected'] = [1];
+$d = posts_with(['mine' => '1', 'reviewed' => '1', 'orderby' => 'priority', 'per_page' => 5]);
+$step_sql = implode(' ', array_filter($wpdb->sql_log, fn($s) => strpos($s, 'lr.result_data') !== false));
+check('a protected own post the viewer may not edit: listed, can_read false, next_step empty, its review text nowhere',
+    ids($d) === [1, 2] && $d['items'][0]['can_read'] === false && $d['items'][0]['next_step'] === ''
+    && strpos(json_encode($d), 'reader') === false && $d['items'][1]['next_step'] === 'Try a closing question');
+check('the step query reads only the readable ids, in one prepared IN list', strpos($step_sql, 'lr.post_id IN (2)') !== false
+    && count(array_filter($wpdb->sql_log, fn($s) => strpos($s, 'lr.result_data') !== false)) === 1);
+$GLOBALS['tw']['protected'] = [];
+
+echo "other arguments cannot widen mine=1\n";
+foreach ([['post_id' => 5], ['search' => 'Post'], ['editable' => '1'], ['status' => 'major_revision'], ['updated' => '30d']] as $extra) {
+    world();
+    $d = posts_with($extra + ['mine' => '1', 'per_page' => 100]);
+    check('mine=1 with ' . json_encode($extra) . ': every posts query carries author 42, no post of user 7 and no step of theirs', !array_intersect(ids($d), [5, 6])
+        && !array_filter($wpdb->sql_log, fn($s) => strpos($s, 'SELECT p.ID AS post_id') !== false && strpos($s, 'p.post_author = 42') === false)
+        && strpos(json_encode($d), 'private next step') === false && strpos(json_encode($d), 'Another of seven') === false);
+}
+
+echo "one step query per request, never one per row\n";
+world();
+posts_with(['mine' => '1', 'per_page' => 100]);
+check('four own rows, one result_data query', count(array_filter($wpdb->sql_log, fn($s) => strpos($s, 'lr.result_data') !== false)) === 1);
 
 echo "paging with mine (bug 179)\n";
 world();
