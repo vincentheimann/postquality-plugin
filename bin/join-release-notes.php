@@ -16,7 +16,10 @@
  * its paragraph(s). A note that belongs under another section starts with its heading line:
  * `## Upgrading from an earlier version`, `## What changed` or `## Fixed`. A note with no heading
  * goes under `## What's new`. The sections come out in that order, each once, only when it has a
- * note. With no notes at all, the file says there are no upgrade steps.
+ * note, except Upgrading, which always opens the file: with no upgrade note it says there are no
+ * upgrade steps (as each <version>.md has opened with it since 4.0.0). A heading is matched
+ * whatever its case or trailing spaces; any other heading, a second heading in one note or a note
+ * that holds only its heading is refused. A UTF-8 BOM and Windows line endings are dropped.
  *
  * Repository tooling: not in the zip. tests/harness/release-notes-harness.php tests it.
  */
@@ -46,13 +49,38 @@ function pqm_release_notes_problems(string $root): array {
         if ($name === '.' || $name === '..' || $name === PQM_NOTES_PLACEHOLDER) {
             continue;
         }
-        if (!is_file($path) || is_link($path) || !preg_match('/^(pqm-\d+-)?[a-z0-9]+(-[a-z0-9]+)*\.md$/', $name)) {
+        if (!is_file($path) || is_link($path) || !preg_match('/\A(pqm-\d+-)?[a-z0-9]+(-[a-z0-9]+)*\.md\z/', $name)) {
             $problems[] = "docs/release-notes/unreleased/$name: a note is a regular file named pqm-<nn>-<short-slug>.md (or <short-slug>.md), lower case.";
-        } elseif (trim((string) file_get_contents($path)) === '') {
+            continue;
+        }
+        [$section, $body] = pqm_release_note_parse((string) file_get_contents($path));
+        if ($section === null) {
+            $problems[] = "docs/release-notes/unreleased/$name starts with a heading that is not one of: ## " . implode(', ## ', PQM_NOTES_SECTIONS) . '.';
+        } elseif ($body === '') {
             $problems[] = "docs/release-notes/unreleased/$name is empty.";
+        } elseif (preg_match('/^#{1,6}[ \t]/m', $body)) {
+            $problems[] = "docs/release-notes/unreleased/$name holds a second heading: one note, one section, its heading on the first line or none.";
         }
     }
     return $problems;
+}
+
+/**
+ * A note's section and text: [section, body]. No heading = What's new. A first line starting with
+ * `#` that is not one of the four headings (any case, trailing spaces allowed) gives section null.
+ */
+function pqm_release_note_parse(string $raw): array {
+    $text = trim(str_replace(["\r\n", "\r"], "\n", preg_replace('/\A\xEF\xBB\xBF/', '', $raw)));
+    if (!preg_match('/\A#{1,6}[ \t]/', $text)) {
+        return ["What's new", $text];
+    }
+    [$first, $rest] = array_pad(explode("\n", $text, 2), 2, '');
+    foreach (PQM_NOTES_SECTIONS as $section) {
+        if (preg_match('/\A##[ \t]+(.+?)[ \t]*\z/', str_replace("\u{2019}", "'", $first), $m) && strtolower($m[1]) === strtolower($section)) {
+            return [$section, trim($rest)];
+        }
+    }
+    return [null, trim($rest)];
 }
 
 /** The note files of the folder, in natural order of file name. */
@@ -69,31 +97,23 @@ function pqm_release_note_files(string $root): array {
 function pqm_join_release_notes(string $root): string {
     $sections = array_fill_keys(PQM_NOTES_SECTIONS, []);
     foreach (pqm_release_note_files($root) as $name) {
-        $text    = str_replace("\r\n", "\n", trim((string) file_get_contents($root . '/docs/release-notes/unreleased/' . $name)));
-        $section = "What's new";
-        if (preg_match('/^## +(.+?) *\n+/', $text . "\n", $m)) {
-            $section = $m[1];
-            $text    = trim(substr($text, strlen($m[0])));
-            if ($text === '') {
-                continue;
-            }
-        }
-        $sections[$section][] = $text;
+        [$section, $text] = pqm_release_note_parse((string) file_get_contents($root . '/docs/release-notes/unreleased/' . $name));
+        $sections[$section ?? "What's new"][] = $text; // a bad heading is refused before any join is written
     }
+    // Every release opens with Upgrading, as each <version>.md has since 4.0.0: a site owner reads first whether there is anything to do.
+    $sections[PQM_NOTES_SECTIONS[0]] = $sections[PQM_NOTES_SECTIONS[0]] ?: ['Nothing to do: this release has no upgrade steps.'];
     $out = [];
     foreach ($sections as $heading => $bodies) {
         if ($bodies) {
             $out[] = "## $heading\n\n" . implode("\n\n", $bodies);
         }
     }
-    return $out
-        ? implode("\n\n", $out) . "\n"
-        : "## Upgrading from an earlier version\n\nNothing to do: this release has no upgrade steps.\n";
+    return implode("\n\n", $out) . "\n";
 }
 
 /** Writes <version>.md from the folder and removes the note files. Returns the path written. */
 function pqm_release_notes_release(string $root, string $version): string {
-    if (!preg_match('/^\d+\.\d+\.\d+$/', $version)) {
+    if (!preg_match('/\A\d+\.\d+\.\d+\z/', $version)) {
         throw new RuntimeException("'$version' is not a version like 4.4.0.");
     }
     $target = "$root/docs/release-notes/$version.md";
@@ -103,10 +123,20 @@ function pqm_release_notes_release(string $root, string $version): string {
     if ($problems = pqm_release_notes_problems($root)) {
         throw new RuntimeException("Nothing was changed:\n- " . implode("\n- ", $problems));
     }
-    $files = pqm_release_note_files($root);
-    file_put_contents($target, pqm_join_release_notes($root));
+    $files  = pqm_release_note_files($root);
+    $joined = pqm_join_release_notes($root);
+    // The notes are deleted only once the joined file is on disk, whole.
+    if (@file_put_contents($target, $joined) !== strlen($joined) || file_get_contents($target) !== $joined) {
+        throw new RuntimeException("docs/release-notes/$version.md could not be written: the notes were left in place.");
+    }
+    $left = [];
     foreach ($files as $name) {
-        unlink($root . '/docs/release-notes/unreleased/' . $name);
+        if (!@unlink($root . '/docs/release-notes/unreleased/' . $name)) {
+            $left[] = $name;
+        }
+    }
+    if ($left) {
+        throw new RuntimeException("docs/release-notes/$version.md was written, but these notes could not be deleted; delete them by hand: " . implode(', ', $left));
     }
     return $target;
 }
