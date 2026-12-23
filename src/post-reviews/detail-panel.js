@@ -190,6 +190,7 @@ function CommandButton( {
 
 function ReviewTab( {
 	row,
+	rows,
 	editLink,
 	viewer,
 	disabled,
@@ -215,7 +216,7 @@ function ReviewTab( {
 					editLink={ editLink }
 				/>
 			) }
-			{ state === 'done' && <ReviewSummary row={ row } /> }
+			{ state === 'done' && <ReviewSummary row={ row } rows={ rows } /> }
 			<div className="pqm-panel-actions">
 				{ editLink && (
 					<Button variant="primary" href={ editLink }>
@@ -488,6 +489,7 @@ export default function DetailPanel( {
 						return (
 							<ReviewTab
 								row={ latest.review }
+								rows={ rows }
 								latest={ latest }
 								editLink={ editLink }
 								viewer={ viewer }
