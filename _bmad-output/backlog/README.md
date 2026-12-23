@@ -26,7 +26,7 @@ On 2026-12-23 the open backlog moved to the Jira space `PQM`. This folder keeps 
 | 29 | `story-usage-and-cost-tab.md` | `PQM-24` | A Settings tab shows AI usage and limits what model calls may consume | `PQM-5` |
 | 30 | `story-free-models.md` | `PQM-28` | The AI Model section can use free models | `PQM-5` |
 | 37 | `story-author-voice-on-profile.md` | `PQM-29` | Each author writes in their own voice, within the editorial standards | `PQM-4` |
-| 39 | `story-scores-by-author.md` | `PQM-30` | An Administrator sees scores by author and spots who needs help | `PQM-4` |
+| 39 | `story-scores-by-author.md` | `PQM-30` | An author sees which of their own posts to strengthen next (reframed on 2026-12-23 to follow the North Star; first "An Administrator sees scores by author and spots who needs help") | `PQM-4` |
 | 53 | `story-value-messaging-kpis.md` | `PQM-43` | The promotional wording states the plugin's added value in measured KPIs | `PQM-3` |
 | 60 | `story-copywriting-skill-one-messaging-source.md` | `PQM-44` | A copywriting skill writes every public surface from one messaging source | `PQM-3` |
 | 61 | `story-in-plugin-nudges-free-to-pro.md` | `PQM-45` | The plugin's upgrade and engagement moments nudge an interested user without nagging | `PQM-3` |
