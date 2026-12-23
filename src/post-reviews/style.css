@@ -108,11 +108,127 @@
    visible widths + 20px padding per column + the 16em Post floor, with
    the bulk column on (and, for Agents run, the Yoast column); without
    them, a column leaves early. */
-/* Published leaves first, before Agents run (PQM-48): its 10.5em and 20px of
-   padding, about 12em at 14px, on top of the widest limit below. */
-@container (max-width: 116.5em) {
-	.pqm-posts-table .pqm-col-published,
-	.pqm-posts-table .pqm-cell-published {
+/* Published leaves first (PQM-48), before any column the user keeps that
+   the rules below drop, and only when the kept columns leave it no room:
+   with every column on it needs 116.5em (its 10.5em and 20px of padding on
+   top of Agents run's limit); each column switched off gives its room back.
+   The table names the limit as .pqm-published-<em> (publishedLimit() in
+   view-prefs.js, rounded up to one of these widths). */
+@container (max-width: 117em) {
+	.pqm-posts-table.pqm-published-117 .pqm-col-published,
+	.pqm-posts-table.pqm-published-117 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 113em) {
+	.pqm-posts-table.pqm-published-113 .pqm-col-published,
+	.pqm-posts-table.pqm-published-113 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 109em) {
+	.pqm-posts-table.pqm-published-109 .pqm-col-published,
+	.pqm-posts-table.pqm-published-109 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 105em) {
+	.pqm-posts-table.pqm-published-105 .pqm-col-published,
+	.pqm-posts-table.pqm-published-105 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 101em) {
+	.pqm-posts-table.pqm-published-101 .pqm-col-published,
+	.pqm-posts-table.pqm-published-101 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 97em) {
+	.pqm-posts-table.pqm-published-97 .pqm-col-published,
+	.pqm-posts-table.pqm-published-97 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 93em) {
+	.pqm-posts-table.pqm-published-93 .pqm-col-published,
+	.pqm-posts-table.pqm-published-93 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 89em) {
+	.pqm-posts-table.pqm-published-89 .pqm-col-published,
+	.pqm-posts-table.pqm-published-89 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 85em) {
+	.pqm-posts-table.pqm-published-85 .pqm-col-published,
+	.pqm-posts-table.pqm-published-85 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 81em) {
+	.pqm-posts-table.pqm-published-81 .pqm-col-published,
+	.pqm-posts-table.pqm-published-81 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 77em) {
+	.pqm-posts-table.pqm-published-77 .pqm-col-published,
+	.pqm-posts-table.pqm-published-77 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 73em) {
+	.pqm-posts-table.pqm-published-73 .pqm-col-published,
+	.pqm-posts-table.pqm-published-73 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 69em) {
+	.pqm-posts-table.pqm-published-69 .pqm-col-published,
+	.pqm-posts-table.pqm-published-69 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 65em) {
+	.pqm-posts-table.pqm-published-65 .pqm-col-published,
+	.pqm-posts-table.pqm-published-65 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 61em) {
+	.pqm-posts-table.pqm-published-61 .pqm-col-published,
+	.pqm-posts-table.pqm-published-61 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 57em) {
+	.pqm-posts-table.pqm-published-57 .pqm-col-published,
+	.pqm-posts-table.pqm-published-57 .pqm-cell-published {
+		display: none;
+	}
+}
+
+@container (max-width: 53em) {
+	.pqm-posts-table.pqm-published-53 .pqm-col-published,
+	.pqm-posts-table.pqm-published-53 .pqm-cell-published {
 		display: none;
 	}
 }

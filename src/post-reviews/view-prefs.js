@@ -36,6 +36,64 @@ export const OPTIONAL_COLUMNS = [
 export const DEFAULT_HIDDEN = [ 'published' ];
 
 /**
+ * The room (em at the table's 14px) each optional column takes: its width in
+ * style.css plus 20px of padding, rounded down.
+ */
+const COLUMN_ROOM = {
+	score: 7,
+	yoast: 10.5,
+	status: 12,
+	progress: 17,
+	updated: 11.75,
+	reviewed: 14,
+};
+
+/**
+ * The container widths (em) at which style.css can drop Published, widest
+ * first; each has its rule `.pqm-published-<width>`.
+ */
+export const PUBLISHED_LIMITS = [
+	117, 113, 109, 105, 101, 97, 93, 89, 85, 81, 77, 73, 69, 65, 61, 57, 53,
+];
+
+/**
+ * PQM-48: the container width (em) under which Published leaves, so it
+ * leaves first (before any column the user keeps that the width rules drop:
+ * Agents run under 104.5em, Updated under 87.5em with the Yoast column or
+ * 76.5em without, Yoast SEO under 75.5em, Last reviewed under 65em) and only
+ * when the columns the user keeps leave it no room. With every column on, it
+ * needs 116.5em; each column switched off (or Yoast SEO absent) gives its room
+ * back. Rounded up to one of PUBLISHED_LIMITS; null when the table's own
+ * minimum width (51em) already covers it.
+ *
+ * @param {Set<string>} visible The optional columns shown.
+ * @return {number|null} One of PUBLISHED_LIMITS, or null.
+ */
+export function publishedLimit( visible ) {
+	let floor = 0;
+	if ( visible.has( 'progress' ) ) {
+		floor = 104.5;
+	} else if ( visible.has( 'updated' ) ) {
+		floor = visible.has( 'yoast' ) ? 87.5 : 76.5;
+	} else if ( visible.has( 'yoast' ) ) {
+		floor = 75.5;
+	} else if ( visible.has( 'reviewed' ) ) {
+		floor = 65;
+	}
+	let room = 116.5;
+	Object.keys( COLUMN_ROOM ).forEach( ( key ) => {
+		if ( ! visible.has( key ) ) {
+			room -= COLUMN_ROOM[ key ];
+		}
+	} );
+	const limit = Math.max( floor, room );
+	if ( limit <= 51 ) {
+		return null;
+	}
+	return PUBLISHED_LIMITS.filter( ( width ) => width >= limit ).pop() ?? null;
+}
+
+/**
  * @param {unknown} value A stored page size.
  * @return {number} The size, or 20 for anything not in PAGE_SIZES.
  */
