@@ -306,6 +306,17 @@ afterEach( () => {
 	jest.useRealTimers();
 } );
 
+/**
+ * Whether `a` comes before `b` in document order.
+ *
+ * @param {Node} a First node.
+ * @param {Node} b Second node.
+ * @return {boolean} True when a precedes b.
+ */
+function precedes( a, b ) {
+	return Math.floor( a.compareDocumentPosition( b ) / 4 ) % 2 === 1;
+}
+
 test( 'postquality_post=9: GET /posts asks for post 9 only, its panel opens on Review, "Show all posts" is offered', async () => {
 	await open( `${ PAGE }&postquality_post=9` );
 
@@ -321,6 +332,43 @@ test( 'postquality_post=9: GET /posts asks for post 9 only, its panel opens on R
 	expect( panel.textContent ).toContain( 'Edit for post 9.' );
 	expect( showAll() ).toBeDefined();
 	expect( window.location.search ).toContain( 'postquality_post=9' );
+} );
+
+test( 'Review tab: the edits come before the score and the pillars; none: a plain sentence', async () => {
+	await open( `${ PAGE }&postquality_post=9` );
+
+	const panel = document.getElementById( 'pqm-detail-9' );
+	const heading = [ ...panel.querySelectorAll( 'h3' ) ].find(
+		( h ) => h.textContent === 'What would make this post stronger'
+	);
+	const edits = panel.querySelector( '.pqm-top-edits' );
+	const meta = panel.querySelector( '.pqm-result-meta' );
+	const pillars = panel.querySelector( '.pqm-pillars' );
+	expect( precedes( heading, edits ) ).toBe( true );
+	expect( precedes( edits, meta ) ).toBe( true );
+	expect( precedes( meta, pillars ) ).toBe( true );
+
+	await open( `${ PAGE }&postquality_post=9`, {
+		items: [ item( 9, 'Linked post' ) ],
+		reviews: [
+			{
+				id: 1,
+				command: 'review',
+				status: 'needs_revision',
+				overall_score: 64,
+				result_data: { top_edits: [] },
+				reviewed_at: '2026-11-01 10:00:00',
+				reviewed_at_display: '2026-11-01 10:00',
+			},
+		],
+	} );
+	const empty = document.getElementById( 'pqm-detail-9' );
+	expect( empty.textContent ).toContain(
+		'This review came back without suggested edits.'
+	);
+	expect( empty.querySelector( '.pqm-score-badge' ).textContent ).toBe(
+		'64'
+	);
 } );
 
 test( '"Show all posts" fetches the whole list again and drops postquality_post from the address', async () => {

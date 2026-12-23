@@ -241,6 +241,17 @@ afterAll( () => {
 	delete window.postqualityCommandLabels;
 } );
 
+/**
+ * Whether `a` comes before `b` in document order.
+ *
+ * @param {Node} a First node.
+ * @param {Node} b Second node.
+ * @return {boolean} True when a precedes b.
+ */
+function precedes( a, b ) {
+	return Math.floor( a.compareDocumentPosition( b ) / 4 ) % 2 === 1;
+}
+
 test( 'block editor, unsaved changes, the save succeeds: Save and review saves, then the run starts', async () => {
 	mockEditor.dirty = true;
 	mockEditor.savePost = jest.fn( () => {
@@ -365,6 +376,30 @@ test( 'result: the score with its status badge, the date, the top edits and the 
 	expect( link.textContent ).toBe( 'Open full review' );
 	expect( action().textContent ).toBe( 'Re-run Review' );
 	expect( status() ).toBe( '' );
+} );
+
+test( 'result: the edits come before the score and the pillars; none: a plain sentence', async () => {
+	await mount( {}, [ DONE ] );
+
+	const heading = [ ...document.querySelectorAll( 'h3' ) ].find(
+		( h ) => h.textContent === 'What would make this post stronger'
+	);
+	const edits = document.querySelector( '.pqm-top-edits' );
+	const meta = document.querySelector( '.pqm-result-meta' );
+	const pillars = document.querySelector( '.pqm-pillars' );
+	expect( precedes( heading, edits ) ).toBe( true );
+	expect( precedes( edits, meta ) ).toBe( true );
+	expect( precedes( meta, pillars ) ).toBe( true );
+	expect( heading.className ).toBe( 'pqm-detail-heading' );
+
+	await mount( {}, [ { ...DONE, result_data: { top_edits: [] } } ] );
+	expect( text() ).toContain(
+		'This review came back without suggested edits.'
+	);
+	expect( document.querySelector( '.pqm-top-edits' ) ).toBeNull();
+	expect( document.querySelector( '.pqm-score-badge' ).textContent ).toBe(
+		'64'
+	);
 } );
 
 test( 'running on load: the running note in the status region, then the result replaces it without a reload', async () => {
