@@ -132,12 +132,13 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($plugin_di
     $script_translations = array_merge($script_translations, $m[0]);
 }
 check('no load_plugin_textdomain( in the plugin outside vendor/' . ($loaders ? ' (found in ' . implode(', ', $loaders) . ')' : ''), $loaders === []);
-// Story 109: one call per build entry — the app and the post editor's meta box.
+// Story 109: one call per build entry — the app and the post editor's meta box; PQM-40 adds the Pro-only Categories page.
 sort($script_translations);
 check("the build entries' script translations name the handle and the domain, no path (" . count($script_translations) . ' call(s))',
-    count($script_translations) === 2
+    count($script_translations) === 3
     && preg_match("/^wp_set_script_translations\(\s*'postquality-app'\s*,\s*'postquality'\s*\);$/", $script_translations[0]) === 1
-    && preg_match("/^wp_set_script_translations\(\s*'postquality-meta-box'\s*,\s*'postquality'\s*\);$/", $script_translations[1]) === 1);
+    && preg_match("/^wp_set_script_translations\(\s*'postquality-categories'\s*,\s*'postquality'\s*\);$/", $script_translations[1]) === 1 // PQM-40: the Pro-only Categories page
+    && preg_match("/^wp_set_script_translations\(\s*'postquality-meta-box'\s*,\s*'postquality'\s*\);$/", $script_translations[2]) === 1);
 check('no languages/ folder ships', !file_exists($plugin_dir . '/languages'));
 
 echo "Row 5 — the tests/i18n fixtures parse and name strings the plugin still uses\n";
