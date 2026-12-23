@@ -320,6 +320,9 @@ class PostQuality_DB {
      *     @type string   $search     Story 171: a prefilter on the stored title (`LIKE %term%`, wildcards escaped); '' = none.
      *     @type string   $post_status Story 171: 'publish' keeps published posts only; '' = published and pending.
      *     @type string   $in_flight  Story 171: a command; only posts whose latest row of it is `processing` and younger than 15 minutes (bug 142). '' = none.
+     *     @type int      $author     PQM-47: posts by this user id only (a prepared `p.post_author = %d`). 0 = every author.
+     *     @type string   $updated_cutoff PQM-47: GMT 'Y-m-d H:i:s' bound on `modified_gmt`; paired with $updated_mode. '' = no date filter.
+     *     @type string   $updated_mode   PQM-47: 'after' keeps modified_gmt >= cutoff, 'before' keeps modified_gmt < cutoff.
      *     @type bool     $count      Story 171: false skips the COUNT(*) query (total 0, pages 0) for callers that count themselves.
      * Every orderby but 'priority' ends on `p.ID` in the sort's own direction (bug 179; 'date' is story 171, 'modified' story 176: `modified_gmt` = GREATEST(post_modified_gmt, post_date_gmt), the date the items carry), so the order is total and a post sits on one page only.
      * }
@@ -341,6 +344,9 @@ class PostQuality_DB {
             'search'    => '',
             'post_status' => '',
             'in_flight' => '',
+            'author'    => 0,
+            'updated_cutoff' => '',
+            'updated_mode'   => '',
             'count'     => true,
         ];
         $args = wp_parse_args( $args, $defaults );
@@ -383,6 +389,15 @@ class PostQuality_DB {
         }
         if ( 'publish' === $args['post_status'] ) {
             $where_clauses[] = "p.post_status = 'publish'";
+        }
+        // PQM-47: author and update date, each prepared. The date is the Updated column's (modified_gmt).
+        if ( (int) $args['author'] > 0 ) {
+            $where_clauses[] = $wpdb->prepare( 'p.post_author = %d', (int) $args['author'] );
+        }
+        if ( '' !== (string) $args['updated_cutoff'] && in_array( $args['updated_mode'], [ 'after', 'before' ], true ) ) {
+            $operator        = 'after' === $args['updated_mode'] ? '>=' : '<';
+            // phpcs:ignore WordPress.DB.PreparedSQL -- $operator is a code constant.
+            $where_clauses[] = $wpdb->prepare( "GREATEST(p.post_modified_gmt, p.post_date_gmt) {$operator} %s", (string) $args['updated_cutoff'] );
         }
         if ( '' !== (string) $args['in_flight'] ) {
             // The latest row per post+command is MAX(id), as get_in_flight_for_posts() reads it (bug 137).

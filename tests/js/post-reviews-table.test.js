@@ -108,7 +108,21 @@ jest.mock(
 		Notice: ( { status, children } ) => (
 			<div className={ 'mock-notice-' + status }>{ children }</div>
 		),
-		SelectControl: () => null,
+		// A real <select> (PQM-47): the Updated filter is driven through it.
+		SelectControl: ( { className, label, value, options, onChange } ) => (
+			<select
+				className={ className }
+				aria-label={ label }
+				value={ value }
+				onChange={ ( e ) => onChange( e.target.value ) }
+			>
+				{ options.map( ( o ) => (
+					<option key={ o.value } value={ o.value }>
+						{ o.label }
+					</option>
+				) ) }
+			</select>
+		),
 		// The toasts' text, so a test can read them (bug 153).
 		SnackbarList: ( { notices } ) => (
 			<ul className="mock-toasts">
@@ -1227,6 +1241,90 @@ test( 'author line (story 176): the name sits under the title, outside the link;
 	expect( cells[ 0 ].querySelector( 'a' ).contains( line ) ).toBe( false );
 	expect( cells[ 1 ].querySelector( '.pqm-cell-author' ) ).toBeNull();
 	expect( titles() ).toEqual( [ 'With author', 'Author gone' ] );
+} );
+
+test( 'author filter (PQM-47): the name is a button, it sends author, writes the address, labels the filter and clears', async () => {
+	await open( PAGE, {
+		items: [
+			item( 3, 'By Jane', { author: 'Jane Doe', author_id: 7 } ),
+			item( 9, 'By John', { author: 'John Roe', author_id: 8 } ),
+		],
+	} );
+	expect( lastListArgs() ).not.toHaveProperty( 'author' );
+
+	const button = document.querySelector( '.pqm-author-filter' );
+	expect( button.getAttribute( 'aria-label' ) ).toBe(
+		'Show only posts by Jane Doe'
+	);
+	await act( async () => {
+		button.click();
+	} );
+	await settle();
+
+	expect( lastListArgs().author ).toBe( '7' );
+	expect( lastListArgs().page ).toBe( '1' );
+	expect( window.location.search ).toContain( 'author=7' );
+	expect(
+		document.querySelector( '.pqm-filter-author' ).textContent
+	).toContain( 'Author: Jane Doe' );
+
+	// "Clear filters" is offered when nothing matches and drops the author.
+	await act( async () => {
+		document.querySelector( '.pqm-filter-author-remove' ).click();
+	} );
+	await settle();
+	expect( lastListArgs() ).not.toHaveProperty( 'author' );
+	expect( window.location.search ).not.toContain( 'author' );
+	expect( document.querySelector( '.pqm-filter-author' ) ).toBeNull();
+} );
+
+test( 'author and updated in the address are restored on reload, sent, and dropped by "Clear filters" (PQM-47)', async () => {
+	await open( `${ PAGE }&author=7&updated=12m`, { items: [] } );
+
+	expect( lastListArgs().author ).toBe( '7' );
+	expect( lastListArgs().updated ).toBe( '12m' );
+	const empty = document.querySelector( '.pqm-empty-filtered' );
+	expect( empty.textContent ).toContain( 'No posts match these filters.' );
+
+	await act( async () => {
+		empty.querySelector( 'button' ).click();
+	} );
+	await settle();
+	expect( lastListArgs() ).not.toHaveProperty( 'author' );
+	expect( lastListArgs() ).not.toHaveProperty( 'updated' );
+	expect( window.location.search ).toBe( '?page=postquality-posts' );
+} );
+
+test( 'the Updated select sends updated, returns to page 1, drops the default from the address; a bad address value is ignored (PQM-47)', async () => {
+	await open( `${ PAGE }&paged=2&updated=bogus&author=abc` );
+	expect( lastListArgs() ).not.toHaveProperty( 'updated' );
+	expect( lastListArgs() ).not.toHaveProperty( 'author' );
+
+	const select = document.querySelector( '.pqm-filter-updated' );
+	await act( async () => {
+		const setter = Object.getOwnPropertyDescriptor(
+			window.HTMLSelectElement.prototype,
+			'value'
+		).set;
+		setter.call( select, '30d' );
+		select.dispatchEvent( new window.Event( 'change', { bubbles: true } ) );
+	} );
+	await settle();
+	expect( lastListArgs().updated ).toBe( '30d' );
+	expect( lastListArgs().page ).toBe( '1' );
+	expect( window.location.search ).toContain( 'updated=30d' );
+
+	await act( async () => {
+		const setter = Object.getOwnPropertyDescriptor(
+			window.HTMLSelectElement.prototype,
+			'value'
+		).set;
+		setter.call( select, '' );
+		select.dispatchEvent( new window.Event( 'change', { bubbles: true } ) );
+	} );
+	await settle();
+	expect( lastListArgs() ).not.toHaveProperty( 'updated' );
+	expect( window.location.search ).not.toContain( 'updated' );
 } );
 
 test( 'the open detail row spans every column, the new one included (7 + the bulk checkbox)', async () => {
