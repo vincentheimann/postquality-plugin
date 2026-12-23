@@ -546,7 +546,7 @@ test( 'running on load: the running note in the status region, then the result r
 
 	expect( status() ).not.toContain( 'is running in n8n' );
 	expect( status() ).toContain(
-		'Review complete — score 64, Needs revision.'
+		'Review done — next: Shorten the intro. Score 64.'
 	);
 	expect( document.querySelector( '.pqm-score-badge' ).textContent ).toBe(
 		'64'

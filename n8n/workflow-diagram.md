@@ -138,6 +138,11 @@ Contract details, by the workflow version that introduced them:
   BLOG'S EDITORIAL ADVICE (follow where it fits the author's voice)", apart from the post, which only the
   user message carries. Review and Rewrite say "Keep the author's own voice, and speak about the post, not
   the writer."
+- **The chat report leads with the next step (v12 revision 2, PQM-73).** Parse Review Result and Parse
+  Audit Result build the report as "What would make this post stronger" (the top edits), then the overall
+  line with the status label, then the pillar table; every score reads out of 100 (`72/100`), as on the
+  screens. Before revision 2 the table came first and scores read out of 10. The Score command's Yoast
+  report keeps its own format.
 - **A call the workflow cannot run is refused in the answer (v12 revision 2, PQM-86).** The Webhook Trigger
   answers through Respond to Webhook nodes (response mode "Using Respond to Webhook node"). Parse Input marks
   `refused` a call with no `command`, a command no PostQuality template knows (`apply` since PQM-85) or no

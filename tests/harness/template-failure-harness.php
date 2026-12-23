@@ -645,6 +645,31 @@ foreach ($variants as $variant => $t) {
     }
 }
 
+/* ─── PQM-73: the chat report leads with what would make the post stronger, then the overall line, then the table, out of 100 ── */
+$review_73 = json_decode($review_json, true); // overall 72, pillars 80 / 70 / 65 / 75, top edits a, b, c
+$audit_73  = ['review' => $review_73, 'takeaways' => $audit_takeaways, 'sources' => $sources, 'seo' => $seo];
+foreach ($variants as $variant => $t) {
+    echo "Chat report order and scale ($variant template)\n";
+    $tn = array_column($t['nodes'], null, 'name');
+    $reports = ['Parse Review Result' => ['review', $review_73]];
+    if (isset($tn['Parse Audit Result'])) {
+        $reports['Parse Audit Result'] = ['audit', $audit_73];
+    }
+    foreach ($reports as $parse => [$command, $obj]) {
+        $item = run_code($parse, text_reply(json_encode($obj)), parse_refs(parsed_input($command, [], $tn), $parse), $tn);
+        $chat = $item['chat_message'];
+        $edits   = strpos($chat, "🔧 **What would make this post stronger:**\n1. a\n2. b\n3. c");
+        $overall = strpos($chat, '**Overall: 🟢 Ready to ship** (72/100)');
+        $table   = strpos($chat, '| Dimension |');
+        check("$variant, $parse: the edits first, then the overall line, then the table",
+            $edits !== false && $overall !== false && $table !== false && $edits < $overall && $overall < $table);
+        check("$variant, $parse: scores out of 100, never out of 10", str_contains($chat, '80/100') && str_contains($chat, '65/100') && !str_contains($chat, '/10 ') && !str_contains($chat, '/10)') && !preg_match('#\d/10\b#', $chat));
+        check("$variant, $parse: no grade word beyond the status label",
+            !preg_match('/\b(Exceptional|Strong|Decent|Weak|Poor|Excellent|Bad|Fail(ed)?)\b/i', $chat));
+        check("$variant, $parse: the stored score and status are unchanged (72, ship)", post_body($item, $tn)['overall_score'] === 72 && post_body($item, $tn)['status'] === 'ship');
+    }
+}
+
 /* ─── PQM-86: a call no site could store a result for is refused at once, with no callback ── */
 foreach ($variants as $variant => $t) {
     echo "Refused at once ($variant template)\n";
