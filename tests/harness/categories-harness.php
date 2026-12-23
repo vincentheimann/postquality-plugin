@@ -369,6 +369,28 @@ World::$posts[2]['post_title'] = 'WordPress repaired';
 $again = pass(['only' => [2], 'started_at' => $run['started_at'], 'totals' => ['read' => 2, 'not_read' => 0, 'with_proposals' => 2]]);
 check('"Run again for the posts not read" reads only that post and then writes the marker', $again['read'] === 1 && $again['done'] && $again['marker'] && count(World::rows_of('categories', 2)) === 1 && data_of(World::rows_of('categories', 0)[0])['read'] === 3);
 
+echo "Row — \"Run again\" with more posts than a batch: the rest comes back, nothing is dropped, the marker waits for the last\n";
+World::reset();
+caps('postquality_run_paid_agents', 'postquality_view_reviews');
+World::term(1, 'Uncategorized'); World::term(10, 'WordPress', 'WordPress');
+for ($i = 1; $i <= 30; $i++) { World::post($i, "WordPress \xFF $i", 'x'); }
+$run = full_pass();
+check('30 unreadable posts: 30 not read, no marker', count($run['not_read']) === 30 && World::rows_of('categories', 0) === []);
+for ($i = 1; $i <= 30; $i++) { World::$posts[$i]['post_title'] = "WordPress $i"; }
+$ids_unread = array_reverse(array_column($run['not_read'], 'post_id'));
+$a = pass(['only' => $ids_unread, 'started_at' => $run['started_at'], 'totals' => ['read' => 0, 'not_read' => 0, 'with_proposals' => 0]]);
+check('first retry batch reads ' . PostQuality_Categories::BATCH_SIZE . ', hands back the other 5, is not done, writes no marker', $a['read'] === 25 && $a['rest'] === [26, 27, 28, 29, 30] && $a['done'] === false && $a['marker'] === false && World::rows_of('categories', 0) === []);
+$b = pass(['only' => $a['rest'], 'started_at' => $run['started_at'], 'totals' => ['read' => 25, 'not_read' => 0, 'with_proposals' => 25]]);
+check('the second reads the last 5, is done and writes the marker with every post counted', $b['read'] === 5 && $b['rest'] === [] && $b['done'] && $b['marker'] && data_of(World::rows_of('categories', 0)[0])['read'] === 30 && count(World::rows_of('categories')) === 31);
+World::$rows = []; World::$next_id = 1;
+$ticks = [0.0, 0.0, 5.0, 11.0, 12.0];
+PostQuality_Categories::$clock = static function () use (&$ticks) { return count($ticks) > 1 ? array_shift($ticks) : $ticks[0]; };
+$slow = pass(['only' => [3, 1, 2, 4], 'started_at' => $run['started_at'], 'totals' => ['read' => 0, 'not_read' => 0, 'with_proposals' => 0]]);
+PostQuality_Categories::$clock = null;
+check('a slow retry batch hands back the posts it did not reach, in order, and is not done', $slow['done'] === false && $slow['read'] >= 1 && $slow['rest'] === array_slice([1, 2, 3, 4], $slow['read']) && !$slow['marker']);
+$c = pass(['only' => [999], 'started_at' => $run['started_at'], 'totals' => ['read' => 0, 'not_read' => 1, 'with_proposals' => 0]]);
+check('a retry with posts still unread before writes no marker; an id that is no published post is dropped, not looped on', $c['done'] && $c['rest'] === [] && $c['marker'] === false);
+
 World::reset();
 caps('postquality_run_paid_agents', 'postquality_view_reviews');
 World::term(1, 'Uncategorized'); World::term(10, 'WordPress', 'WordPress');

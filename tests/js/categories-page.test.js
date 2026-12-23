@@ -340,6 +340,98 @@ describe( 'running the pass', () => {
 		expect( text() ).toContain( 'The pass is complete' );
 	} );
 
+	it( 'sends the posts not read a batch at a time, from the rest of each answer, until done', async () => {
+		const broken = [ 3, 5, 8 ].map( ( id ) => ( {
+			post_id: id,
+			title: `Broken ${ id }`,
+			reason: 'The text has characters that cannot be read.',
+		} ) );
+		const answers = [
+			{
+				started_at: '2026-12-23 10:00:00',
+				next_after_id: 9,
+				done: true,
+				read: 6,
+				with_proposals: 2,
+				not_read: broken,
+				rest: [],
+				marker: false,
+			},
+			{
+				started_at: '2026-12-23 10:00:00',
+				next_after_id: 5,
+				done: false,
+				read: 1,
+				with_proposals: 0,
+				not_read: [ broken[ 1 ] ],
+				rest: [ 8 ],
+				marker: false,
+			},
+			{
+				started_at: '2026-12-23 10:00:00',
+				next_after_id: 8,
+				done: true,
+				read: 1,
+				with_proposals: 1,
+				not_read: [],
+				rest: [],
+				marker: false,
+			},
+		];
+		let n = 0;
+		play( { list: LIST, pass: () => answers[ n++ ] } );
+		await mount();
+		await act( async () => {
+			button( 'Run the Categories pass' ).click();
+		} );
+		await flush();
+		await act( async () => {
+			button( 'Run again for the posts not read' ).click();
+		} );
+		await flush();
+
+		const retries = calls
+			.filter( ( c ) => c.path === PASS_PATH )
+			.slice( 1 );
+		expect( retries.map( ( c ) => c.data.only ) ).toEqual( [
+			[ 3, 5, 8 ],
+			[ 8 ],
+		] );
+		// The failure of the first retry batch is counted, so the server writes no marker.
+		expect( retries[ 1 ].data.totals.not_read ).toBe( 1 );
+		expect( text() ).toContain( 'Broken 5' );
+		expect( text() ).not.toContain( 'Broken 3' );
+	} );
+
+	it( 'offers no "Run again" after a pass that stopped half-way', async () => {
+		let n = 0;
+		apiFetch.mockImplementation( ( { path } ) => {
+			if ( path.startsWith( PROPOSALS_PATH ) ) {
+				return Promise.resolve( LIST );
+			}
+			n++;
+			return n === 1
+				? Promise.resolve( {
+						started_at: '2026-12-23 10:00:00',
+						next_after_id: 25,
+						done: false,
+						read: 24,
+						with_proposals: 1,
+						not_read: [
+							{ post_id: 4, title: 'Broken post', reason: 'r' },
+						],
+					} )
+				: Promise.reject( new Error( 'Gateway timeout' ) );
+		} );
+		await mount();
+		await act( async () => {
+			button( 'Run the Categories pass' ).click();
+		} );
+		await flush();
+		expect( text() ).toContain( 'Broken post' );
+		expect( button( 'Run again for the posts not read' ) ).toBeUndefined();
+	} );
+
 	it( 'says so when no category has names, without a second request', async () => {
 		play( {
 			list: LIST,
