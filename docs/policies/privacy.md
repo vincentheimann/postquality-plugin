@@ -28,6 +28,8 @@ Nothing is sent before you configure a webhook address or connect an n8n instanc
 
 Deleting the plugin (not just deactivating it) removes the table, the settings (the n8n address and API key included), the counters and the capabilities. It leaves `fs_accounts`, the record Freemius keeps in your site's database for every Freemius-powered plugin or theme on the site. After an opt-in or a license activation that record holds the name and email address of the connected Freemius account and, if you activated a license, its key; you can delete it once no other Freemius-powered plugin or theme is installed.
 
+You can also remove what the plugin stores without deleting it: an Administrator opens Settings → Danger Zone and can delete all review results, reset the settings (the webhook token and the n8n address stay), or delete all plugin data, which removes the same things as deleting the plugin and then sets the plugin up again with an empty table and the default role choices. The last one leaves `fs_accounts` and your license in place, as deleting the plugin does, and removes nothing from n8n unless you tick the box that asks it to remove the workflow and credentials the plugin created there. Reviews can be downloaded as a JSON file first.
+
 ### Visitors to your site
 
 The plugin runs in WP Admin only. It sets no cookies, loads nothing from third parties on your public pages and collects nothing about your visitors.

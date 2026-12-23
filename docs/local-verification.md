@@ -300,6 +300,16 @@ lwp --skip-plugins eval 'echo is_dir( WPMU_PLUGIN_DIR ) ? implode( " ", array_di
 
 Expected: `preview: removed`, then `mu-plugins folder: removed` when the walk created it (`rmdir` leaves a folder that is not empty); in step 9 `no debug.log`, or only WP-CLI's own lines (a line `PostQuality directory preview: missing …` names what the preview lacked, and the screens then showed the directory's real answer); step 11's three "same"; `mu-plugins: same, the preview is gone`. Step 10 can print `debug.log deleted` after step 9's `no debug.log`: its `plugin install` and `import` run while the log is still on, with the preview already gone. Step 11's plugin list would show the preview too while its file stays (`must-use`), but not its folder; this last line covers both. The session cookie an agent minted is a session in the database, gone with step 10's import; `$S/md`, the captures and the cookie file go with `$S`.
 
+### Danger Zone (PQM-16)
+
+_Owner's look, on the showcase site after step 1's backup and step 2's install: one walk with a provisioned setup, one with a hand-made one. Each Modal is read for its wording; each action is then run and the site checked._
+
+1. Settings → Danger Zone (the last tab, an Administrator only; an Editor does not see it). Read the three rows: a red-bordered notice each, no button inside the Settings form, Save Changes hidden on the tab.
+2. With reviews stored, **Download reviews (JSON)** gives a file with every review. **Delete all reviews…**: the Modal lists the count, what stays, and keeps its button disabled until the site's host is typed. After it: Post Reviews is empty, Settings, the n8n connection and the quota counters are unchanged.
+3. **Reset settings…**: the Modal needs no typing. After it: the settings are the defaults, the webhook token and the n8n Webhook URL are unchanged, the setup guide starts again, reviews are unchanged.
+4. **Delete all plugin data…**: the Modal says the role choices and the webhook token change. On a provisioned setup the n8n box is offered and starts unticked; on a hand-made setup it is absent. After it (box unticked): the plugin is active, Settings opens, the setup guide starts again, the reviews table is empty, and nothing changed in n8n; with the box ticked, only the workflow and credentials the plugin created are gone from n8n, the hand-made objects stay.
+5. Read `debug.log` (step 9): no PHP notice from any of the four.
+
 ## A disposable n8n
 
 _Written by chore 105 on 2026-11-04, to prove the workflow template on a new n8n release (ADR 0017's n8n rule, the `/lcm` check) without touching the owner's n8n instance. Installs one n8n release from npm into the session's scratchpad, runs it on this PC beside the Local site, and deletes it after. No Docker, no WSL, and no script in the repository installs it: these steps are the recipe._

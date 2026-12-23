@@ -1,0 +1,22 @@
+/* PQM-16: the Danger Zone rows use core's notice-error border, not red buttons. */
+.pqm-danger-row.notice {
+	margin: 0 0 12px;
+	padding: 4px 16px 12px;
+	max-width: 760px;
+}
+.pqm-danger-row h3 {
+	margin: 0.8em 0 0.4em;
+}
+.pqm-danger-list {
+	list-style: disc;
+	margin: 0 0 12px 20px;
+}
+.pqm-danger-irreversible {
+	font-weight: 600;
+}
+.pqm-danger-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 16px;
+}

@@ -62,6 +62,9 @@
                 t.tabIndex = on ? 0 : -1;
                 panelOf(t).classList.toggle('is-active', on);
             });
+            // PQM-16: a panel outside the form (the Danger Zone) has nothing to save, so Save Changes hides on it.
+            var save = form && form.querySelector('p.submit');
+            if (save) save.hidden = !form.contains(panelOf(tab));
             if (!record) return;
             history.replaceState(null, '', tab.hash);
             // options.php redirects to the referer and keeps its fragment.

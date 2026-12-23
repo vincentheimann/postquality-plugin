@@ -106,6 +106,7 @@ require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-features.php';
 require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-blocks.php';
 require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-n8n.php';
 require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-rest-api.php';
+require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-danger-zone.php';
 require_once POSTQUALITY_PLUGIN_DIR . 'admin/class-pqm-admin.php';
 require_once POSTQUALITY_PLUGIN_DIR . 'admin/class-pqm-meta-box.php';
 
@@ -178,6 +179,7 @@ add_action('init', ['PostQuality_Activator', 'maybe_upgrade']);
 
 /* ─── REST API ───────────────────────────────────────────────────────── */
 add_action('rest_api_init', ['PostQuality_REST_API', 'register_routes']);
+add_action('rest_api_init', ['PostQuality_Danger_Zone', 'register_routes']); // PQM-16
 
 /* ─── Admin ──────────────────────────────────────────────────────────── */
 if (is_admin()) {
@@ -190,6 +192,7 @@ if (is_admin()) {
     add_action('wp_ajax_postquality_test_connection', ['PostQuality_Admin', 'ajax_test_connection']);
     add_action('wp_ajax_postquality_workflow_status', ['PostQuality_Admin', 'ajax_workflow_status']);
     add_action('admin_post_postquality_download_workflow', ['PostQuality_Admin', 'download_workflow']);
+    add_action('admin_post_postquality_download_reviews', ['PostQuality_Danger_Zone', 'download_reviews']); // PQM-16
     // Story 109: the PostQuality box under the content of posts, and its script on the post edit screens.
     add_action('add_meta_boxes_post', ['PostQuality_Meta_Box', 'register']);
     add_action('admin_enqueue_scripts', ['PostQuality_Meta_Box', 'enqueue']);
