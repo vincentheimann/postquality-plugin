@@ -3,7 +3,7 @@ title: 'A post with an empty title shows as blank on Post Reviews and the Dashbo
 type: 'bugfix'
 ticket: '184'
 created: '2026-12-22'
-status: in-review
+status: done
 baseline_revision: 'a395260'
 route: 'full'
 route_source: 'auto'
