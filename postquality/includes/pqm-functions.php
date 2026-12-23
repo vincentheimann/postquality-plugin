@@ -171,9 +171,11 @@ function postquality_model_registry(): array
 
 /**
  * Capabilities for a model ID. Unknown IDs (the Custom escape hatch) get a
- * conservative profile: no sampling, no effort, no thinking parameter, the
- * plain output budget — every current Claude model accepts that request
- * shape.
+ * conservative profile: no sampling, no effort, no thinking parameter —
+ * every current Claude model accepts that request shape — and, because most
+ * current models think when the thinking key is omitted and thinking counts
+ * against max_tokens, the shared thinking reserve on top of the agent's
+ * budget (a ceiling: only the tokens used are billed).
  */
 function postquality_model_caps(string $model): array
 {
@@ -183,7 +185,7 @@ function postquality_model_caps(string $model): array
         'group'                => '',
         'supports_temperature' => false,
         'effort_levels'        => [],
-        'thinking'             => ['by_default' => false, 'off' => null, 'off_up_to' => null],
+        'thinking'             => ['by_default' => true, 'off' => null, 'off_up_to' => null],
     ];
 }
 

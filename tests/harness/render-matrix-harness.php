@@ -1784,7 +1784,7 @@ check('Default Model: labels with their prices',
 foreach ([true, false] as $pro) {
     $page = preg_replace('/\s+/', ' ', render_for($admin_caps, $pro));
     check('Default Model, ' . ($pro ? 'licensed' : 'free site') . ' (story 164): the Fable 5.2 hint right after the Default Model description',
-        str_contains($page, 'the model runs with its own defaults.</p> <p class="description">Claude Fable 5.2 costs more than the other models and can take longer to answer.</p> <p class="description">')
+        str_contains($page, 'the model runs with its own defaults — and each answer gets extra room for the model to think.</p> <p class="description">Claude Fable 5.2 costs more than the other models and can take longer to answer.</p> <p class="description">')
         && substr_count($page, 'Claude Fable 5.2 costs more') === 1);
     check('Default Model, ' . ($pro ? 'licensed' : 'free site') . ' (PQM-42): one data-retention hint right after the Fable 5.2 hint',
         str_contains($page, 'can take longer to answer.</p> <p class="description">Claude Fable 5.2 and Claude Opus 5.6 need 30-day data retention on your Anthropic account. A standard account has it; an account with zero data retention may be refused.</p> </td>')

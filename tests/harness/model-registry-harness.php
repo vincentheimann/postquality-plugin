@@ -238,10 +238,10 @@ foreach ($BUDGET as $agent => $budget) {
     foreach ($EFFORTS as $effort) {
         $s = with_model('custom', $agent, $effort);
         $s['custom_model'] = 'claude-fable-5-1';
-        $ok = $ok && postquality_llm_params($agent, $s) === ['model' => 'claude-fable-5-1', 'max_tokens' => $budget];
+        $ok = $ok && postquality_llm_params($agent, $s) === ['model' => 'claude-fable-5-1', 'max_tokens' => $budget + $RESERVE];
     }
 }
-check('custom + any ID: model and the agent budget only, every agent and effort', $ok);
+check('custom + an unlisted ID: model and the agent budget plus the thinking reserve only (no effort, thinking or temperature), every agent and effort', $ok);
 $ok = true;
 foreach ($BUDGET as $agent => $budget) {
     foreach (array_merge($EFFORTS, ['bogus']) as $effort) {
@@ -250,6 +250,16 @@ foreach ($BUDGET as $agent => $budget) {
         $ok = $ok && postquality_llm_params($agent, $s) === fragment('claude-fable-5-2', $agent, $effort);
     }
 }
+$ok = true;
+foreach (['claude-opus-5', 'claude-opus-4-7', 'claude-mythos-5-2', 'my-own-model'] as $unlisted) {
+    foreach ($BUDGET as $agent => $budget) {
+        $s = with_model('custom', $agent, 'max');
+        $s['custom_model'] = $unlisted;
+        $p = postquality_llm_params($agent, $s);
+        $ok = $ok && array_keys($p) === ['model', 'max_tokens'] && $p['max_tokens'] === $budget + 12000;
+    }
+}
+check('other unlisted IDs: only model and max_tokens (budget + 12,000), no effort, thinking or temperature', $ok);
 check('custom claude-fable-5-2 (a listed ID): the listed entry\'s fragment, every agent and effort', $ok);
 $s = with_model('custom', 'review', 'high');
 check('custom with an empty ID: Sonnet 5.5 and its fragment', postquality_llm_params('review', $s) === fragment('claude-sonnet-5-5', 'review', 'high'));
