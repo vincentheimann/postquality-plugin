@@ -197,6 +197,7 @@ describe( 'Delete all plugin data', () => {
 		expect( text() ).toContain( 'The webhook token changes' );
 		expect( text() ).toContain( 'The monthly counters of 2 users' );
 		expect( text() ).toContain( 'Freemius’s own record and your license' );
+		expect( text() ).not.toContain( 'network' );
 		expect( button( 'Delete all plugin data' ).disabled ).toBe( true );
 	} );
 
@@ -204,6 +205,12 @@ describe( 'Delete all plugin data', () => {
 		await mount( { ...STATE, multisite: true } );
 		await click( button( 'Delete all plugin data…' ) );
 		expect( text() ).toContain( 'what the plugin stores for this site' );
+		expect( text() ).toContain(
+			'The monthly counters and dismissed notices of users stay'
+		);
+		expect( text() ).not.toContain(
+			'what the plugin keeps per user stays'
+		);
 		expect( text() ).toContain( 'every site of the network shares' );
 		expect( text() ).not.toContain( 'The monthly counters of 2 users' );
 		expect( text() ).toContain( 'The review schedule' );
