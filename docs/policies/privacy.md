@@ -26,7 +26,7 @@ Nothing is sent before you configure a webhook address or connect an n8n instanc
 - A monthly counter of AI actions per user, used for the Author quota.
 - Per-role plugin capabilities, stored in your site's roles.
 
-Deleting the plugin (not just deactivating it) removes the table, the settings (the n8n address and API key included), the counters and the capabilities.
+Deleting the plugin (not just deactivating it) removes the table, the settings (the n8n address and API key included), the counters and the capabilities. It leaves `fs_accounts`, the record Freemius keeps in your site's database for every Freemius-powered plugin or theme on the site. After an opt-in or a license activation that record holds the name and email address of the connected Freemius account and, if you activated a license, its key; you can delete it once no other Freemius-powered plugin or theme is installed.
 
 ### Visitors to your site
 
