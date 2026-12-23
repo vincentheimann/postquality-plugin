@@ -1160,6 +1160,25 @@ $r = ping('');
 check('PQM-58: a reply without workflow_revision (before the stamp): no revision stored (reads 0), set up, the optional line, the same ping message',
     !array_key_exists('revision', $seen()) && $seen()['version'] === POSTQUALITY_WORKFLOW_VERSION && $state_of($r->data['status_html']) === 'set-up'
     && str_contains($r->data['status_html'], 'A newer revision of the workflow is available.') && str_contains($r->data['message'], 'your workflow is up to date'));
+// PQM-58 review: a forged revision in the ping reply never fails the test, never stores a negative or unbounded number, never offers a downgrade.
+foreach ([
+    'PHP_INT_MIN (absint() would make it a float)' => ['-9223372036854775808', null, true],
+    'negative'                                     => ['-5', null, true],
+    'a string'                                     => ['"abc"', null, true],
+    'an array'                                     => ['[1,2]', null, true],
+    'true'                                         => ['true', null, true],
+    'a float beyond int'                           => ['1e30', 1000000, false],
+    'PHP_INT_MAX'                                  => ['9223372036854775807', 1000000, false],
+] as $label => [$forged, $stored, $line]) {
+    $GLOBALS['tw_ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . $forged . '}';
+    $r = ping('');
+    check("PQM-58: a forged revision in the ping reply ($label): the test passes, revision " . ($stored ?? 'none') . ' stored, ' . ($line ? 'the optional line' : 'nothing offered')
+        . ', the version as replied', $r->ok === true && ($seen()['revision'] ?? null) === $stored && $seen()['version'] === POSTQUALITY_WORKFLOW_VERSION
+        && $state_of($r->data['status_html']) === 'set-up' && str_contains($r->data['status_html'], 'A newer revision of the workflow is available.') === $line);
+}
+check('postquality_workflow_revision_of(): 3 → 3, "2" → 2, 1.9 → 1, 0 → 0, null → 0, NAN → 0, INF → 0',
+    postquality_workflow_revision_of(3) === 3 && postquality_workflow_revision_of('2') === 2 && postquality_workflow_revision_of(1.9) === 1
+    && postquality_workflow_revision_of(0) === 0 && postquality_workflow_revision_of(null) === 0 && postquality_workflow_revision_of(NAN) === 0 && postquality_workflow_revision_of(INF) === 0);
 $GLOBALS['tw_ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . '}';
 $r = ping($saved);
 check('a posted URL equal to the saved one: recorded too, status_html sent', $r->ok === true && isset($r->data['status_html']) && $seen()['via'] === 'test');

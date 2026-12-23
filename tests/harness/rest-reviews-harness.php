@@ -486,6 +486,14 @@ check('a callback without workflow_revision (every workflow before PQM-58): no r
     !array_key_exists('revision', $GLOBALS['tw']['options']['postquality_workflow_version_seen']) && (postquality_workflow_report()['revision'] ?? 0) === 0);
 $GLOBALS['tw']['options'] = site_options(['postquality_workflow_version_seen' => ['version' => 12, 'via' => 'test', 'at' => 1700000000, 'revision' => '3']]);
 check('a stored revision reads as a whole number', postquality_workflow_report()['revision'] === 3);
+// PQM-58 review: the callback passed the token check, but its revision is still bounded: the review is saved whatever the value.
+foreach (['PHP_INT_MIN' => [PHP_INT_MIN, null], 'negative' => [-5, null], 'PHP_INT_MAX' => [PHP_INT_MAX, 1000000]] as $label => [$forged, $stored]) {
+    $GLOBALS['tw']['options'] = site_options();
+    [$res, $row] = save_body(['post_id' => 7, 'command' => 'review', 'overall_score' => 72, 'status' => 'ship', 'result' => $result, 'workflow_version' => 12, 'workflow_revision' => $forged]);
+    check("a callback with a forged workflow_revision ($label): saved (201), the version recorded, revision " . ($stored ?? 'none'),
+        $res instanceof WP_REST_Response && $res->get_status() === 201 && $row !== null && postquality_workflow_report()['version'] === 12
+        && ($GLOBALS['tw']['options']['postquality_workflow_version_seen']['revision'] ?? null) === $stored);
+}
 $GLOBALS['tw']['options'] = site_options();
 
 /* ─── Story 35: the n8n connection is secured and host-agnostic ──────── */
