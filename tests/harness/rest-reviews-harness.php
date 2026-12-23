@@ -60,7 +60,7 @@ function get_date_from_gmt($gmt, $format = 'Y-m-d H:i:s') {
     $d->setTimezone(new DateTimeZone('Europe/Zurich'));
     return $d->format($format);
 }
-function register_rest_route($ns, $route, $args) { $GLOBALS['pqm_routes'][$ns . $route] = $args; }
+function register_rest_route($ns, $route, $args) { $GLOBALS['pqm_routes'][$ns . $route . (($args['methods'] ?? '') === 'DELETE' ? '#DELETE' : '')] = $args; } // PQM-52: the DELETE handler of /reviews/{id} is its own entry
 function get_current_user_id() { return $GLOBALS['tw']['user_id']; }
 function get_user_meta($uid, $key, $single) { return $GLOBALS['tw']['user_meta'][$uid][$key] ?? ''; }
 function wp_date($format, $ts = null) {
@@ -93,6 +93,12 @@ class PQM_Stub_WPDB {
     }
     public $inserted = [];      // every insert(): ['table' => ..., 'data' => [...]]
     public $insert_id = 0;
+    public $deleted = [];       // every delete(): ['table' => ..., 'where' => [...], 'format' => [...]] (PQM-52)
+    public $delete_result = 1;  // what delete() answers: a row count, or false
+    public function delete($table, $where, $format = null) {
+        $this->deleted[] = ['table' => $table, 'where' => $where, 'format' => $format];
+        return $this->delete_result;
+    }
     public function insert($table, $data, $format = null) {
         $this->inserted[] = ['table' => $table, 'data' => $data];
         $this->insert_id = count($this->inserted);
@@ -589,5 +595,80 @@ check('one query per call: MAX(id) of that post and command, prepared',
     && $wpdb->prepared[0]['sql'] === 'SELECT MAX(id) FROM %i WHERE post_id = %d AND command = %s'
     && $wpdb->prepared[0]['args'] === ['wp_postquality_reviews', 7, 'review']);
 check('the command is sanitized like save_review() stores it', $wpdb->prepared[1]['args'] === ['wp_postquality_reviews', 7, 'takeaways']);
+
+/* ─── PQM-52: DELETE /reviews/{post_id} ──────────────────────────────── */
+echo "Delete a post's results (PQM-52)\n";
+PostQuality_REST_API::register_routes();
+$del = $GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/reviews/(?P<post_id>\d+)#DELETE'] ?? null;
+check('/reviews/{id} registered for DELETE, beside the GET route', $del !== null && $del['methods'] === WP_REST_Server::DELETABLE);
+check('DELETE gated by check_delete_reviews', ($del['permission_callback'] ?? null) === ['PostQuality_REST_API', 'check_delete_reviews']);
+check('the GET route stays read-only with its own gate', ($GLOBALS['pqm_routes'][POSTQUALITY_REST_NAMESPACE . '/reviews/(?P<post_id>\d+)']['methods'] ?? '') === WP_REST_Server::READABLE);
+
+$del_request = static fn(int $id) => new WP_REST_Request(['post_id' => (string) $id]);
+function delete_world(array $in_flight_rows = [], bool $connected = true, array $options = []): PQM_Stub_WPDB {
+    $GLOBALS['tw']['options'] = site_options($options + ['postquality_settings' => $connected ? ['n8n_webhook_url' => 'https://n8n.example/webhook/x'] : []]);
+    // get_in_flight_for_posts() reads get_results() once; has_result() reads get_var() once (only when the site is connected and has no flag)
+    return fresh_wpdb([$in_flight_rows]);
+}
+
+/* success: only that post's rows, by post_id, %d, the count comes back */
+$wpdb = delete_world();
+$wpdb->delete_result = 4;
+$res = PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('success: 200 with { deleted: 4 }', $res instanceof WP_REST_Response && $res->get_status() === 200 && $res->get_data() === ['deleted' => 4]);
+check('one delete(), on the reviews table, WHERE post_id = 7 only, format %d',
+    count($wpdb->deleted) === 1 && $wpdb->deleted[0] === ['table' => 'wp_postquality_reviews', 'where' => ['post_id' => 7], 'format' => ['%d']]);
+check('nothing else written: no insert, no quota meta, no option', $wpdb->inserted === [] && $GLOBALS['tw']['user_meta'] === [] && !isset($GLOBALS['tw']['options']['postquality_setup_progress']));
+
+/* another post id reaches delete() with that id, never 7 */
+$wpdb = delete_world();
+PostQuality_REST_API::delete_reviews_callback($del_request(9));
+check('post 9: where post_id = 9', $wpdb->deleted[0]['where'] === ['post_id' => 9]);
+
+/* nothing to delete: 200, zero */
+$wpdb = delete_world();
+$wpdb->delete_result = 0;
+check('a post with no rows: 200 with { deleted: 0 }', PostQuality_REST_API::delete_reviews_callback($del_request(7))->get_data() === ['deleted' => 0]);
+
+/* a failed query */
+$wpdb = delete_world();
+$wpdb->delete_result = false;
+$res = PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('a failed delete: 500 pqm_reviews_delete_failed', $res instanceof WP_Error && $res->get_error_code() === 'pqm_reviews_delete_failed' && $res->get_error_data()['status'] === 500);
+
+/* in flight: 409, nothing deleted, nothing recorded */
+$wpdb = delete_world([['post_id' => '7', 'command' => 'rewrite']]);
+$res = PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('a command in flight on the post: 409 pqm_reviews_in_flight', $res instanceof WP_Error && $res->get_error_code() === 'pqm_reviews_in_flight' && $res->get_error_data()['status'] === 409);
+check('409: nothing deleted, no setup flag written', $wpdb->deleted === [] && !isset($GLOBALS['tw']['options']['postquality_setup_progress']));
+check('the in-flight check asks for this post only', $wpdb->prepared[0]['args'][0] === 7 && str_contains($wpdb->prepared[0]['sql'], 'IN (%d)'));
+
+/* an expired placeholder is not in flight (the stub runs no SQL: the query carries the cutoff) */
+$wpdb = delete_world();
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('the in-flight query keeps the 15-minute cutoff, so a stale placeholder does not block the delete', in_array(PostQuality_DB::run_cutoff(), array_slice($wpdb->prepared[0]['args'], 1), true) || in_array(PostQuality_DB::run_cutoff(time() - 1), array_slice($wpdb->prepared[0]['args'], 1), true));
+
+/* setup flag: a site that counts as set up only through a stored Review keeps counting */
+$wpdb = delete_world([], true);            // connected, no flag
+$wpdb->var_queue = ['1'];                  // has_result(): a Review result exists
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('set up through a stored Review result: complete is recorded before the rows go', ($GLOBALS['tw']['options']['postquality_setup_progress']['complete'] ?? false) === true && count($wpdb->deleted) === 1);
+
+$wpdb = delete_world([], true, ['postquality_setup_progress' => ['complete' => true, 'steps' => ['connect' => true], 'manual' => true]]);
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('already flagged complete: the option is left exactly as it was', $GLOBALS['tw']['options']['postquality_setup_progress'] === ['complete' => true, 'steps' => ['connect' => true], 'manual' => true]);
+
+$wpdb = delete_world([], true);             // connected, no flag, no Review result
+$wpdb->var_queue = [0];
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('not set up (no flag, no Review result): no flag is invented', !isset($GLOBALS['tw']['options']['postquality_setup_progress']) && count($wpdb->deleted) === 1);
+
+$wpdb = delete_world([], false);            // not connected: not set up whatever is stored
+PostQuality_REST_API::delete_reviews_callback($del_request(7));
+check('not connected: no flag written', !isset($GLOBALS['tw']['options']['postquality_setup_progress']));
+
+/* the DB method alone */
+$wpdb = fresh_wpdb([]);
+check('PostQuality_DB::delete_for_post() returns the row count', PostQuality_DB::delete_for_post(5) === 1 && $wpdb->deleted[0]['where'] === ['post_id' => 5]);
 
 harness_exit();

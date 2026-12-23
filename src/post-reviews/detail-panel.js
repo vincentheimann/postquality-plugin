@@ -66,6 +66,7 @@ import {
 } from '../kit/runs';
 import ScoreBadge from '../kit/score-badge';
 import StatusBadge from '../kit/status-badge';
+import DeleteResults from './delete-results';
 import InsertBlock, { insertItems } from './insert-block';
 import ResultView from './result-view';
 
@@ -376,6 +377,8 @@ function HistoryTab( { rows, editLink } ) {
  * @param {(content: string, status: string) => void} props.onNotify            The page's toast (Insert into Post).
  * @param {string|null}                               props.startError          This post's failed-start message, null when none.
  * @param {() => void}                                props.onDismissStartError Closes the failed-start notice.
+ * @param {string}                                    [props.title]             The post's title, named in the delete confirmation (PQM-52).
+ * @param {() => void}                                [props.onDeleted]         Called after the post's results were deleted (PQM-52).
  */
 export default function DetailPanel( {
 	postId,
@@ -388,6 +391,8 @@ export default function DetailPanel( {
 	onNotify,
 	startError,
 	onDismissStartError,
+	title,
+	onDeleted,
 } ) {
 	const [ rows, setRows ] = useState( null );
 	const [ error, setError ] = useState( false );
@@ -516,6 +521,18 @@ export default function DetailPanel( {
 					);
 				} }
 			</TabPanel>
+			{ /* PQM-52: apart from the run buttons; only where the viewer may edit the post. */ }
+			{ editLink && rows.length > 0 && (
+				<div className="pqm-panel-danger">
+					<DeleteResults
+						postId={ postId }
+						title={ title }
+						disabled={ busy }
+						onNotify={ onNotify }
+						onDeleted={ onDeleted }
+					/>
+				</div>
+			) }
 		</div>
 	);
 }

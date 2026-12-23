@@ -405,6 +405,13 @@
 	display: none;
 }
 
+/* PQM-52: the destructive action sits apart from the run buttons. */
+.pqm-panel-danger {
+	margin-top: 20px;
+	padding-top: 12px;
+	border-top: 1px solid #dcdcde;
+}
+
 /* Plan-locked button: visible and focusable (aria-disabled), inert look. */
 .pqm-locked.components-button.is-secondary,
 .pqm-locked.components-button.is-secondary:hover,
