@@ -83,7 +83,7 @@ Rules in **Parse Input** (both templates):
 - `command` is lower-cased and trimmed before use.
 - `ping` is handled first: the item keeps only `callback_url` and `auth_token` and needs no `post_id`. The plugin's own test ping calls back `…/post-quality/v1/ping/<id>` (`ping_callback()`, L665), not `/save-review`.
 - A missing `command` or `post_id` (and not `ping`) is rejected: see Known limits.
-- The Free template also stamps `workflow_variant: 'free'`.
+- Both templates stamp `workflow_version` and, since PQM-58, `workflow_revision` (a fix that needs no re-import raises the revision, one that does raises the version). The Free template also stamps `workflow_variant: 'free'`.
 
 ## 3. The commands, and what any other one does
 
@@ -102,8 +102,8 @@ Read from **Route Command** (a Switch on `command`):
 
 The **Webhook Trigger** answers on receipt with its Response Data option, before any step runs:
 
-- Pro: `{"ok":true,"workflow_version":12}`
-- Free: `{"ok":true,"workflow_version":12,"workflow_variant":"free"}`
+- Pro: `{"ok":true,"workflow_version":12,"workflow_revision":1}`
+- Free: `{"ok":true,"workflow_version":12,"workflow_revision":1,"workflow_variant":"free"}`
 
 This only says the workflow took the call. **The result comes later**, as the callback of section 5, usually within seconds to minutes. WordPress treats a `processing` row older than 15 minutes as failed (`PostQuality_DB::RUN_TIMEOUT`, `class-pqm-db.php` L16).
 
@@ -120,17 +120,18 @@ This only says the workflow took the call. **The result comes later**, as the ca
 | `result` | object | the command's result (parsed JSON), `{}` for ping and errors |
 | `workflow_version` | integer | `12` |
 | `workflow_variant` | string | Free template only: `free` |
+| `workflow_revision` | integer | `1` (PQM-58); absent in a workflow from before the stamp (read as `0`) |
 | `error_message` | string | `''` on success; the failure message when the item has `error: true`. Since v12 the Parse nodes say why nothing could be saved, for example an answer cut off before it ended, a refusal by the model, an empty answer, or an answer that could not be read. The wording is for people: do not match on it |
 
 **`/save-review`** (`save_review_args()` L546, `save_review_callback()` L590):
 
 - Authentication: only the `X-PQM-Token` header, compared with the site's token (`check_webhook_token()`, L389). No header, an empty or a wrong token: refused before the callback, nothing is written; being signed in is not enough.
-- `post_id` (integer) and `command` required; `command` must be a key of the plugin's registry (the Free build refuses `sources`, `seo`, `audit`, `rewrite`). `overall_score` default 0, `status` default `''`, `workflow_version` default 0, `workflow_variant` `free` or `pro`, default `pro`.
+- `post_id` (integer) and `command` required; `command` must be a key of the plugin's registry (the Free build refuses `sources`, `seo`, `audit`, `rewrite`). `overall_score` default 0, `status` default `''`, `workflow_version` default 0, `workflow_variant` `free` or `pro`, default `pro`, `workflow_revision` default 0.
 - `404 pqm_invalid_post`, unknown post (L596).
 - A non-empty `error_message` or `status` `error` stores an error row (`result` becomes `{"error": …}`).
 - `400 pqm_invalid_result` when `result` is not a JSON object and the call reports no error (L614).
 - A successful result for a post longer than what its agent reads gets `"partial_read": true` added to `result` (L624; `postquality_read_is_partial()`, `pqm-functions.php` L544): the agent read only the start. The limits are `POSTQUALITY_TEXT_LIMIT` (15000, plain text: Review, Sources, SEO, Audit), `POSTQUALITY_HTML_LIMIT` (20000, HTML: Takeaways) and `POSTQUALITY_AUDIT_HTML_LIMIT` (12000, the HTML Audit's prompt carries). It is judged on the post as it is when the callback arrives, never added to an error, and never for `score`, `rewrite` or `ping`.
-- Success: `201 {"success": true, "id": <row id>, "message": "..."}`. A `workflow_version` above 0 is recorded for the version check.
+- Success: `201 {"success": true, "id": <row id>, "message": "..."}`. A `workflow_version` above 0 is recorded for the version check, with its `workflow_revision` (absent reads 0).
 
 **How a chat channel gets the result.** Two ways, both after the callback has been stored:
 
@@ -172,7 +173,7 @@ curl -X POST "https://n8n.example.com/webhook/<path>" \
   }'
 ```
 ```json
-{"ok":true,"workflow_version":12}
+{"ok":true,"workflow_version":12,"workflow_revision":1}
 ```
 
 **The callback n8n sends to WordPress** (a Review that succeeded, then one that failed):
@@ -184,14 +185,14 @@ Content-Type: application/json
 
 {"post_id": 42, "command": "review", "overall_score": 72, "status": "ship",
  "result": {"overall_score": 72, "status": "ship", "top_edits": ["…"]},
- "workflow_version": 12, "error_message": ""}
+ "workflow_version": 12, "workflow_revision": 1, "error_message": ""}
 ```
 ```json
 {"success": true, "id": 118, "message": "Review saved for post 42 (review)."}
 ```
 ```
 {"post_id": 42, "command": "review", "overall_score": 0, "status": "",
- "result": {}, "workflow_version": 12, "error_message": "<the failure message>"}
+ "result": {}, "workflow_version": 12, "workflow_revision": 1, "error_message": "<the failure message>"}
 ```
 
 **The chat notification** (**Send Notification**):

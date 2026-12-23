@@ -126,7 +126,7 @@ check('Ping OK passes the item through with score 0, status \'\', result \'{}\' 
 check('Ping OK → Result Ready → POST Result to WordPress, the same connections every review takes',
     if_target('Ping OK', 0) === 'Result Ready' && if_target('Result Ready', 0) === 'POST Result to WordPress');
 check('the callback body: command ping, no post_id, score 0, status \'\', result {}, version 12, error_message \'\'',
-    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'error_message' => '']);
+    post_body($ok) === ['command' => 'ping', 'overall_score' => 0, 'status' => '', 'result' => [], 'workflow_version' => 12, 'workflow_revision' => 1, 'error_message' => '']);
 $post_node = $NODES['POST Result to WordPress']['parameters'];
 check('the callback node reads its address and X-PQM-Token header from the item: /ping/{id} and the site\'s token', run_expr($post_node['url'], $ok) === $ping_url
     && run_expr(array_column($post_node['headerParameters']['parameters'], 'value', 'name')['X-PQM-Token'], $ok) === 'token');
@@ -348,7 +348,8 @@ foreach ($successes as $cmd => $item) {
     $body = post_body($item);
     $v2   = json_decode(run_expr(V2_BODY, $item), true);
     check("$cmd: error_message is ''", $body['error_message'] === '');
-    unset($body['error_message']);
+    check("$cmd: workflow_revision 1 (PQM-58)", ($body['workflow_revision'] ?? null) === 1);
+    unset($body['error_message'], $body['workflow_revision']);
     check("$cmd: every other field identical to the v2 body", $body === $v2 && $v2['status'] !== '');
 }
 check('rewrite success still stored as rewritten', $successes['rewrite']['status'] === 'rewritten');

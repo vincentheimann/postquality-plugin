@@ -101,6 +101,7 @@ Tune models, effort, prompts; keep the n8n workflow current.
 - **CV:** since the 2026-07-23 LLM-options pivot, model/effort/prompt changes ride the webhook payload — **no re-import needed**; the version handshake shows an "update available" notice when the template itself changes.
 - **CV (UV2, owner-verified 2026-10-07 in backlog stories 1 and 6):** the UI says it — a custom save notice on Settings plus inline reassurance in the AI Model and Agent Overrides sections: *"saved — applies on the next command, no re-import"*.
 - **UV:** genuine re-imports (template structure changes) still mean manual n8n round-trips, and the handshake only reports after a real command runs.
+- **CV (PQM-58, 2026-12-23, harness-proven, not walked on a real n8n):** a template fix that needs no re-import raises a revision beside the version, and the n8n Workflow page offers it as optional (one line, a secondary button): one click (Update workflow) on a site the plugin set up, the download in Set up by hand otherwise; nothing is blocked meanwhile and nothing changes in n8n without that click.
 - **Signal:** re-imports performed per template version bump (should approach exactly 1).
 
 ---

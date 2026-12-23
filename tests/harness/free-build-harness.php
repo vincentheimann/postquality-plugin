@@ -358,9 +358,9 @@ check('the feedback card: feedback_environment() and the /dashboard/feedback rou
 echo "Row — the Free build takes either template variant as current\n";
 $free_notice = 'Your workflow is the Free variant';
 foreach (['Free template' => ',"workflow_variant":"free"', 'Pro template' => ''] as $label => $variant_json) {
-    $GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . $variant_json . '}';
+    $GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . $variant_json . '}';
     $ping = PostQuality_Admin::ping_webhook('https://n8n.example/webhook/pqm-execute');
-    postquality_record_workflow_version($ping['version'], 'test', $ping['variant']);
+    postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], null, $ping['revision'] ?? 0);
     check("$label answers: up to date, no variant notice", $ping['ok'] === true && $ping['outdated'] === false
         && !str_contains(PostQuality_Admin::render_workflow_body(), $free_notice));
     check('... and no re-import button', !str_contains(PostQuality_Admin::render_workflow_body(), 'pqm-reimport'));
@@ -398,7 +398,7 @@ check('postquality_workflow_json() serves the Free template, filled with the hos
 $free_trigger = array_column($json['nodes'], null, 'name')['Webhook Trigger']['parameters'];
 check('the Free template carries the per-site trigger path and the version, no __PQM_ placeholder left',
     $free_trigger['path'] === 'pqm-execute-example-com' && !str_contains((string) postquality_workflow_json(), '__PQM_')
-    && json_decode($free_trigger['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_variant' => 'free']);
+    && json_decode($free_trigger['options']['responseData'], true) === ['ok' => true, 'workflow_version' => POSTQUALITY_WORKFLOW_VERSION, 'workflow_revision' => POSTQUALITY_WORKFLOW_REVISION, 'workflow_variant' => 'free']);
 
 /* ─── Row: provisioning on the Free build (n8n provisioning, entry 4) ── */
 echo "Row — Free provisioning: 2 credentials, no WordPress one, the 3 Free nodes linked\n";
@@ -425,7 +425,7 @@ $free_wired = static function (array $ids): array {
 $free_stored = static fn(array $nodes): array => $ok(['id' => 'wf-free', 'active' => true, 'nodes' => $nodes, 'activeVersion' => ['nodes' => $nodes]]);
 $free_clean  = $free_wired(['PostQuality webhook - example.com' => ['id' => 'c-webhook'], 'Anthropic - example.com' => ['id' => 'c-anthropic']]);
 $GLOBALS['tw']['queue'] = [$ok(['data' => []]), $ok(['id' => 'c-webhook']), $ok(['id' => 'c-anthropic']), $ok(['id' => 'wf-free']), $ok(['id' => 'wf-free', 'active' => true]), $free_stored($free_clean)];
-$GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}';
+$GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . ',"workflow_variant":"free"}';
 $reply = PostQuality_REST_API::provision_n8n_callback(new WP_REST_Request(['anthropic_key' => 'sk-ant-free-provider-key']));
 $reply = $reply instanceof WP_REST_Response ? $reply->get_data() : null;
 $sent  = array_map(static fn($c) => $c[1]['method'] . ' ' . $c[0], $GLOBALS['tw']['calls']);
@@ -459,7 +459,7 @@ $shared = ['id' => 'c-hdr', 'name' => 'Header Auth account'];
 $GLOBALS['tw']['calls'] = [];
 $GLOBALS['tw']['queue'] = [$free_stored($free_wired(['PostQuality webhook - example.com' => $shared, 'Anthropic - example.com' => $shared]))];
 $ping = PostQuality_Admin::ping_webhook('https://n8n.example/webhook/pqm-execute-example-com'); // the saved URL
-postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired']);
+postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired'], $ping['revision'] ?? 0);
 $status = PostQuality_Admin::render_workflow_body();
 check('the provisioned Free workflow read by id; the sentence names its two Claude nodes, the credential and the fix',
     array_map(static fn($c) => $c[1]['method'] . ' ' . $c[0], $GLOBALS['tw']['calls']) === ['GET https://n8n.example/api/v1/workflows/wf-free']
@@ -469,7 +469,7 @@ check('... the status block: needs attention (failing), the sentence and Test ag
     && str_contains($status, $ping['message']) && str_contains($status, 'button button-primary pqm-test-connection') && substr_count($status, 'button-primary') === 1);
 $GLOBALS['tw']['queue'] = [$free_stored($free_clean)];
 $ping = PostQuality_Admin::ping_webhook('https://n8n.example/webhook/pqm-execute-example-com');
-postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired']);
+postquality_record_workflow_version($ping['version'], 'test', $ping['variant'], $ping['miswired'], $ping['revision'] ?? 0);
 $status = PostQuality_Admin::render_workflow_body();
 check('... fixed, Test again: clean, set up ("Your workflow answers."), the sentence gone, ' . ($built_free ? 'one primary (the first review)' : 'unbuilt: no primary (no dialog to open)'), $ping['miswired'] === ''
     && str_contains($status, 'data-state="set-up"') && str_contains($status, 'Your workflow answers.')
@@ -529,7 +529,7 @@ $GLOBALS['tw']['options']['postquality_n8n_api']['probe'] = ['ok' => true, 'caus
 $GLOBALS['tw']['options']['postquality_workflow_version_seen'] = ['version' => POSTQUALITY_WORKFLOW_VERSION - 1, 'via' => 'test', 'at' => 1];
 $GLOBALS['tw']['calls'] = [];
 $GLOBALS['tw']['queue'] = [$free_stored($free_clean), $ok(['id' => 'wf-free', 'active' => true]), $free_stored($free_clean)];
-$GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_variant":"free"}';
+$GLOBALS['tw']['ping_body'] = '{"ok":true,"workflow_version":' . POSTQUALITY_WORKFLOW_VERSION . ',"workflow_revision":' . POSTQUALITY_WORKFLOW_REVISION . ',"workflow_variant":"free"}';
 $notice  = PostQuality_Admin::render_workflow_body();
 $offered = str_contains($notice, 'class="button button-primary pqm-update-workflow"');
 check('bug 113 (decision 3): the update notice on the Free build, a map without a WordPress credential, says nothing about an Application Password',

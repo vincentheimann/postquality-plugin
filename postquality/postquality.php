@@ -93,6 +93,11 @@ define('POSTQUALITY_PRICING_URL', 'https://postquality.com/pricing/');
 // Trigger reply. The workflow reports its version on a test ping (v5+) and in
 // every WP callback, so the n8n Workflow page can flag outdated imports.
 define('POSTQUALITY_WORKFLOW_VERSION', 12);
+// PQM-58: raised for a template fix that needs no re-import (the version
+// stays), together with the template's three `workflow_revision` stamps. At
+// the current version, a workflow reporting a lower revision (absent = 0) is
+// offered the update as optional; nothing is blocked meanwhile.
+define('POSTQUALITY_WORKFLOW_REVISION', 1);
 
 /* ─── Includes ───────────────────────────────────────────────────────── */
 // Every postquality_* helper lives in includes/pqm-functions.php, never here: PHP
