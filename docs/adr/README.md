@@ -52,3 +52,4 @@ What becomes easier, what becomes harder, what we committed to.
 - [0017 — Life cycle management: tracked components, a monthly and pre-release check, a ticket for what moved](0017-life-cycle-management-by-a-recurring-check.md)
 - [0018 — The PHP floor is 8.1 and follows WordPress core's 5 % share rule](0018-php-floor-follows-wordpress-share-rule.md)
 - [0019 — The plugin is renamed PostQuality Content Review Manager, with the slug postquality, after the directory's review](0019-plugin-renamed-after-directory-review.md)
+- [0020 — No hosted workflow plan for now; demand is tested first, and a direct mode is studied before any hosting](0020-no-hosted-workflow-plan-demand-tested-first.md)
