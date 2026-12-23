@@ -985,7 +985,7 @@ class PostQuality_Admin
             if (!empty($_GET['settings-updated'])): ?>
             <!-- Custom save notice: settings ride the webhook payload, so no n8n re-import is ever needed. -->
             <div class="notice notice-success is-dismissible">
-                <p><?php esc_html_e('Settings saved — they apply on the next command. No n8n re-import needed.', 'postquality'); ?></p>
+                <p><?php esc_html_e('Settings saved. They apply from the next run.', 'postquality'); ?></p>
             </div>
             <?php
             // Notices the sanitizer raised (e.g. an n8n test URL). Core shows
@@ -1143,8 +1143,8 @@ class PostQuality_Admin
                 <h2 id="pqm-context-settings" class="pqm-section-gap"><?php esc_html_e('AI Prompts & Context', 'postquality'); ?></h2>
                 <p class="pqm-context-intro"><?php esc_html_e('Your Blog Profile and Editorial Standards are sent with the commands named under each one, so their results fit your site. A preset sends the text shown under it; choose Custom to write your own.', 'postquality'); ?></p>
                 <div class="notice notice-info inline pqm-inline-notice">
-                    <p><strong><?php esc_html_e('Agnostic Scoring Framework', 'postquality'); ?></strong></p>
-                    <p><?php esc_html_e('All posts are evaluated on 4 universal pillars: 1. Structure (flow & hierarchy), 2. Readability (accessibility), 3. Engagement (hook & actionable value), 4. Credibility (E-E-A-T and factual support).', 'postquality'); ?></p>
+                    <p><strong><?php esc_html_e('What the four pillars help an author see', 'postquality'); ?></strong></p>
+                    <p><?php esc_html_e('Every Review looks at four things, to show what would make the post stronger: Structure (how it flows and is organized), Readability (how easy it is to follow), Engagement (what hooks the reader and what they can act on) and Credibility (how well the facts are backed up and the author\'s own experience shows).', 'postquality'); ?></p>
                 </div>
                 <?php
                 /* Story 26: the radio is the setting. A preset shows its text
@@ -2168,7 +2168,7 @@ class PostQuality_Admin
             'medium' => __('Medium — balanced', 'postquality'),
             'high'   => __('High — thorough', 'postquality'),
             'xhigh'  => __('Extra high — most thorough', 'postquality'),
-            'max'    => __('Max — no limits', 'postquality'),
+            'max'    => __('Max — the most thinking the model allows', 'postquality'),
         ];
     }
 

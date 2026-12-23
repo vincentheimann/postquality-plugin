@@ -1534,6 +1534,21 @@ render_for(['postquality_manage_settings'], true);
 unset($_GET['settings-updated']);
 check('after a save, render_settings() prints settings_errors(postquality_settings)', $GLOBALS['tw_settings_errors_for'] === ['postquality_settings']);
 
+/* PQM-79: the page's own words pass the North Star test */
+echo "Settings words (PQM-79)\n";
+$_GET['settings-updated'] = 'true';
+$words_page = render_for($admin_caps, true);
+unset($_GET['settings-updated']);
+$words_visible = strip_tags($words_page);
+check('the save notice is one plain line, the same on every tab: "Settings saved. They apply from the next run."',
+    str_contains($words_page, '<p>Settings saved. They apply from the next run.</p>') && !str_contains($words_page, 'Settings saved — they apply on the next command'));
+check('the pillars notice says what the four pillars help the author see: no "Agnostic", no "evaluated", no unexplained E-E-A-T',
+    str_contains($words_page, 'What the four pillars help an author see')
+    && str_contains($words_page, 'to show what would make the post stronger: Structure (how it flows and is organized), Readability (how easy it is to follow), Engagement (what hooks the reader and what they can act on) and Credibility (')
+    && !str_contains($words_visible, 'Agnostic') && !str_contains($words_visible, 'evaluated') && !str_contains($words_visible, 'E-E-A-T'));
+check('the Max effort option says what it does and claims no limits (in the agent table and the override select)',
+    str_contains($words_page, 'Max — the most thinking the model allows') && !str_contains($words_visible, 'no limits'));
+
 /* Story 26: the radio is the setting — muted preview vs. Custom-only field */
 echo "AI Prompts & Context rows (story 26)\n";
 /** The opening tag of the element with this id. */
