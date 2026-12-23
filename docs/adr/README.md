@@ -8,7 +8,7 @@ Significant decisions in this repo are recorded as lightweight ADRs — one file
 
 - `docs/adr/` — **why** we decided: immutable records with context and alternatives.
 - `memory/` — **what is true now**: current-state facts, updated in place, linking to the ADRs behind them.
-- `.claude/skills/` — **how** we do recurring work: the BMad skills plus project checklists (`/adr`, `/prioritize`, `/release`, `/lcm`).
+- `.claude/skills/` — **how** we do recurring work: the BMad skills plus project checklists (`/adr`, `/prioritize`, `/release`, `/lcm`, `/copywriting`).
 - `_bmad-output/` — **what we are doing**: tickets, specs and build plans (ADR 0004); a ticket cites its ADR in References, never restates it.
 
 ## Format
