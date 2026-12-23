@@ -32,7 +32,7 @@ Both files are in `.github/workflows/`. Their header comments hold the story-by-
 
 **Required.** The four check names in the second column are the ones the ruleset "main: CI checks" requires on `main` (§ 4). A new WordPress major turns `Plugin Check` and `Free build Plugin Check` red until the readme's `Tested up to` is raised.
 
-**Release pull requests run no CI.** release-please opens them with the repository's own token, and events made with that token start no workflow. The four checks therefore show as missing on a release pull request. That is expected: it is merged past them with the admin bypass (owner, 2026-10-28); since 2026-12-23 the lead agent may merge it, and the owner keeps the approval of the WordPress.org deploy.
+**Release pull requests run no CI.** release-please opens them with the repository's own token, and events made with that token start no workflow. The four checks therefore show as missing on a release pull request. That is expected: it is merged past them with the admin bypass (owner, 2026-10-28). Until 2026-12-23 the owner merged it; since then the lead agent merges it itself, and the owner keeps the approval of the WordPress.org deploy.
 
 ### `release.yml` (name: Release)
 
@@ -56,11 +56,11 @@ Both files are in `.github/workflows/`. Their header comments hold the story-by-
 
 ## 3. A release, step by step for the owner
 
-The agent's checklist is the `/release` skill ([`../.claude/skills/release/SKILL.md`](../.claude/skills/release/SKILL.md)); the Freemius side is in [`distribution.md`](distribution.md) § Release order. This is the owner's part only, in order. Agents never merge, tag or push to `main`.
+The agent's checklist is the `/release` skill ([`../.claude/skills/release/SKILL.md`](../.claude/skills/release/SKILL.md)); the Freemius side is in [`distribution.md`](distribution.md) § Release order. Step 3, the merge, is the lead agent's since 2026-12-23 (owner's rule; until then the owner merged); steps 5 to 7 stay the owner's (6 and 7 happen outside GitHub, with the owner's own accounts), in order. A subagent never merges; no agent tags or pushes to `main`.
 
-1. **Before the merge, read the agent's report.** The agent gives it to the owner in its session; the report is about the release pull request "release <version>" on GitHub. It covers the version in the files, the changelog, the release notes `docs/release-notes/<version>.md` (`unreleased.md` must be empty or gone) and the readme's Changelog entry (`postquality/readme.txt` on `main` names this version, the one entry View details shows). If the notes or the entry are missing, a separate `docs:` pull request fixes it first.
+1. **Before the merge, the agent reports.** The agent gives its report to the owner in its session and tells the owner just before it merges; the report is about the release pull request "release <version>" on GitHub. It covers the version in the files, the changelog, the release notes `docs/release-notes/<version>.md` (`unreleased.md` must be empty or gone) and the readme's Changelog entry (`postquality/readme.txt` on `main` names this version, the one entry View details shows). If the notes or the entry are missing, a separate `docs:` pull request fixes it first.
 2. **Check the order of merges.** Before the release pull request merges, the previous push's `Release PR` job must be done. After it merges, nothing else merges into `main` until its own Release run's `Release PR` job is done. Two merges 15 seconds apart once opened a duplicate release pull request (4.1.0).
-3. **Merge the release pull request** (GitHub, the pull request's page, "Rebase and merge"; the repository allows no other method). It shows the four checks as missing: merge past them as admin.
+3. **The lead agent merges the release pull request** (rebase-merge; the repository allows no other method), once its final check passed, and tells the owner just before. It shows the four checks as missing: it is merged past them with admin rights. If GitHub refuses the merge past the required checks for the session's account, the owner merges it on the session's word (GitHub, the pull request's page, "Rebase and merge").
 4. **Watch the Release run** (GitHub → Actions → Release). The jobs of § 2 run in order. A draft that stays a draft: see § 2, and re-run the failed jobs only.
 
    **Hand publish of a draft (rare).** Only when a re-run cannot fix the run (more than 30 days after it, or a later version already on Freemius), and only for a run whose `scan` job was green and whose `package` job stopped after its digest check printed `OK` and its attest step was green. Any other run ships as the next patch version. The owner then publishes the draft by hand on the release's page on GitHub; the file to attach and the boxes to tick are in [`../.claude/skills/release/SKILL.md`](../.claude/skills/release/SKILL.md) step 5.
@@ -112,7 +112,7 @@ Read through the API on 2026-12-23 (§ 6 gives the commands) unless a row carrie
 | Setting | Value |
 |---|---|
 | Required reviewer | `vincentheimann` |
-| Prevent self-review | off (self-review allowed): the owner both merges the release pull request and approves |
+| Prevent self-review | off (self-review allowed): the owner approves, and until 2026-12-23 also merged the release pull request (the lead agent merges it now) |
 | Administrators can bypass | no |
 | Deployment branches | `main` only |
 | Secret | `SVN_PASSWORD` (one) |
