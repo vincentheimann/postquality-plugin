@@ -418,7 +418,9 @@ class PostQuality_Categories {
      * POST /categories/pass: one batch of a pass. `after_id` 0 starts a pass
      * (the answer gives its `started_at`, which the screen sends back with
      * every next batch); `only` re-reads just those posts ("Run again for the
-     * posts not read"). The last batch of a pass in which every post was read
+     * posts not read"), BATCH_SIZE at a time: the ids not reached come back as
+     * `rest`, which the screen sends next, and that run is done only when
+     * `rest` is empty. The last batch of a pass in which every post was read
      * ends it with the marker row; `totals` are the screen's running counts,
      * kept in the marker as information.
      */
@@ -426,7 +428,9 @@ class PostQuality_Categories {
         global $wpdb;
 
         $after_id = absint( $request->get_param( 'after_id' ) );
-        $only     = array_slice( array_values( array_unique( array_filter( array_map( 'absint', (array) $request->get_param( 'only' ) ) ) ) ), 0, self::BATCH_SIZE );
+        $only_all = array_values( array_unique( array_filter( array_map( 'absint', (array) $request->get_param( 'only' ) ) ) ) );
+        sort( $only_all );
+        $only     = array_slice( $only_all, 0, self::BATCH_SIZE );
         $given    = sanitize_text_field( (string) $request->get_param( 'started_at' ) );
         $totals   = (array) $request->get_param( 'totals' );
         $before   = [
@@ -449,7 +453,7 @@ class PostQuality_Categories {
 
         $terms = self::terms_with_names();
         if ( ! $terms ) {
-            return new WP_REST_Response( [ 'no_names' => true, 'done' => true, 'started_at' => $started_at, 'read' => 0, 'with_proposals' => 0, 'not_read' => [], 'marker' => false, 'next_after_id' => $after_id ] );
+            return new WP_REST_Response( [ 'no_names' => true, 'done' => true, 'started_at' => $started_at, 'read' => 0, 'with_proposals' => 0, 'not_read' => [], 'rest' => [], 'marker' => false, 'next_after_id' => $after_id ] );
         }
 
         // Published posts of type `post` with no password, by ID: a batch is the next BATCH_SIZE after the last one read.
@@ -510,7 +514,15 @@ class PostQuality_Categories {
             }
         }
 
-        $done   = ! $handed_back && ( $only || count( $rows ) < self::BATCH_SIZE );
+        // "Run again": the ids this request did not reach go back to the screen, so none is dropped and the marker waits for the last.
+        $rest = [];
+        if ( $only ) {
+            $rest = array_slice( $only_all, self::BATCH_SIZE );
+            if ( $handed_back ) {
+                $rest = array_merge( array_values( array_filter( $only, static fn( int $id ): bool => $id > $last_id ) ), $rest );
+            }
+        }
+        $done   = ! $handed_back && ( $only ? [] === $rest : count( $rows ) < self::BATCH_SIZE );
         $marker = false;
         if ( $done && 0 === $before['not_read'] + count( $not_read ) ) {
             $marker = false !== PostQuality_DB::save_review( 0, self::COMMAND, 0, 'pass', [
@@ -528,6 +540,7 @@ class PostQuality_Categories {
             'read'           => $read,
             'with_proposals' => $with_proposals,
             'not_read'       => $not_read,
+            'rest'           => $rest,
             'marker'         => $marker,
             'no_names'       => false,
         ] );

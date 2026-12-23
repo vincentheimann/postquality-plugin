@@ -105,6 +105,9 @@ export default function CategoriesPage() {
 	const [ running, setRunning ] = useState( false );
 	const [ progress, setProgress ] = useState( null ); // { read }
 	const [ notRead, setNotRead ] = useState( [] );
+	// Whether the last whole pass reached its end: only then may "Run again"
+	// complete it (a pass stopped half-way has posts it never reached).
+	const [ passEnded, setPassEnded ] = useState( false );
 	const [ message, setMessage ] = useState( null ); // { status, text }
 	const startedAt = useRef( '' );
 	const totals = useRef( { read: 0, not_read: 0, with_proposals: 0 } );
@@ -137,7 +140,8 @@ export default function CategoriesPage() {
 	}, [ load, termId ] );
 
 	/**
-	 * Batches until the server says done. `only` re-runs just those posts.
+	 * Batches until the server says done. `only` re-runs just those posts, a
+	 * batch at a time: each answer's `rest` is what is left to send.
 	 * A request that fails ends the pass where it stands: the posts read so
 	 * far keep their rows and no marker is written.
 	 * @param {number[]|null} only Post ids to re-read, or null for the whole pass.
@@ -149,9 +153,11 @@ export default function CategoriesPage() {
 			startedAt.current = '';
 			totals.current = { read: 0, not_read: 0, with_proposals: 0 };
 			setNotRead( [] );
+			setPassEnded( false );
 		}
 		let after = 0;
 		let unread = [];
+		let pending = only;
 		if ( only ) {
 			// Those posts are re-read now: they no longer count as unread.
 			totals.current = { ...totals.current, not_read: 0 };
@@ -164,7 +170,7 @@ export default function CategoriesPage() {
 					...( startedAt.current
 						? { started_at: startedAt.current }
 						: {} ),
-					...( only ? { only } : { after_id: after } ),
+					...( only ? { only: pending } : { after_id: after } ),
 				};
 
 				const answer = await apiFetch( {
@@ -186,15 +192,19 @@ export default function CategoriesPage() {
 				unread = [ ...unread, ...answer.not_read ];
 				totals.current = {
 					read: totals.current.read + answer.read,
-					not_read: only ? 0 : unread.length,
+					not_read: unread.length,
 					with_proposals:
 						totals.current.with_proposals + answer.with_proposals,
 				};
 				after = answer.next_after_id;
+				pending = answer.rest || [];
 				done = answer.done;
 				setProgress( { read: totals.current.read } );
 			}
 			setNotRead( unread );
+			if ( done && ! only ) {
+				setPassEnded( true );
+			}
 			if ( done ) {
 				setMessage( {
 					status: unread.length ? 'warning' : 'success',
@@ -210,13 +220,23 @@ export default function CategoriesPage() {
 				} );
 			}
 		} catch ( error ) {
-			setNotRead( unread );
+			// A re-run that fails keeps listing the posts it had not re-read yet.
+			setNotRead(
+				only
+					? [
+							...unread,
+							...notRead.filter( ( post ) =>
+								pending.includes( post.post_id )
+							),
+						]
+					: unread
+			);
 			setMessage( {
 				status: 'error',
 				text:
 					( error && error.message ) ||
 					__(
-						'The pass stopped. The posts already read keep their proposals; run it again to continue.',
+						'The pass stopped before the end. The posts already read keep their proposals; run the pass again to read every post.',
 						'postquality'
 					),
 			} );
@@ -309,7 +329,7 @@ export default function CategoriesPage() {
 							</li>
 						) ) }
 					</ul>
-					{ canRun && (
+					{ canRun && passEnded && (
 						<Button
 							variant="secondary"
 							disabled={ running }
