@@ -56,6 +56,27 @@ function outcomeLine( result ) {
 }
 
 /**
+ * PQM-56: "Requesting all of them takes about N minutes." — the gaps between
+ * the starts of `count` posts (the first starts at once), rounded up.
+ *
+ * @param {number} count Posts in the batch.
+ * @return {string} Translated sentence.
+ */
+function batchMinutes( count ) {
+	const minutes = Math.ceil( ( ( count - 1 ) * START_GAP_MS ) / 60000 );
+	return sprintf(
+		/* translators: %d: minutes the starts of the batch take, one every 10 seconds */
+		_n(
+			'Requesting all of them takes about %d minute.',
+			'Requesting all of them takes about %d minutes.',
+			minutes,
+			'postquality'
+		),
+		minutes
+	);
+}
+
+/**
  * Resolves after `ms` milliseconds (at once for 0 or less).
  *
  * @param {number} ms Milliseconds.
@@ -225,20 +246,7 @@ export default function BulkBar( { selection, viewer, startRun, onStart } ) {
 							count
 						) }
 					</p>
-					{ count > LONG_BATCH && (
-						<p>
-							{ sprintf(
-								/* translators: %d: minutes the starts of the batch take, one every 10 seconds */
-								__(
-									'Requesting all of them takes about %d minutes.',
-									'postquality'
-								),
-								Math.ceil(
-									( ( count - 1 ) * START_GAP_MS ) / 60000
-								)
-							) }
-						</p>
-					) }
+					{ count > LONG_BATCH && <p>{ batchMinutes( count ) }</p> }
 					{ quota && (
 						<p>
 							{ sprintf(
