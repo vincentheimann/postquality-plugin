@@ -118,6 +118,6 @@ check("the builder blanks notification_url for a draft's post status",
     && str_contains($builder, "'notification_url'  => \$notification_url,"));
 check('the policy says a draft can be reviewed and no report goes to the notification address',
     str_contains($policy, 'Review on a draft') && str_contains($policy, 'no report about it goes to your notification address'));
-check('readme.txt says a draft is sent the same way, with no notification', str_contains($readme, 'A Review on a draft sends that draft the same way, with no notification.'));
+check('readme.txt says a draft is sent the same way, without a notification', str_contains($readme, 'Review on a draft sends it the same way, without a notification.'));
 
 harness_exit();
