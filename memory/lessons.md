@@ -172,3 +172,28 @@ _Updated by the agent after any user correction. Reviewed at the start of each s
 **What happened:** With release PR #99 ready, the coordinating session told the owner to merge the tickets PR #109 "afterwards, whenever you like". The owner merged #109, then #99 15 seconds later. #109's Release run read the old manifest while #99 merged, and release-please opened #110, a duplicate "release 4.1.0" labelled `autorelease: pending`. 4.1.0 itself released normally; the owner removed the label and closed #110.
 **Root cause:** Each push to `main` runs release-please; two runs that overlap the release PR's merge read different states of the repository.
 **Rule going forward:** When the go for a release PR is given, name the order: the release PR merges alone, nothing else merges until its Release run's `Release PR` job is done, and anything merged before it has its own `Release PR` job done first. A second release PR appearing right after a release is closed unmerged, its `autorelease: pending` label removed first.
+
+## [2026-12-23] — The readme's size was taken from a Jira item
+**What happened:** PQM-59 said `postquality/readme.txt` was at 9,632 bytes; the file was at 10,233, 7 under the 10,240-byte limit of `tests/harness/release-header-harness.php`. Earlier the same day PQM-46's one new sentence met the wording change of PQM-13 to 15 and put the file over the limit twice before a trim fitted.
+**Root cause:** A byte count written into an item is true only for the commit it was read at; several branches added to the readme in one day.
+**Rule going forward:** Before adding text to `readme.txt`, read its size from the file on the current `main` (`wc -c`), and again after joining with `main`. Room is made by shortening other sentences without dropping a fact, each one shown before and after in the pull request.
+
+## [2026-12-23] — An HTML change was checked by its changed lines only
+**What happened:** A check of a page change read the added and removed lines and passed it; an unbalanced tag was in the result.
+**Root cause:** A diff shows lines, not structure: a closing tag removed or kept one level off reads as correct line by line.
+**Rule going forward:** When checking an HTML or JSX change, count the opening and closing tags of the changed block in the resulting file, not only in the diff.
+
+## [2026-12-23] — A pull request based on another branch got no checks
+**What happened:** A pull request opened on top of another feature branch showed no checks; they run only for pull requests into `main`.
+**Root cause:** `ci.yml` triggers on pull requests that target `main`.
+**Rule going forward:** Base every pull request on `main`. Work that needs an unmerged change waits for its merge, or carries the commits itself by cherry-pick and says so.
+
+## [2026-12-23] — `git stash` in a clone shared by several agents
+**What happened:** An agent used `git stash` and `git stash pop` while other agents worked in worktrees of the same clone. Its own entry came back, and one older entry of another branch was found in the list.
+**Root cause:** The stash is one list for the clone and all its worktrees: a pop can take another agent's work.
+**Rule going forward:** Never `git stash` in this clone, reading the list included. Set work aside with a commit on the branch.
+
+## [2026-12-23] — An item named a test script that does not call its route
+**What happened:** A refined item named an existing harness as the proof for a route; the harness did not exercise that route, and the build found it only when the proof was needed.
+**Root cause:** Refinement took the harness's name as its coverage without opening it.
+**Rule going forward:** When refinement names a harness or a test as the proof of an acceptance criterion, open it and confirm it calls the route or function meant; otherwise the criterion says "a new harness".
