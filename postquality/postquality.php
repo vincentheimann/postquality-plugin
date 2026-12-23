@@ -14,7 +14,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       postquality
  *
- * @fs_premium_only /includes/class-pqm-cron.php, /templates/n8n-workflow.json
+ * @fs_premium_only /includes/class-pqm-cron.php, /includes/class-pqm-categories.php, /admin/build/pro, /templates/n8n-workflow.json
  */
 
 if (!defined('ABSPATH')) {
@@ -215,4 +215,7 @@ if ( postquality_fs()->is__premium_only() ) {
     add_action('postquality_cron_send_next', ['PostQuality_Cron', 'send_next'], 10, 2); // PQM-67: the batch's next post, spaced.
     add_action('postquality_check_workflow', ['PostQuality_Cron', 'check_workflow']); // Bug 177: the one check at the move to Pro.
     add_filter('cron_schedules', ['PostQuality_Cron', 'add_custom_schedules']);
+    // PQM-40: the Categories pass (names field, routes, page); proposals only, no AI.
+    require_once POSTQUALITY_PLUGIN_DIR . 'includes/class-pqm-categories.php';
+    PostQuality_Categories::register_hooks();
 }

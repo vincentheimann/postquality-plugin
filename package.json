@@ -4,8 +4,8 @@
   "private": true,
   "description": "Build pipeline for the PostQuality Content Review Manager admin app (src/ compiles into the shipped plugin subfolder).",
   "scripts": {
-    "build": "wp-scripts build index.js meta-box=meta-box/index.js --webpack-src-dir=src --output-path=postquality/admin/build",
-    "start": "wp-scripts start index.js meta-box=meta-box/index.js --webpack-src-dir=src --output-path=postquality/admin/build",
+    "build": "wp-scripts build index.js meta-box=meta-box/index.js pro/categories=categories/index.js --webpack-src-dir=src --output-path=postquality/admin/build",
+    "start": "wp-scripts start index.js meta-box=meta-box/index.js pro/categories=categories/index.js --webpack-src-dir=src --output-path=postquality/admin/build",
     "lint:js": "wp-scripts lint-js src tests/js",
     "test:unit": "wp-scripts test-unit-jest tests/js",
     "zip": "node bin/zip.js"

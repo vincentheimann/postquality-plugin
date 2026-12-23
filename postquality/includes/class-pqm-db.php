@@ -87,7 +87,7 @@ class PostQuality_DB {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         return $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT * FROM %i WHERE post_id = %d AND ( status <> 'processing' OR id IN ( SELECT MAX(id) FROM %i WHERE post_id = %d GROUP BY command ) ) ORDER BY id DESC LIMIT %d",
+                "SELECT * FROM %i WHERE post_id = %d AND ( status <> 'processing' OR id IN ( SELECT MAX(id) FROM %i WHERE post_id = %d GROUP BY command ) ) AND command <> 'categories' ORDER BY id DESC LIMIT %d",
                 $table,
                 $post_id,
                 $table,
@@ -147,7 +147,7 @@ class PostQuality_DB {
         $table = self::table_name();
 
         $placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
-        $sql          = "SELECT post_id, command FROM {$table} WHERE post_id IN ($placeholders) GROUP BY post_id, command";
+        $sql          = "SELECT post_id, command FROM {$table} WHERE post_id IN ($placeholders) AND command <> 'categories' GROUP BY post_id, command";
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows         = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL
@@ -195,7 +195,7 @@ class PostQuality_DB {
                 WHERE post_id IN ($placeholders)
                 GROUP BY post_id, command
             ) r2 ON r1.id = r2.max_id
-            WHERE r1.status = 'processing' AND r1.created_at > %s
+            WHERE r1.status = 'processing' AND r1.created_at > %s AND r1.command <> 'categories'
         ";
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table has no WordPress API; it holds live review state, so a cache would show stale runs.
         $rows         = $wpdb->get_results(

@@ -1,0 +1,31 @@
+/**
+ * Categories page (PQM-40): rules local to the page; the kit's rules and
+ * @wordpress/components styles come from the shared stylesheet.
+ */
+.pqm-categories-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 16px;
+	margin: 16px 0;
+}
+
+.pqm-categories-toolbar .components-base-control {
+	margin-bottom: 0;
+}
+
+.pqm-categories-progress {
+	margin: 0 0 16px;
+}
+
+.pqm-categories-names {
+	color: #50575e;
+}
+
+.pqm-categories-where {
+	color: #646970;
+}
+
+.pqm-categories-more {
+	margin-top: 16px;
+}
