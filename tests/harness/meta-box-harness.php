@@ -155,8 +155,18 @@ if ($built) {
     foreach ($inline as $d) {
         if (preg_match('/^window\.postqualityMetaBox = (.*);$/s', $d, $m)) { $data = json_decode($m[1], true); }
     }
-    check('window.postqualityMetaBox = {postId, status, isBlockEditor, reviewsUrl}, printed before the bundle',
-        is_array($data) && array_keys($data) === ['postId', 'status', 'isBlockEditor', 'reviewsUrl']);
+    check('window.postqualityMetaBox = {postId, status, isBlockEditor, canEdit, title, reviewsUrl}, printed before the bundle',
+        is_array($data) && array_keys($data) === ['postId', 'status', 'isBlockEditor', 'canEdit', 'title', 'reviewsUrl']);
+    check('PQM-82: canEdit is false without the right to edit this post (the stub grants edit_post only when listed)', ($data['canEdit'] ?? null) === false);
+    foreach ([['a draft', 'draft'], ['a private post', 'private'], ['a published post', 'publish']] as [$label, $status]) {
+        enqueue_on('post.php', array_merge($view, ['edit_post']), screen('post', false), (object) ['ID' => 9, 'post_status' => $status, 'post_title' => 'My title']);
+        $d82 = null;
+        foreach ($GLOBALS['tw']['inline'] as [$handle, $d]) {
+            if (preg_match('/^window\.postqualityMetaBox = (.*);$/s', $d, $m)) { $d82 = json_decode($m[1], true); }
+        }
+        check("PQM-82: $label, a user who may edit it: canEdit true, the status and the title printed", ($d82['canEdit'] ?? null) === true && ($d82['status'] ?? null) === $status && ($d82['title'] ?? null) === 'My title');
+    }
+    enqueue_on('post.php', $view, screen('post'), $post);
     check('…the post (7), its saved status (publish), the block editor (true)',
         ($data['postId'] ?? null) === 7 && ($data['status'] ?? null) === 'publish' && ($data['isBlockEditor'] ?? null) === true);
     check('…reviewsUrl = Post Reviews narrowed to the post (postquality_post=7)',

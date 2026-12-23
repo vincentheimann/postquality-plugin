@@ -13,14 +13,22 @@
  * on a saved draft, published or pending post (PQM-46): the block editor
  * saves first (Save and review, a new post is saved as a draft), the Classic
  * Editor asks for a save.
+ *
+ * PQM-82: "Delete results" (the same component, route and words as the
+ * detail panel of Post Reviews, PQM-52) sits apart at the bottom, for a
+ * post with stored rows and a user who may edit it (`canEdit`, printed by
+ * PHP; the route checks the same). After the delete the box reads as never
+ * reviewed without a reload, the live region speaks the outcome and focus
+ * moves to the box (the button it came from is gone).
  */
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice, Spinner, VisuallyHidden } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
 import { runLabel } from '../kit/copy';
+import DeleteResults from '../post-reviews/delete-results';
 import NotConnectedNotice from '../kit/not-connected-notice';
 import QuotaNote from '../kit/quota-note';
 import ReviewSummary, {
@@ -69,13 +77,18 @@ function latestReview( rows ) {
  * @param {string}  props.status        Its saved status when the page loaded.
  * @param {boolean} props.isBlockEditor Whether the screen runs the block editor.
  * @param {string}  props.reviewsUrl    Post Reviews narrowed to this post, its panel open.
+ * @param {boolean} props.canEdit       Whether the user may edit this post (PQM-82).
+ * @param {string}  props.title         The post's saved title, named in the delete confirmation (PQM-82).
  */
 export default function MetaBox( {
 	postId,
 	status,
 	isBlockEditor,
 	reviewsUrl,
+	canEdit = false,
+	title = '',
 } ) {
+	const boxRef = useRef( null );
 	const editor = useBlockEditor( isBlockEditor );
 	const [ viewer, setViewer ] = useState( null );
 	const [ row, setRow ] = useState( null );
@@ -198,6 +211,18 @@ export default function MetaBox( {
 		}
 	};
 
+	// PQM-82: the rows are gone: the box reads as never reviewed, and the
+	// Modal's focus return target no longer exists, so focus goes to the box.
+	const deleted = () => {
+		setRow( null );
+		setRows( [] );
+		setStartError( '' );
+		setNeedsSave( false );
+		if ( boxRef.current ) {
+			boxRef.current.focus();
+		}
+	};
+
 	let action = null;
 	if ( ! startable ) {
 		action = (
@@ -240,7 +265,7 @@ export default function MetaBox( {
 	}
 
 	return (
-		<div className="pqm-meta-box">
+		<div className="pqm-meta-box" ref={ boxRef } tabIndex={ -1 }>
 			{ /* The box's one live region: the run's progress and outcome. */ }
 			<div className="pqm-meta-box-status" role="status">
 				{ phase === 'waiting' && <RunningNote command="review" /> }
@@ -282,6 +307,17 @@ export default function MetaBox( {
 						{ __( 'Open full review', 'postquality' ) }
 					</a>
 				</p>
+			) }
+			{ canEdit && rows.length > 0 && (
+				<div className="pqm-panel-danger">
+					<DeleteResults
+						postId={ postId }
+						title={ title }
+						disabled={ busy }
+						onNotify={ ( content ) => setOutcome( content ) }
+						onDeleted={ deleted }
+					/>
+				</div>
 			) }
 		</div>
 	);

@@ -70,7 +70,8 @@ class PostQuality_Meta_Box
     /**
      * The box's script and styles where loads_on() says. The box's data
      * rides an inline script before the bundle (no wp_localize_script): the
-     * post, its saved status, the editor and the Post Reviews link.
+     * post, its saved status and title, the editor, whether the user may edit it
+     * and the Post Reviews link.
      */
     public static function enqueue(string $hook): void
     {
@@ -107,6 +108,9 @@ class PostQuality_Meta_Box
                 'postId'        => (int) $post->ID,
                 'status'        => (string) $post->post_status,
                 'isBlockEditor' => (bool) $screen->is_block_editor(),
+                // PQM-82: "Delete results" is offered only to who may edit this post; DELETE /reviews/<id> checks the same on the server.
+                'canEdit'       => (bool) current_user_can('edit_post', (int) $post->ID),
+                'title'         => (string) ($post->post_title ?? ''),
                 'reviewsUrl'    => add_query_arg(self::POST_PARAM, (int) $post->ID, admin_url('admin.php?page=postquality-posts')),
             ]) . ';',
             'before'
