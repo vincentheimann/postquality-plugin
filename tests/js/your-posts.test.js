@@ -144,6 +144,36 @@ test( 'Review only where the viewer may run it; Open in Editor needs an edit lin
 	).toBeNull();
 } );
 
+test( 'a shipped post says the review found it ready, and its step is optional', () => {
+	render( {
+		items: [
+			{ ...row( 1, 'Try a closing question' ), latest_status: 'ship' },
+			row( 2, 'Add a source' ),
+		],
+	} );
+	const rows = document.querySelectorAll( '.pqm-queue-row' );
+	expect( rows[ 0 ].textContent ).toContain(
+		'Ready to ship. An optional next step: Try a closing question'
+	);
+	expect( rows[ 1 ].textContent ).toContain( 'Next step: Add a source' );
+	expect( rows[ 1 ].textContent ).not.toContain( 'optional' );
+} );
+
+test( 'a post the viewer may not read today shows no step, not "without suggested edits"', () => {
+	render( { items: [ { ...row( 1, '' ), can_read: false } ] } );
+	const li = document.querySelector( '.pqm-queue-row' );
+	expect( li.textContent ).toContain( 'Post 1' );
+	expect( li.textContent ).not.toContain( 'Next step' );
+	expect( li.textContent ).not.toContain( 'without suggested edits' );
+} );
+
+test( 'the lead claims only what holds: each person sees their own posts', () => {
+	render( { items: [ row( 1, 'a' ) ] } );
+	const lead = document.querySelector( '.pqm-your-posts-lead' ).textContent;
+	expect( lead ).toContain( 'Everyone sees only their own posts here.' );
+	expect( lead ).not.toContain( 'Only you see' );
+} );
+
 test( 'no word that grades a person or a post, no per-person figure', () => {
 	render( { items: [ row( 1, 'Tighten the intro' ) ] } );
 	const text = document.body.textContent.toLowerCase();
