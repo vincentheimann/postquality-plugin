@@ -1919,7 +1919,8 @@ check('AI Prompts & Context intro names no command the build may lack (the Free 
     str_contains($pro_html, 'are sent with the commands named under each one, so their results fit your site.')
     && !str_contains($pro_html, 'reviews and rewrites fit your site'));
 check('Automated Reviews: the Command hint says which posts a run picks, as get_posts_needing_review() does',
-    str_contains($pro_html, 'on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold and that were changed since that result, or whose latest result is older than the age below (changed or not), oldest result first.'));
+    str_contains($pro_html, 'on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold and that were updated since that result, or whose latest result is older than the age below (updated or not), oldest result first.')
+    && str_contains($pro_html, 'Re-run posts whose result from this agent scores below this value and that were updated since.'));
 check('CSS: an agent box summary keeps a visible keyboard focus (no outline: none)',
     !preg_match('/\.pqm-agent-box summary \{[^}]*outline:\s*none/', $css)
     && str_contains($css, '.pqm-agent-box summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }'));
