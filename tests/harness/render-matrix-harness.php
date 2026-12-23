@@ -1580,6 +1580,22 @@ check('no role holds the right: the sentence falls back to "an Administrator"',
     str_contains(render_for(['postquality_view_reviews'], true), 'They are changed by: an Administrator.'));
 $GLOBALS['tw_roles'] = [];
 
+/* PQM-81: screen-reader pass: the Custom model hint is tied to its field, the locked sections have a legend */
+echo "Screen-reader pass (PQM-81)\n";
+$page = render_for($admin_caps, true);
+check('the Custom model ID input points at its hint (aria-describedby), and the hint carries that id',
+    (bool) preg_match('/<input type="text" id="pqm_custom_model"[^>]*aria-describedby="pqm_custom_model_hint"/s', $page)
+    && str_contains($page, '<p class="description" id="pqm_custom_model_hint">The Claude model every agent uses'));
+$page = render_for(array_merge($admin_caps, ['manage_options']), false);
+check('free site: each of the three locked fieldsets opens with a screen-reader legend that says it is locked and why',
+    substr_count($page, $locked_fieldset) === 3
+    && substr_count($page, $locked_fieldset . "\n                <legend class=\"screen-reader-text\">") === 3
+    && str_contains($page, 'Per-agent overrides are locked until the site has a Pro license</legend>')
+    && str_contains($page, 'Scheduled reviews are locked until the site has a Pro license</legend>')
+    && str_contains($page, 'Role permissions are locked until the site has a Pro license</legend>'));
+$page = render_for(array_merge($admin_caps, ['manage_options']), true);
+check('licensed: no locked fieldset, so no "locked" legend', !str_contains($page, 'are locked until the site has a Pro license') && !str_contains($page, $locked_fieldset));
+
 /* PQM-80: with the page's script blocked every panel shows (CSS), and the script marks the page ready */
 $css = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/css/pqm-admin.css');
 $js  = file_get_contents(dirname(__DIR__, 2) . '/postquality/admin/js/pqm-admin.js');
