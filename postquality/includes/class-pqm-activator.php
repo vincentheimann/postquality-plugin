@@ -151,6 +151,9 @@ class PostQuality_Activator {
      * a stored database version that differs from the running version runs
      * create_table() (dbDelta, then the version is recorded): once per
      * release, never beside an unfinished table rename (PQM-9).
+     * Known limits: the version is stored even if dbDelta reports an error (as
+     * activate() does), so a failed change is not retried; and if the option
+     * cannot be written, dbDelta runs again on the next request.
      */
     public static function maybe_upgrade(): void {
         $changed = (int) get_option( self::NAMES_OPTION, 0 ) < self::NAMES_VERSION;
