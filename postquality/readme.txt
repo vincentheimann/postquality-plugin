@@ -10,15 +10,15 @@ Release-please: x-release-please-end
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Score every post, see what to fix next and keep your back-catalog sharp. AI content reviews, stored and tracked in WP Admin.
+See what would make each post stronger next, and keep your back-catalog sharp. AI reviews that leave the writing to you.
 
 == Description ==
 
-PostQuality Content Review Manager reviews your posts with AI and keeps the results in WP Admin: a score for every post, what to fix first, and the trend across your blog.
+PostQuality Content Review Manager gives each of your posts a second reader: an AI review says what would make the post stronger, then a score follows the post over time. The results stay in WP Admin, and you decide what changes in the post.
 
-* Review: a score on four pillars (Structure, Readability, Engagement, Credibility) and the top edits to make.
+* Review: the top edits to make, then a score on four pillars (Structure, Readability, Engagement, Credibility) to follow the post over time.
 * Key Takeaways: the post's main points as a list, ready to insert into the post.
-* Dashboard: your average score, its trend and the posts to fix next.
+* Dashboard: the posts to work on next, with your average score and its trend over time.
 
 The reviews run in your own n8n workflow with your own AI provider key. The plugin generates the workflow for your site, and a setup guide walks you through connecting it.
 
