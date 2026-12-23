@@ -743,3 +743,56 @@ test( 'PQM-62: a run that lands is compared with the review the box showed befor
 	);
 	expect( text() ).toContain( '(was 50)' );
 } );
+
+test( 'PQM-62: a second run in the same session is compared with the first landed review, never with itself', async () => {
+	const now = Date.parse( '2026-11-09T10:00:00Z' );
+	jest.useFakeTimers();
+	jest.setSystemTime( now );
+	const row = ( id, score, at ) => ( {
+		...DONE,
+		id,
+		overall_score: score,
+		result_data: {
+			structure: { score: score - 10 },
+			top_edits: [ 'Edit.' ],
+		},
+		reviewed_at: gmt( at ),
+		reviewed_at_display: `at ${ id }`,
+	} );
+	const first = row( 1, 64, now - 1000 );
+	const second = row( 3, 71, now + 60 * 1000 );
+	const third = row( 5, 75, now + 180 * 1000 );
+	let starts = 0;
+	await mount( {}, [ first ], {
+		[ `POST ${ TRIGGER }` ]: () => {
+			starts++;
+			return { success: true };
+		},
+		[ `GET ${ REVIEWS }` ]: () => {
+			const t = Date.now();
+			if ( starts === 0 ) {
+				return [ first ];
+			}
+			if ( starts === 1 ) {
+				return t < now + 60 * 1000
+					? [ processing( gmt( now ) ), first ]
+					: [ second, first ];
+			}
+			return t < now + 180 * 1000
+				? [ processing( gmt( now + 120 * 1000 ) ), second, first ]
+				: [ third, second, first ];
+		},
+	} );
+
+	await clickAction();
+	await wait( 60 * 1000 + POLL_INTERVAL );
+	expect( text() ).toContain( 'the score moved from 64 to 71.' );
+
+	await clickAction();
+	await wait( 120 * 1000 + POLL_INTERVAL );
+	expect( text() ).toContain(
+		'Since the review of at 3, the score moved from 71 to 75.'
+	);
+	expect( text() ).toContain( '(was 61)' );
+	expect( text() ).not.toContain( 'at 1,' );
+} );

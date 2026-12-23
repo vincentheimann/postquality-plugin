@@ -91,7 +91,7 @@ Edit the flagged post guided by the top edits (or, in theory, run rewrite).
 Re-review an edited post; compare against history.
 
 - **CV:** full review history is stored per post; since story 109 (3.13.0) an edited post is re-reviewed from its own edit screen (Re-run Review in the meta box).
-- **UV:** history is stored; since PQM-62 (2026-12-23) a re-reviewed post's latest Review says how its score and pillars moved since the previous one (a before/after comparison of the two reviews, in neutral words, not a claim that an edit caused it). Still missing: edit tracking, no automatic re-review after a post update, no "your blog average moved from 62 → 71" trend. The motivational payoff of the loop is invisible. *(Story 109's slice (d), the before/after score, is built by PQM-62.)*
+- **UV:** history is stored; since PQM-62 (4.3.0) a re-reviewed post's latest Review says how its score and pillars moved since the previous one (a before/after comparison of the two reviews, in neutral words, not a claim that an edit caused it). Still missing: edit tracking, no automatic re-review after a post update, no "your blog average moved from 62 → 71" trend. The motivational payoff of the loop is invisible. *(Story 109's slice (d), the before/after score, is built by PQM-62.)*
 - **Signal:** re-review rate after edits; blog-level average score over time.
 
 ### B5. Maintain the system
