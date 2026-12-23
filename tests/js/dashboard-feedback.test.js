@@ -282,7 +282,7 @@ describe( 'the card', () => {
 		const issue = buttonNamed( 'open an issue on GitHub' );
 		expect( issue.tagName ).toBe( 'A' );
 		expect( issue.getAttribute( 'href' ) ).toBe(
-			'https://github.com/vincentheimann/post-quality-manager/issues/new/choose'
+			'https://github.com/vincentheimann/postquality-plugin/issues/new/choose'
 		);
 		expect( issue.getAttribute( 'target' ) ).toBe( '_blank' );
 		expect( issue.getAttribute( 'rel' ) ).toBe( 'noreferrer' );

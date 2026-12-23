@@ -35,9 +35,8 @@
  * WordPress.org address (the header handbook forbids one there).
  * Row 10 (story 154): the slug is postquality. The Text Domain names the
  * plugin folder and the main file, no file in postquality/ (vendor/ aside) or
- * src/ names the old slug post-quality-manager outside the old GitHub address,
- * the one mention allowed because the 4.0.9 zip's links use it and GitHub
- * redirects it since chore 156, and release.yml checks both builds' roots.
+ * src/ names the old slug post-quality-manager (the GitHub address included),
+ * and release.yml checks both builds' roots.
  * Row 11 (story 154, closed by story 163): the short form is PostQuality, one
  * word. "Post Quality" with a space ships nowhere, the n8n workflow's and
  * webhook credential's names included.
@@ -317,14 +316,13 @@ foreach ([$plugin_dir, $root . '/src'] as $dir) {
         if (str_starts_with($rel, 'postquality/vendor/')) {
             continue;
         }
-        // The old GitHub address is the one mention allowed: the 4.0.9 zip's links use it, and GitHub redirects it since chore 156.
-        $text = str_replace('github.com/vincentheimann/post-quality-manager', '', (string) file_get_contents((string) $f));
+        $text = (string) file_get_contents((string) $f);
         if (str_contains($text, 'post-quality-manager')) {
             $old_slug[] = $rel;
         }
     }
 }
-check('no file in postquality/ (vendor/ aside) or src/ names post-quality-manager outside the GitHub address'
+check('no file in postquality/ (vendor/ aside) or src/ names post-quality-manager'
     . ($old_slug ? ' (found in ' . implode(', ', $old_slug) . ')' : ''), $old_slug === []);
 $freemius_at = strpos($release, '- name: Deploy to Freemius (unreleased) and fetch its builds');
 check('release.yml checks the Free build\'s single root postquality/ holding postquality.php and, in the Freemius step, the Pro root postquality-premium/postquality.php',

@@ -83,4 +83,4 @@ Read the full [privacy policy](https://postquality.com/privacy).
 = 4.2.0 =
 * Connect and Check again name any of the ten n8n API scopes your key lacks. A Pro site still on the Free workflow is told how to update it. Runs that never report back now end as failed after 15 minutes.
 
-Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/post-quality-manager/releases).
+Every release with its notes is on [GitHub Releases](https://github.com/vincentheimann/postquality-plugin/releases).
