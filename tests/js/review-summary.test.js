@@ -8,9 +8,11 @@ import { act } from 'react';
 import { createRoot } from '@wordpress/element';
 
 import ReviewSummary, {
+	PartialReadNote,
 	earlierReview,
 	reviewMovement,
 } from '../../src/kit/review-summary';
+import ResultView from '../../src/post-reviews/result-view';
 
 jest.mock( '@wordpress/api-fetch', () => jest.fn(), { virtual: true } );
 jest.mock( '@wordpress/url', () => ( { addQueryArgs: ( path ) => path } ), {
@@ -211,5 +213,93 @@ describe( 'ReviewSummary movement', () => {
 		expect( el.querySelector( '.pqm-pillar-score' ).textContent ).toBe(
 			'—'
 		);
+	} );
+} );
+
+/**
+ * PQM-66: POST /save-review stores `partial_read: true` on a result whose
+ * agent read only the start of a long post; the screens say so in one
+ * sentence and never show the flag as a result row.
+ */
+describe( 'Partial read (PQM-66)', () => {
+	beforeAll( () => {
+		// The labels the plugin localizes on its pages (the command registry).
+		window.postqualityCommandLabels = {
+			review: 'Review',
+			takeaways: 'Takeaways',
+		};
+	} );
+	afterAll( () => {
+		delete window.postqualityCommandLabels;
+	} );
+
+	function render( node ) {
+		host = document.createElement( 'div' );
+		document.body.appendChild( host );
+		const root = createRoot( host );
+		act( () => root.render( node ) );
+		return host;
+	}
+
+	test( 'a Review of a long post: the sentence, after the suggested edits', () => {
+		const long = review( 1, 64 );
+		long.result_data.partial_read = true;
+		const el = show( [ long ] );
+		const note = el.querySelector( '.pqm-partial-read' );
+		expect( note.textContent ).toBe(
+			'Review read only the beginning of this post: the post is longer than what it reads, so its end is not covered here.'
+		);
+		// Reading order: the suggested edits, the sentence, then the score.
+		const text = el.textContent;
+		const at = text.indexOf( 'read only the beginning' );
+		expect( text.indexOf( 'Shorten the intro.' ) ).toBeLessThan( at );
+		expect( at ).toBeLessThan( text.indexOf( 'Score' ) );
+	} );
+
+	test( 'a Review of a short post: no sentence', () => {
+		const el = show( [ review( 1, 64 ) ] );
+		expect( el.querySelector( '.pqm-partial-read' ) ).toBeNull();
+		expect( el.textContent ).not.toContain( 'read only the beginning' );
+	} );
+
+	test( 'another agent: its own name in the sentence', () => {
+		const el = render(
+			<PartialReadNote
+				row={ {
+					command: 'takeaways',
+					result_data: { takeaways: [ 'x' ], partial_read: true },
+				} }
+			/>
+		);
+		expect( el.textContent ).toContain(
+			'Takeaways read only the beginning of this post'
+		);
+	} );
+
+	test( 'no flag, a false flag or a raw string result: nothing', () => {
+		[
+			{ command: 'seo', result_data: { seo: 'x' } },
+			{ command: 'seo', result_data: { partial_read: false } },
+			{ command: 'seo', result_data: 'not json' },
+		].forEach( ( row ) => {
+			const el = render( <PartialReadNote row={ row } /> );
+			expect( el.textContent ).toBe( '' );
+			host.remove();
+		} );
+	} );
+
+	test( 'ResultView never shows the flag as a row', () => {
+		const el = render(
+			<ResultView
+				data={ { overall_verdict: 'ok', partial_read: true } }
+			/>
+		);
+		expect( el.textContent ).not.toMatch( /partial/i );
+		expect( el.textContent ).toContain( 'All good' );
+	} );
+
+	test( 'ResultView with the flag alone: "No result was returned."', () => {
+		const el = render( <ResultView data={ { partial_read: true } } /> );
+		expect( el.textContent ).toBe( 'No result was returned.' );
 	} );
 } );

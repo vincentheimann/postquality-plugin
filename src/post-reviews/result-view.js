@@ -160,7 +160,13 @@ function ObjectView( { data } ) {
 	);
 }
 
-export default function ResultView( { data } ) {
+export default function ResultView( { data: stored } ) {
+	// PQM-66: the plugin's own flag reads as PartialReadNote's sentence, not a row.
+	let data = stored;
+	if ( isObject( stored ) && 'partial_read' in stored ) {
+		data = { ...stored };
+		delete data.partial_read;
+	}
 	if ( isEmpty( data ) ) {
 		return (
 			<p className="pqm-muted">

@@ -614,6 +614,16 @@ class PostQuality_REST_API {
             return new WP_Error( 'pqm_invalid_result', 'The result must be a JSON object unless the call reports an error.', [ 'status' => 400 ] );
         }
 
+        // PQM-66: a result whose agent read only the start of a long post says
+        // so; the result screens turn the flag into one sentence. Judged on the
+        // post as it is now: the workflow does not echo what it was sent. Never
+        // on a failed run, nor on the pre-v3 template's failure shape (empty
+        // status, empty result), which the screens read as failed only while
+        // the result stays empty.
+        if ( 'error' !== $status && ! ( '' === $status && empty( $result ) ) && postquality_read_is_partial( $post_id, $command ) ) {
+            $result['partial_read'] = true;
+        }
+
         // Remember which template version the running workflow was imported
         // from — the n8n Workflow page compares it against POSTQUALITY_WORKFLOW_VERSION.
         // 0 (a v1 import sends none) leaves the last report as it is.
@@ -804,6 +814,25 @@ class PostQuality_REST_API {
                 return new WP_Error(
                     'pqm_draft_empty',
                     __( 'Add a title and some text, then run the review.', 'postquality' ),
+                    [ 'status' => 400 ]
+                );
+            }
+        }
+
+        // PQM-66: Rewrite writes its answer over the whole post, and it is sent
+        // only the first POSTQUALITY_HTML_LIMIT characters of the HTML: a longer
+        // post would lose its end. Refused before any webhook call, so nothing
+        // is sent and no quota is spent.
+        if ( postquality_fs()->is__premium_only() ) {
+            if ( 'rewrite' === $command && postquality_longer_than( (string) ( $post->post_content ?? '' ), POSTQUALITY_HTML_LIMIT ) ) {
+                return new WP_Error(
+                    'pqm_post_too_long',
+                    sprintf(
+                        /* translators: 1: the most characters Rewrite reads, e.g. "20,000"; 2: this post's characters, e.g. "24,310" */
+                        __( 'This post is too long for Rewrite: Rewrite reads up to %1$s characters, formatting included, and this post has %2$s, so its end would be lost. Your post is unchanged: Review and the other agents still run on it.', 'postquality' ),
+                        number_format_i18n( POSTQUALITY_HTML_LIMIT ),
+                        number_format_i18n( mb_strlen( (string) $post->post_content ) )
+                    ),
                     [ 'status' => 400 ]
                 );
             }
