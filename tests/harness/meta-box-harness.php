@@ -166,6 +166,18 @@ if ($built) {
         }
         check("PQM-82: $label, a user who may edit it: canEdit true, the status and the title printed", ($d82['canEdit'] ?? null) === true && ($d82['status'] ?? null) === $status && ($d82['title'] ?? null) === 'My title');
     }
+    // A writer's title inside the inline <script>: decoded like Post Reviews' title, and nothing in it can end the script.
+    $tricky = 'Q&amp;A: "Tom" & \'Jerry\' <!--<script> </script> &#8217; 🎉';
+    enqueue_on('post.php', array_merge($view, ['edit_post']), screen('post'), (object) ['ID' => 9, 'post_status' => 'draft', 'post_title' => $tricky]);
+    $raw82 = '';
+    foreach ($GLOBALS['tw']['inline'] as [$handle, $d]) {
+        if (str_starts_with($d, 'window.postqualityMetaBox = ')) { $raw82 = $d; }
+    }
+    $d82 = preg_match('/^window\.postqualityMetaBox = (.*);$/s', $raw82, $m) ? json_decode($m[1], true) : null;
+    check('PQM-82: the title reaches the page decoded (Q&A, quotes, ’, emoji kept)',
+        ($d82['title'] ?? null) === 'Q&A: "Tom" & \'Jerry\' <!--<script> </script> ’ 🎉');
+    check('PQM-82: the printed script holds no "<" or "&" of the title (JSON_HEX_TAG | JSON_HEX_AMP): no "<!--" or "</script>" can end it',
+        $raw82 !== '' && !str_contains($raw82, '<') && !str_contains($raw82, '&'));
     enqueue_on('post.php', $view, screen('post'), $post);
     check('…the post (7), its saved status (publish), the block editor (true)',
         ($data['postId'] ?? null) === 7 && ($data['status'] ?? null) === 'publish' && ($data['isBlockEditor'] ?? null) === true);

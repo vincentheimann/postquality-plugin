@@ -110,9 +110,11 @@ class PostQuality_Meta_Box
                 'isBlockEditor' => (bool) $screen->is_block_editor(),
                 // PQM-82: "Delete results" is offered only to who may edit this post; DELETE /reviews/<id> checks the same on the server.
                 'canEdit'       => (bool) current_user_can('edit_post', (int) $post->ID),
-                'title'         => (string) ($post->post_title ?? ''),
+                // Decoded as Post Reviews' title is (a title saved without unfiltered_html holds "&amp;"); React prints it as text.
+                'title'         => html_entity_decode((string) ($post->post_title ?? ''), ENT_QUOTES, 'UTF-8'),
                 'reviewsUrl'    => add_query_arg(self::POST_PARAM, (int) $post->ID, admin_url('admin.php?page=postquality-posts')),
-            ]) . ';',
+                // The title is the writer's text inside a <script>: "<" and "&" are escaped, so no "<!--" or "</script>" can end it.
+            ], JSON_HEX_TAG | JSON_HEX_AMP) . ';',
             'before'
         );
 
