@@ -20,7 +20,11 @@ import {
 	Notice,
 	Spinner,
 } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useEffect,
+	useState,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
@@ -454,16 +458,16 @@ export default function FirstReview( {
 
 			{ phase === 'done' && row && (
 				<p className="pqm-setup-score" role="status">
-					{ __(
-						'Review complete — see what would make this post stronger in Post Reviews.',
-						'postquality'
-					) }{ ' ' }
-					{ __( 'Score', 'postquality' ) }{ ' ' }
-					<ScoreBadge score={ row.overall_score } />
-					{ sprintf(
-						/* translators: %s: status label, e.g. "Needs revision" */
-						__( ', %s.', 'postquality' ),
-						statusLabel( row.status )
+					{ createInterpolateElement(
+						sprintf(
+							/* translators: %s: status label, e.g. "Needs revision"; <score /> is the score badge */
+							__(
+								'Review complete — see what would make this post stronger in Post Reviews. Score <score />, %s.',
+								'postquality'
+							),
+							statusLabel( row.status )
+						),
+						{ score: <ScoreBadge score={ row.overall_score } /> }
 					) }
 				</p>
 			) }

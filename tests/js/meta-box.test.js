@@ -388,9 +388,18 @@ test( 'result: the edits come before the score and the pillars; none: a plain se
 	const meta = document.querySelector( '.pqm-result-meta' );
 	const pillars = document.querySelector( '.pqm-pillars' );
 	expect( precedes( heading, edits ) ).toBe( true );
-	expect( precedes( edits, meta ) ).toBe( true );
+	const scoreHeading = [ ...document.querySelectorAll( 'h3' ) ].find(
+		( h ) => h.textContent === 'Score'
+	);
+	expect( precedes( edits, scoreHeading ) ).toBe( true );
+	expect( precedes( scoreHeading, meta ) ).toBe( true );
 	expect( precedes( meta, pillars ) ).toBe( true );
 	expect( heading.className ).toBe( 'pqm-detail-heading' );
+
+	await mount( {}, [ { ...DONE, result_data: { top_edits: 'x' } } ] );
+	expect( text() ).toContain(
+		'This review came back without suggested edits.'
+	);
 
 	await mount( {}, [ { ...DONE, result_data: { top_edits: [] } } ] );
 	expect( text() ).toContain(

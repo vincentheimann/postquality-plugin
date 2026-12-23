@@ -345,7 +345,11 @@ test( 'Review tab: the edits come before the score and the pillars; none: a plai
 	const meta = panel.querySelector( '.pqm-result-meta' );
 	const pillars = panel.querySelector( '.pqm-pillars' );
 	expect( precedes( heading, edits ) ).toBe( true );
-	expect( precedes( edits, meta ) ).toBe( true );
+	const scoreHeading = [ ...panel.querySelectorAll( 'h3' ) ].find(
+		( h ) => h.textContent === 'Score'
+	);
+	expect( precedes( edits, scoreHeading ) ).toBe( true );
+	expect( precedes( scoreHeading, meta ) ).toBe( true );
 	expect( precedes( meta, pillars ) ).toBe( true );
 
 	await open( `${ PAGE }&postquality_post=9`, {
@@ -356,7 +360,7 @@ test( 'Review tab: the edits come before the score and the pillars; none: a plai
 				command: 'review',
 				status: 'needs_revision',
 				overall_score: 64,
-				result_data: { top_edits: [] },
+				result_data: { top_edits: 'x' },
 				reviewed_at: '2026-11-01 10:00:00',
 				reviewed_at_display: '2026-11-01 10:00',
 			},
