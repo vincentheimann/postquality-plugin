@@ -935,7 +935,9 @@ class PostQuality_Admin
 
                 <?php if ($can_manage_settings): $panel_open('connection'); ?>
                 <!-- License (story 44): the plan as the Freemius SDK reports it; the
-                     key lives on the SDK's own screens, and this is the one upsell. -->
+                     key lives on the SDK's own screens, and this is the one upsell.
+                     PQM-45: each plan line says what Pro gives, with one link; on the
+                     Free build it names no paid agent (free-build-harness). -->
                 <h2><?php esc_html_e('License', 'postquality'); ?></h2>
                 <p class="description"><?php
                     // Printed where it is escaped (bug 125). The Pro build prints its
@@ -950,7 +952,7 @@ class PostQuality_Admin
                             // that page offers no renewal (bug 93).
                             printf(
                                 /* translators: %s: link to the pricing page */
-                                esc_html__('Current plan: Free — your Pro license has lapsed. Your overrides, schedules and role settings are kept and apply again once you renew. %s', 'postquality'),
+                                esc_html__('Current plan: Free — your Pro license has lapsed. Renewing brings back Rewrite, Sources, SEO and Audit; your overrides, schedules and role settings are kept and apply again. %s', 'postquality'),
                                 '<a href="' . esc_url(POSTQUALITY_PRICING_URL) . '">' . esc_html__('Renew Pro', 'postquality') . '</a>'
                             );
                             $license_printed = true;
@@ -968,7 +970,7 @@ class PostQuality_Admin
                     } elseif (!$license_printed) {
                         printf(
                             /* translators: %s: link to the pricing page */
-                            esc_html__('Current plan: Free — Review and Key Takeaways are included. %s', 'postquality'),
+                            esc_html__('Current plan: Free — Review and Key Takeaways are included. Pro adds a rewrite of the post\'s text, saved as Pending Review until you publish it, a check of the post\'s claims for sources, a suggested search keyphrase and meta description, reviews on a schedule, and a choice of what each role may do. %s', 'postquality'),
                             '<a href="' . esc_url(POSTQUALITY_PRICING_URL) . '">' . esc_html__('Get Pro', 'postquality') . '</a>'
                         );
                     }

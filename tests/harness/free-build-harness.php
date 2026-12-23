@@ -598,8 +598,10 @@ $settings_html = ob_get_clean();
 preg_match_all('/class="nav-tab(?: nav-tab-active)?">([^<]+)<\/a>/', $settings_html, $m);
 check('tabs: Connection, AI, Usage & Limits', $m[1] === ['Connection', 'AI', 'Usage & Limits']);
 check('no locked section, no disabled control', !str_contains($settings_html, 'pqm-locked') && !str_contains($settings_html, ' disabled'));
-check('"Pro" appears once, in the one Get Pro link', preg_match_all('/\bPro\b/', strip_tags($settings_html)) === 1
-    && substr_count($settings_html, '>Get Pro</a>') === 1);
+// PQM-45: the License line now says what Pro adds ("Pro adds …") before its one link, so "Pro" appears twice, both in that line.
+check('"Pro" appears twice, both in the License line: what Pro adds, then the one Get Pro link', preg_match_all('/\bPro\b/', strip_tags($settings_html)) === 2
+    && substr_count($settings_html, '>Get Pro</a>') === 1
+    && str_contains($settings_html, 'Current plan: Free — Review and Key Takeaways are included. Pro adds a rewrite of the post\'s text, saved as Pending Review until you publish it, a check of the post\'s claims for sources, a suggested search keyphrase and meta description, reviews on a schedule, and a choice of what each role may do. <a href="' . POSTQUALITY_PRICING_URL . '">Get Pro</a>'));
 $GLOBALS['tw']['options']['postquality_n8n_api'] = ['base_url' => 'https://n8n.example', 'api_key' => 'free-build-n8n-key-secret', 'probe' => null];
 // Story 67: the manual steps live in the Set up by hand disclosure, open on the manual path (the owner's choice here).
 $GLOBALS['tw']['options']['postquality_setup_progress'] = ['steps' => [], 'manual' => true];
