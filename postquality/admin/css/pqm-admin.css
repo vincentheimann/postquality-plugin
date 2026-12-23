@@ -36,7 +36,8 @@
     margin-bottom: 15px; border: 1px solid #ccd0d4;
     padding: 10px; background: #fff;
 }
-.pqm-agent-box summary { font-weight: 600; cursor: pointer; outline: none; }
+.pqm-agent-box summary { font-weight: 600; cursor: pointer; }
+.pqm-agent-box summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; } /* PQM-23: a keyboard user sees where focus is (WCAG 2.4.7) */
 .pqm-agent-box .form-table { margin-top: 10px; }
 .pqm-agent-icon {
     font-size: 16px; margin-top: 3px; margin-right: 5px; color: #50575e;

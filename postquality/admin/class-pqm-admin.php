@@ -515,6 +515,10 @@ class PostQuality_Admin
         $existing = postquality_get_settings();
         $registry_keys = array_keys(postquality_model_registry());
         $clean = [];
+        // PQM-23: a forged field posted as an array (name="…[x][]") reads as
+        // empty, so no check below meets an array (array_key_exists() and
+        // esc_url_raw() throw on one: a save answered 500).
+        $text = static fn($value): string => is_scalar($value) ? (string) $value : '';
 
         if (current_user_can('postquality_manage_settings')) {
             // Admin-only sections: License, n8n Connection, AI Model,
@@ -529,8 +533,8 @@ class PostQuality_Admin
             // pitfall): a forged post cannot change them here either.
             $clean['n8n_webhook_url'] = $existing['n8n_webhook_url'];
             $clean['webhook_token'] = $existing['webhook_token'];
-            $clean['notification_url'] = esc_url_raw($input['notification_url'] ?? '');
-            $clean['blog_profile'] = array_key_exists($input['blog_profile'] ?? '', self::blog_profiles()) ? $input['blog_profile'] : $defaults['blog_profile'];
+            $clean['notification_url'] = esc_url_raw($text($input['notification_url'] ?? ''));
+            $clean['blog_profile'] = array_key_exists($text($input['blog_profile'] ?? ''), self::blog_profiles()) ? $input['blog_profile'] : $defaults['blog_profile'];
             $voice_keys = array_merge(array_keys(postquality_voice_presets()), ['custom']);
             $clean['brand_voice_preset'] = in_array($input['brand_voice_preset'] ?? '', $voice_keys, true) ? $input['brand_voice_preset'] : $defaults['brand_voice_preset'];
             $clean['brand_voice'] = sanitize_textarea_field($input['brand_voice'] ?? '');
@@ -540,7 +544,7 @@ class PostQuality_Admin
             $clean['default_model'] = in_array($input['default_model'] ?? '', array_merge($registry_keys, ['custom']), true)
                 ? $input['default_model'] : $defaults['default_model'];
             // Model IDs are plain slugs (letters, digits, dot, dash, underscore, colon).
-            $clean['custom_model'] = (string) preg_replace('/[^A-Za-z0-9._:-]/', '', $input['custom_model'] ?? '');
+            $clean['custom_model'] = (string) preg_replace('/[^A-Za-z0-9._:-]/', '', $text($input['custom_model'] ?? ''));
         }
         else {
             // The saver never saw these sections — keep what is stored.
@@ -575,9 +579,13 @@ class PostQuality_Admin
                 $clean['cron_enabled'] = !empty($input['cron_enabled']);
                 $clean['cron_frequency'] = in_array($input['cron_frequency'] ?? '', ['daily', 'weekly'], true)
                     ? $input['cron_frequency'] : $defaults['cron_frequency'];
-                $clean['cron_batch_size'] = absint($input['cron_batch_size'] ?? $defaults['cron_batch_size']);
-                $clean['cron_min_score'] = absint($input['cron_min_score'] ?? $defaults['cron_min_score']);
-                $clean['cron_max_age_days'] = absint($input['cron_max_age_days'] ?? $defaults['cron_max_age_days']);
+                // PQM-23: held to the ranges the fields declare (min/max), which a
+                // browser enforces and a forged post does not: a batch of 0 never
+                // runs, one of thousands starts that many paid runs, an age of 0
+                // re-runs every post on every schedule.
+                $clean['cron_batch_size'] = min(20, max(1, absint($input['cron_batch_size'] ?? $defaults['cron_batch_size'])));
+                $clean['cron_min_score'] = min(100, absint($input['cron_min_score'] ?? $defaults['cron_min_score']));
+                $clean['cron_max_age_days'] = min(365, max(1, absint($input['cron_max_age_days'] ?? $defaults['cron_max_age_days'])));
                 $clean['cron_command'] = in_array($input['cron_command'] ?? '', self::cron_commands__premium_only(), true)
                     ? $input['cron_command'] : $defaults['cron_command'];
             }
@@ -615,7 +623,9 @@ class PostQuality_Admin
                         $stored      = $existing['agent_prompts'][$agent] ?? $defaults['agent_prompts'][$agent];
                         $clean['agent_prompts'][$agent] = [
                             'instructions' => sanitize_textarea_field($agent_input['instructions'] ?? ''),
-                            'temperature'  => (float) ($agent_input['temperature'] ?? $stored['temperature']),
+                            // PQM-23: 0 to 1, the slider's range and the provider's; a forged
+                            // 5 was refused by the API, a forged 1e999 (INF) broke the payload's JSON.
+                            'temperature'  => min(1.0, max(0.0, (float) ($agent_input['temperature'] ?? $stored['temperature']))),
                             'model'        => in_array($agent_input['model'] ?? '', $registry_keys, true) ? $agent_input['model'] : '',
                             'effort'       => in_array($agent_input['effort'] ?? '', $effort_levels, true)
                                 ? $agent_input['effort'] : $stored['effort'],
@@ -1051,7 +1061,7 @@ class PostQuality_Admin
 
                 <!-- AI Prompts & Context -->
                 <h2 id="pqm-context-settings" class="pqm-section-gap"><?php esc_html_e('AI Prompts & Context', 'postquality'); ?></h2>
-                <p class="pqm-context-intro"><?php esc_html_e('Your Blog Profile and Editorial Standards are sent with your AI commands, so reviews and rewrites fit your site. A preset sends the text shown under it; choose Custom to write your own.', 'postquality'); ?></p>
+                <p class="pqm-context-intro"><?php esc_html_e('Your Blog Profile and Editorial Standards are sent with the commands named under each one, so their results fit your site. A preset sends the text shown under it; choose Custom to write your own.', 'postquality'); ?></p>
                 <div class="notice notice-info inline pqm-inline-notice">
                     <p><strong><?php esc_html_e('Agnostic Scoring Framework', 'postquality'); ?></strong></p>
                     <p><?php esc_html_e('All posts are evaluated on 4 universal pillars: 1. Structure (flow & hierarchy), 2. Readability (accessibility), 3. Engagement (hook & actionable value), 4. Credibility (E-E-A-T and factual support).', 'postquality'); ?></p>
@@ -1203,13 +1213,7 @@ class PostQuality_Admin
                 <p class="description pqm-agents-intro"><?php esc_html_e('Optionally pick a different model, adjust how it works, and add instructions per agent. Only the controls the selected model supports are shown. Changes apply on the next command — no n8n re-import needed.', 'postquality'); ?></p>
 
                 <?php
-                $effort_labels = [
-                    'low'    => __('Low — fastest', 'postquality'),
-                    'medium' => __('Medium — balanced', 'postquality'),
-                    'high'   => __('High — thorough', 'postquality'),
-                    'xhigh'  => __('Extra high — most thorough', 'postquality'),
-                    'max'    => __('Max — no limits', 'postquality'),
-                ];
+                $effort_labels = self::effort_labels();
                 foreach (self::agent_labels() as $key => $label):
                     $agent_data = $settings['agent_prompts'][$key];
                     $caps       = postquality_model_caps(postquality_effective_model($key, $settings));
@@ -1217,7 +1221,7 @@ class PostQuality_Admin
                 ?>
                     <details class="pqm-agent-box" data-agent="<?php echo esc_attr($key); ?>">
                         <summary>
-                            <span class="dashicons dashicons-admin-generic pqm-agent-icon"></span>
+                            <span class="dashicons dashicons-admin-generic pqm-agent-icon" aria-hidden="true"></span>
                             <?php echo esc_html($label); ?>
                         </summary>
                         <table class="form-table">
@@ -1417,7 +1421,7 @@ class PostQuality_Admin
                                 <option value="<?php echo esc_attr($cron_cmd); ?>" <?php selected($settings['cron_command'], $cron_cmd); ?>><?php echo esc_html(PostQuality_Features::label($cron_cmd)); ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="description"><?php esc_html_e('The agent that runs on each schedule. Posts are picked by their latest result from that agent.', 'postquality'); ?></p>
+                            <p class="description"><?php esc_html_e('The agent that runs on each schedule, on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold or is older than the age below, oldest result first.', 'postquality'); ?></p>
                         </td>
                     </tr>
                     <tr>
@@ -2014,6 +2018,21 @@ class PostQuality_Admin
     }
 
     /**
+     * Reasoning effort levels => their labels: the overrides' Reasoning
+     * Effort select and the agent table say the same words (PQM-23).
+     */
+    private static function effort_labels(): array
+    {
+        return [
+            'low'    => __('Low — fastest', 'postquality'),
+            'medium' => __('Medium — balanced', 'postquality'),
+            'high'   => __('High — thorough', 'postquality'),
+            'xhigh'  => __('Extra high — most thorough', 'postquality'),
+            'max'    => __('Max — no limits', 'postquality'),
+        ];
+    }
+
+    /**
      * What each agent sends to Claude (story 67: on Settings → AI, beside
      * the values it reads): the effective model, effort, temperature and
      * output budget per agent, as postquality_llm_params() resolves them.
@@ -2043,7 +2062,8 @@ class PostQuality_Admin
                         <tr>
                             <td><?php echo esc_html($label); ?></td>
                             <td><?php echo esc_html($model_label); ?> <code><?php echo esc_html($params['model']); ?></code></td>
-                            <td><?php echo esc_html($params['output_config']['effort'] ?? '—'); ?></td>
+                            <?php $effort = $params['output_config']['effort'] ?? null; // PQM-23: the select's words, never the stored key ?>
+                            <td><?php echo esc_html($effort === null ? '—' : (self::effort_labels()[$effort] ?? $effort)); ?></td>
                             <td><?php echo isset($params['temperature']) ? esc_html(number_format($params['temperature'], 1)) : '—'; ?></td>
                             <td><?php echo esc_html((string) $params['max_tokens']); ?></td>
                         </tr>

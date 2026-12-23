@@ -1835,4 +1835,34 @@ check('Custom saved: the field shows (no hide class)',
     custom_model_class(render_for($admin_caps, true)) === 'regular-text code');
 $GLOBALS['tw_settings'] = [];
 
+/* PQM-23: the Settings review's small fixes. */
+echo "Settings review fixes (PQM-23)\n";
+/** The agent table's body, AI tab. */
+function llm_table(string $html): string {
+    preg_match('/<table class="widefat striped pqm-llm-preview">.*?<\/table>/s', $html, $m);
+    return $m[0] ?? '';
+}
+$GLOBALS['tw_settings'] = ['default_model' => 'claude-opus-4-8', 'agent_prompts' => [
+    'review'    => ['instructions' => '', 'temperature' => 0.3, 'model' => '', 'effort' => 'xhigh'],
+    'takeaways' => ['instructions' => '', 'temperature' => 0.3, 'model' => '', 'effort' => 'medium', 'pattern' => 0],
+]];
+$table = llm_table(render_for($admin_caps, true));
+check('agent table: effort in the select\'s words, never the stored key',
+    str_contains($table, '<td>Extra high — most thorough</td>') && str_contains($table, '<td>Medium — balanced</td>')
+    && !preg_match('/<td>(low|medium|high|xhigh|max)<\/td>/', $table));
+$GLOBALS['tw_settings'] = ['default_model' => 'claude-haiku-4-5'];
+check('agent table: a model without effort shows a dash', str_contains(llm_table(render_for($admin_caps, true)), '<td>—</td>'));
+$GLOBALS['tw_settings'] = [];
+$pro_html = render_for($admin_caps, true);
+check('agent box icon is hidden from screen readers (its label is the agent name)',
+    substr_count($pro_html, 'pqm-agent-icon"') === 6 && substr_count($pro_html, 'pqm-agent-icon" aria-hidden="true"') === 6);
+check('AI Prompts & Context intro names no command the build may lack (the Free build has no Rewrite)',
+    str_contains($pro_html, 'are sent with the commands named under each one, so their results fit your site.')
+    && !str_contains($pro_html, 'reviews and rewrites fit your site'));
+check('Automated Reviews: the Command hint says which posts a run picks, as get_posts_needing_review() does',
+    str_contains($pro_html, 'on published posts from the Posts list (not pages): first those it has never run on, then those whose latest result from it scores below the threshold or is older than the age below, oldest result first.'));
+check('CSS: an agent box summary keeps a visible keyboard focus (no outline: none)',
+    !preg_match('/\.pqm-agent-box summary \{[^}]*outline:\s*none/', $css)
+    && str_contains($css, '.pqm-agent-box summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }'));
+
 harness_exit();
